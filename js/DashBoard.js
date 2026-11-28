@@ -8515,11 +8515,15 @@ window.openQuickStockModal = async function (productId) {
 
     window.updateQuickStockCalc();
     modal.style.display = 'flex';
+    modal.classList.add('active');
 };
 
 window.closeQuickStockModal = function () {
     const modal = document.getElementById('quick-stock-modal');
-    if (modal) modal.style.display = 'none';
+    if (modal) {
+        modal.style.display = 'none';
+        modal.classList.remove('active');
+    }
     window.currentQuickStockProduct = null;
 };
 
@@ -14547,6 +14551,7 @@ window.toggleUserQuickView = function (userId, event) {
                         <button type="button" class="qv-btn-text red" onclick="event.stopPropagation(); window.deleteUser('${userId}')"><i class="ti ti-trash"></i> Xóa khách hàng</button>
                     </div>
                     <div class="right-actions" style="display: flex; align-items: center; gap: 10px;">
+                        <button type="button" class="kiot-btn-outline" style="border-color: #0066cc; color: #0066cc; display: inline-flex; align-items: center; gap: 5px;" onclick="event.stopPropagation(); window.viewUserOrders('${userId}')"><i class="ti ti-shopping-bag"></i> Xem đơn hàng (${orderCount})</button>
                         <button type="button" class="kiot-btn-primary" onclick="event.stopPropagation(); window.viewAdminUserDetail('${userId}')"><i class="ti ti-pencil"></i> Chỉnh sửa hồ sơ</button>
                     </div>
                 </div>
