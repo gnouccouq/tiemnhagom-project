@@ -17,7 +17,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../src/components/Header';
 import { AnimatedCenterModal } from '../src/components/AnimatedCenterModal';
 import { ScalePressable } from '../src/components/ScalePressable';
@@ -308,14 +308,37 @@ export default function VouchersScreen() {
                   }}
                 >
                   <View style={styles.cardContentRow}>
-                    {/* Logo tròn thương hiệu Tiệm Nhà Gốm */}
-                    <View style={styles.logoCircle}>
-                      <Image
-                        source={require('../assets/images/logo.webp')}
-                        style={styles.logoImage}
-                        contentFit="contain"
-                      />
-                    </View>
+                    {/* Icon đặc theo loại ưu đãi (nổi bật trên cả Light & OLED Dark Mode) */}
+                    {(() => {
+                      const isCeramicGift = (item as any).rewardKind === 'ceramic_gift';
+                      const lowerTitle = `${item.name || ''} ${item.code || ''}`.toLowerCase();
+                      const isFreeship =
+                        item.type === 'freeship' ||
+                        lowerTitle.includes('freeship') ||
+                        lowerTitle.includes('miễn phí vận chuyển');
+                      const circleBg = isCeramicGift
+                        ? isDark ? '#382522' : '#F6DDD7'
+                        : isFreeship
+                        ? isDark ? '#352B1E' : '#F5E4C4'
+                        : isDark ? '#33281D' : '#F4E4CE';
+                      const iconColor = isCeramicGift
+                        ? isDark ? '#EEA898' : '#B5482B'
+                        : isFreeship
+                        ? isDark ? '#F0D095' : '#96681B'
+                        : isDark ? '#E8CCB2' : '#7C5332';
+
+                      return (
+                        <View style={[styles.logoCircle, { backgroundColor: circleBg }]}>
+                          {isCeramicGift ? (
+                            <Ionicons name="gift" size={24} color={iconColor} />
+                          ) : isFreeship ? (
+                            <MaterialCommunityIcons name="truck-fast" size={24} color={iconColor} />
+                          ) : (
+                            <MaterialCommunityIcons name="ticket-percent" size={25} color={iconColor} />
+                          )}
+                        </View>
+                      );
+                    })()}
 
                     {/* Tiêu đề & Hạn sử dụng */}
                     <View style={styles.cardMetaWrap}>
@@ -614,20 +637,15 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
     gap: 14,
   },
   logoCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-    borderWidth: 1,
-    borderColor: isDark ? '#2E2E2E' : '#EFEAE2',
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: isDark ? '#33281D' : '#F4E4CE',
+    borderWidth: isDark ? 0 : 1,
+    borderColor: isDark ? 'transparent' : '#EFEAE2',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: isDark ? 0 : 0.04,
-    shadowRadius: 3,
-    elevation: isDark ? 0 : 1,
+    flexShrink: 0,
   },
   logoImage: {
     width: '100%',

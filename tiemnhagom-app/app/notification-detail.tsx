@@ -177,7 +177,7 @@ export default function NotificationDetailScreen() {
       return;
     }
 
-    if (detailData.link) {
+    if (detailData.link && !detailData.link.startsWith('/notification-detail')) {
       router.push(detailData.link as any);
       return;
     }
@@ -222,6 +222,16 @@ export default function NotificationDetailScreen() {
           borderColor: isDark ? 'transparent' : '#E8CCB2',
           actionText: t('viewOrder'),
           actionIcon: 'receipt-outline' as const,
+        };
+      case 'news':
+        return {
+          label: t('notifTabNews') || 'Tin tức & Bộ sưu tập',
+          icon: 'sparkles' as const,
+          bgColor: isDark ? '#352B1E' : '#F5E4C4',
+          textColor: isDark ? '#F0D095' : '#96681B',
+          borderColor: isDark ? 'transparent' : '#E8D5B7',
+          actionText: t('exploreNow') || 'Khám phá ngay',
+          actionIcon: 'compass-outline' as const,
         };
       case 'system':
         return {
@@ -523,50 +533,7 @@ export default function NotificationDetailScreen() {
         </ScrollView>
       )}
 
-      {/* Thanh Action Bar cố định dưới đáy */}
-      {!loading && (
-        <>
-          {/* Lớp phủ mờ dần đáy màn hình bên dưới các nút */}
-          <FadingBottomBackdrop />
-
-          <View
-            style={[
-              styles.bottomBarWrapper,
-              {
-                bottom: Math.max(insets.bottom, 14),
-              },
-            ]}
-            pointerEvents="box-none"
-          >
-            <View style={styles.bottomBarContent}>
-              <TouchableOpacity
-                style={styles.primaryBtn}
-                onPress={handleAction}
-                activeOpacity={0.85}
-              >
-                <Ionicons name={badgeConfig.actionIcon} size={18} color="#FFFFFF" />
-                <Text style={styles.primaryBtnText}>{badgeConfig.actionText}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.secondaryBtn}
-                onPress={handleGoBack}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name="chevron-back"
-                  size={16}
-                  color={Colors.textSecondary}
-                  style={{ marginLeft: -1 }}
-                />
-                <Text style={[styles.secondaryBtnText, { color: Colors.textSecondary }]}>
-                  {t('back')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </>
-      )}
+      
     </View>
   );
 }

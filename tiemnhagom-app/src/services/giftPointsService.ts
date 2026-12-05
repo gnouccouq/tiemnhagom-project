@@ -221,13 +221,15 @@ export async function createGiftPoints(params: {
   // 2. Lưu vào AsyncStorage cache
   await saveToLocalGiftsCache(giftData);
 
-  // 3. Ghi lên Firestore `points_gifts/{code}`
+  // 3. Ghi lên Firestore `points_gifts/{code}` (Cloud Function onPointGiftCreatedPushNotification sẽ tự gửi Push Notification ra ngoài app)
+  let savedToFirestore = false;
   try {
     const docRef = doc(db, 'points_gifts', code);
     await setDoc(docRef, {
       ...giftData,
       createdAtTimestamp: serverTimestamp(),
     });
+    savedToFirestore = true;
   } catch (err: any) {
     if (err?.code !== 'permission-denied') {
       console.warn('Lỗi ghi points_gifts lên Firestore (đã lưu cache cục bộ):', err);
@@ -260,12 +262,18 @@ export async function createGiftPoints(params: {
       };
       await setDoc(notifRef, notifData);
 
-      // Nếu có push token, gửi push notification qua Expo
-      if (recipientPushToken) {
+      // Dự phòng gửi Push từ client CHỈ khi không ghi được lên Firestore (tránh gửi trùng 2 lần với Cloud Function)
+      if (!savedToFirestore && recipientPushToken) {
         sendExpoPushNotification(recipientPushToken, {
-          title: `🎁 ${params.senderName} đã tặng bạn ${giftData.points} Điểm Gốm!`,
-          body: `"${giftData.message}" — Bấm để mở thiệp và nhận điểm`,
-          data: { link: `/gift-claim?id=${code}`, giftId: code },
+          title: `🎁 ${params.senderName} vừa tặng bạn ${giftData.points} Điểm Gốm!`,
+          body: `"${giftData.message}" — Bấm để mở thiệp và nhận điểm ngay!`,
+          data: {
+            type: 'gift',
+            giftId: code,
+            giftCode: code,
+            url: `/gift-claim?id=${code}`,
+            link: `/gift-claim?id=${code}`,
+          },
         }).catch(() => {});
       }
     } catch (e) {

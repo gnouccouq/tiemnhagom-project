@@ -10,16 +10,17 @@ import {
   Dimensions,
   ActivityIndicator,
   useWindowDimensions,
+  TouchableOpacity,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Header } from '../src/components/Header';
 import { ScalePressable } from '../src/components/ScalePressable';
 import { FlashSaleCard } from '../src/components/FlashSaleCard';
 import { useSettings } from '../src/context/SettingsContext';
+import { useCart } from '../src/context/CartContext';
 import {
   fetchFlashSaleData,
   FlashSaleData,
@@ -28,7 +29,6 @@ import {
 } from '../src/services/flashSaleService';
 
 const { width, height } = Dimensions.get('window');
-const STAGE_CARD_WIDTH = Math.floor((width - 28 - 20 - 10) / 2);
 
 interface TimeLeft {
   days: number;
@@ -40,8 +40,11 @@ interface TimeLeft {
 export default function FlashSaleScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  // Trừ đủ padding ngoài (28) + viền stageBox (3 -> 4) + padding trong (20) + khoảng cách giữa 2 cột (10) = 62px để không bao giờ bị rớt thành 1 cột trên Android màn hình dài
+  const stageCardWidth = Math.max(128, Math.floor((screenWidth - 62) / 2));
   const { t } = useSettings();
+  const { cartCount } = useCart();
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const stageYMap = useRef<Record<string, number>>({});
@@ -53,6 +56,7 @@ export default function FlashSaleScreen() {
   const [flashSaleData, setFlashSaleData] = useState<FlashSaleData | null>(null);
 
   const [selectedPriceGroup, setSelectedPriceGroup] = useState<number | null>(null);
+  const [activeStageId, setActiveStageId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<'sale-desc' | 'price-asc' | 'price-desc'>('sale-desc');
   const [stageSubCat, setStageSubCat] = useState<Record<string, string>>({});
   const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>({});
@@ -152,13 +156,15 @@ export default function FlashSaleScreen() {
   };
 
   const scrollToStage = (stageId: string) => {
+    setActiveStageId(stageId);
     const y = stageYMap.current[stageId];
     if (typeof y === 'number') {
-      scrollRef.current?.scrollTo({ y: Math.max(0, y - (insets.top + 64)), animated: true });
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - (insets.top + 146)), animated: true });
     }
   };
 
-  const isStickyBarVisible = scrollY >= Math.max(200, showcaseYRef.current - (insets.top + 58));
+  const isStickyBarVisible = scrollY >= Math.max(200, showcaseYRef.current - (insets.top + 54));
+  const currentActiveStageId = activeStageId || visibleStages[0]?.id || null;
 
   const renderFilterStripContent = () => (
     <>
@@ -168,30 +174,41 @@ export default function FlashSaleScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.quickJumpScroll}
         >
-          {visibleStages.map((stage, i) => (
-            <ScalePressable
-              key={stage.id}
-              style={[styles.jumpPill, i === 0 && styles.jumpPillActive]}
-              onPress={() => scrollToStage(stage.id)}
-            >
-              <Text style={[styles.jumpPillText, i === 0 && styles.jumpPillTextActive]}>
-                {stage.shortNav} ({stage.products.length})
-              </Text>
-            </ScalePressable>
-          ))}
+          {visibleStages.map((stage) => {
+            const isActive = currentActiveStageId === stage.id;
+            return (
+              <ScalePressable
+                key={stage.id}
+                style={[styles.jumpPill, isActive && styles.jumpPillActive]}
+                onPress={() => scrollToStage(stage.id)}
+              >
+                <Text
+                  style={[styles.jumpPillText, isActive && styles.jumpPillTextActive]}
+                  numberOfLines={1}
+                >
+                  {stage.shortNav}
+                </Text>
+                <View style={[styles.jumpCountBadge, isActive && styles.jumpCountBadgeActive]}>
+                  <Text style={[styles.jumpCountText, isActive && styles.jumpCountTextActive]}>
+                    {stage.products.length}
+                  </Text>
+                </View>
+              </ScalePressable>
+            );
+          })}
         </ScrollView>
       )}
 
       <View style={styles.sortRow}>
-        <View style={styles.miniTimerPill}>
+        <View style={styles.miniTimerInline}>
           <Ionicons name="time-outline" size={13} color="#E8CCB2" />
-          <Text style={styles.miniTimerText}>
-            {isUpcoming ? 'Mở bán:' : 'Còn lại:'} {timeLeft.days > 0 ? `${dStr}n ` : ''}
+          <Text style={styles.miniTimerText} numberOfLines={1}>
+            {isUpcoming ? 'Mở bán' : 'Còn lại'} {timeLeft.days > 0 ? `${dStr}n ` : ''}
             {hStr}:{mStr}:{sStr}
           </Text>
         </View>
 
-        <View style={styles.sortChipsWrap}>
+        <View style={styles.sortSegmentedWrap}>
           {(
             [
               { id: 'sale-desc', label: 'Giảm sâu' },
@@ -201,10 +218,15 @@ export default function FlashSaleScreen() {
           ).map((opt) => (
             <ScalePressable
               key={opt.id}
-              style={[styles.sortChip, sortBy === opt.id && styles.sortChipActive]}
+              style={[styles.sortSegmentItem, sortBy === opt.id && styles.sortSegmentItemActive]}
               onPress={() => setSortBy(opt.id)}
             >
-              <Text style={[styles.sortChipText, sortBy === opt.id && styles.sortChipTextActive]}>
+              <Text
+                style={[
+                  styles.sortSegmentText,
+                  sortBy === opt.id && styles.sortSegmentTextActive,
+                ]}
+              >
                 {opt.label}
               </Text>
             </ScalePressable>
@@ -218,27 +240,47 @@ export default function FlashSaleScreen() {
     <View style={styles.root}>
       <StatusBar barStyle="light-content" />
 
-      <Header
-        title={t('flashSaleTitle')}
-        showBack={true}
-        showSearch={false}
-        showCart={true}
-        transparent={true}
-        scrollY={scrollY}
-      />
+      {/* Header gốm trầm đồng nhất: nổi mượt trên Hero và liền khối với thanh phân loại khi cuộn */}
+      <View
+        style={[
+          styles.fsHeaderWrap,
+          { paddingTop: insets.top },
+          isStickyBarVisible && styles.fsHeaderSolid,
+        ]}
+      >
+        <View style={styles.fsHeaderRow}>
+          <TouchableOpacity
+            style={styles.fsHeaderBtn}
+            activeOpacity={0.78}
+            onPress={() => router.back()}
+          >
+            <Ionicons name="chevron-back" size={22} color="#FAF8F5" />
+          </TouchableOpacity>
 
-      {/* Thanh danh mục dính cố định ngay dưới Header khi người dùng lướt qua Hero */}
-      {isStickyBarVisible && (
-        <View
-          style={[
-            styles.filterStrip,
-            styles.stickyFilterOverlay,
-            { top: insets.top + 56 },
-          ]}
-        >
-          {renderFilterStripContent()}
+          <Text style={styles.fsHeaderTitle} numberOfLines={1}>
+            {t('flashSaleTitle')}
+          </Text>
+
+          <TouchableOpacity
+            style={styles.fsHeaderBtn}
+            activeOpacity={0.78}
+            onPress={() => router.push('/cart' as any)}
+          >
+            <Ionicons name="cart-outline" size={21} color="#FAF8F5" />
+            {cartCount > 0 && (
+              <View style={styles.fsCartBadge}>
+                <Text style={styles.fsCartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
-      )}
+
+        {isStickyBarVisible && (
+          <View style={styles.stickyFilterInner}>
+            {renderFilterStripContent()}
+          </View>
+        )}
+      </View>
 
       <ScrollView
         ref={scrollRef}
@@ -508,7 +550,7 @@ export default function FlashSaleScreen() {
                     {isExpanded ? (
                       <View style={styles.stageGridExpanded}>
                         {filteredProds.map((p) => (
-                          <FlashSaleCard key={p.id} product={p} cardWidth={STAGE_CARD_WIDTH} />
+                          <FlashSaleCard key={p.id} product={p} cardWidth={stageCardWidth} />
                         ))}
                       </View>
                     ) : (
@@ -516,11 +558,11 @@ export default function FlashSaleScreen() {
                         horizontal
                         showsHorizontalScrollIndicator={false}
                         decelerationRate="fast"
-                        snapToInterval={STAGE_CARD_WIDTH + 10}
+                        snapToInterval={stageCardWidth + 10}
                         contentContainerStyle={styles.stageHorizontalTrack}
                       >
                         {filteredProds.map((p) => (
-                          <FlashSaleCard key={p.id} product={p} cardWidth={STAGE_CARD_WIDTH} />
+                          <FlashSaleCard key={p.id} product={p} cardWidth={stageCardWidth} />
                         ))}
                       </ScrollView>
                     )}
@@ -694,51 +736,126 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  /* Filter Strip */
-  filterStrip: {
-    paddingVertical: 12,
-    backgroundColor: '#211814',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(232, 204, 178, 0.16)',
-    gap: 10,
-  },
-  stickyFilterOverlay: {
+  /* Unified Flash Sale Dark Ceramic Header */
+  fsHeaderWrap: {
     position: 'absolute',
+    top: 0,
     left: 0,
     right: 0,
-    zIndex: 45,
-    backgroundColor: 'rgba(28, 20, 16, 0.96)',
+    zIndex: 50,
+  },
+  fsHeaderSolid: {
+    backgroundColor: '#1B1410',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(232, 204, 178, 0.14)',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.28,
     shadowRadius: 12,
     elevation: 8,
   },
+  fsHeaderRow: {
+    height: 52,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  fsHeaderBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  fsHeaderTitle: {
+    flex: 1,
+    color: '#FAF8F5',
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  fsCartBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: '#9C7156',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#1B1410',
+  },
+  fsCartBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  stickyFilterInner: {
+    paddingTop: 4,
+    paddingBottom: 10,
+    gap: 9,
+  },
+
+  /* Filter Strip */
+  filterStrip: {
+    paddingVertical: 11,
+    backgroundColor: '#1B1410',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(232, 204, 178, 0.14)',
+    gap: 9,
+  },
   quickJumpScroll: {
     paddingHorizontal: 14,
-    gap: 8,
+    gap: 7,
   },
   jumpPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(232, 204, 178, 0.32)',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 33,
+    paddingLeft: 13,
+    paddingRight: 8,
+    borderRadius: 16.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   jumpPillActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
+    backgroundColor: '#FAF8F5',
   },
   jumpPillText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#FAF8F5',
+    color: '#E8CCB2',
   },
   jumpPillTextActive: {
-    color: '#1F1B18',
+    color: '#2B2928',
     fontWeight: '700',
+  },
+  jumpCountBadge: {
+    minWidth: 20,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  jumpCountBadgeActive: {
+    backgroundColor: '#EAE1D7',
+  },
+  jumpCountText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#E8CCB2',
+  },
+  jumpCountTextActive: {
+    color: '#7C5332',
   },
   sortRow: {
     flexDirection: 'row',
@@ -747,44 +864,41 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     gap: 8,
   },
-  miniTimerPill: {
+  miniTimerInline: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(156, 81, 59, 0.34)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 204, 178, 0.36)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+    flexShrink: 1,
   },
   miniTimerText: {
-    color: '#F6DFC6',
-    fontSize: 11.5,
-    fontWeight: '700',
+    color: '#E8CCB2',
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.1,
   },
-  sortChipsWrap: {
+  sortSegmentedWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 999,
+    padding: 2.5,
+    gap: 2,
+    flexShrink: 0,
   },
-  sortChip: {
+  sortSegmentItem: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(232, 204, 178, 0.25)',
   },
-  sortChipActive: {
+  sortSegmentItemActive: {
     backgroundColor: '#9C7156',
-    borderColor: '#9C7156',
   },
-  sortChipText: {
-    color: '#E8CCB2',
+  sortSegmentText: {
+    color: '#D9C7B6',
     fontSize: 11.5,
     fontWeight: '600',
   },
-  sortChipTextActive: {
+  sortSegmentTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
   },
@@ -902,23 +1016,22 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   subPill: {
-    paddingHorizontal: 13,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.65)',
+    backgroundColor: 'rgba(255, 255, 255, 0.13)',
   },
   subPillActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
+    backgroundColor: '#FAF8F5',
   },
   subPillText: {
-    color: '#FFFFFF',
+    color: 'rgba(255, 255, 255, 0.9)',
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   subPillTextActive: {
-    color: '#7E3524',
+    color: '#5B1F14',
+    fontWeight: '700',
   },
   stageTimerPill: {
     alignSelf: 'center',
@@ -969,8 +1082,9 @@ const styles = StyleSheet.create({
   stageGridExpanded: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
     paddingHorizontal: 10,
-    gap: 10,
+    rowGap: 10,
   },
   stageFooter: {
     marginTop: 12,

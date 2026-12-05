@@ -59,7 +59,7 @@ export const AddressSelectorModal: React.FC<AddressSelectorModalProps> = ({
 
   const handleAddNew = () => {
     onClose();
-    router.push('/address-book');
+    router.push({ pathname: '/address-book', params: { mode: 'add', fromCheckout: '1' } } as any);
   };
 
   return (
@@ -105,11 +105,24 @@ export const AddressSelectorModal: React.FC<AddressSelectorModalProps> = ({
                 onPress={() => handleSelect(addr)}
                 activeOpacity={0.85}
               >
-                <View style={[styles.iconBox, isSelected && styles.iconBoxSelected]}>
+                <View
+                  style={[
+                    styles.iconBox,
+                    {
+                      backgroundColor: isSelected
+                        ? (isDark ? '#33281D' : '#F4E4CE')
+                        : (isDark ? '#2F2A26' : '#EDE5DC'),
+                    },
+                  ]}
+                >
                   <Ionicons
-                    name="location-sharp"
-                    size={22}
-                    color={isSelected ? '#9C7156' : Colors.textMuted}
+                    name="location"
+                    size={21}
+                    color={
+                      isSelected
+                        ? (isDark ? '#E8CCB2' : '#7C5332')
+                        : (isDark ? '#DCD0C4' : '#66584A')
+                    }
                   />
                 </View>
 

@@ -93,6 +93,22 @@ export default function LoginScreen() {
   // Chế độ: false = Đăng nhập (Sign In), true = Đăng ký (Sign Up)
   const [isSignUpMode, setIsSignUpMode] = useState(false);
   const [loginMethod, setLoginMethod] = useState<'email' | 'phone'>('phone');
+  const [agreedTerms, setAgreedTerms] = useState(false);
+
+  const openPolicyPage = (type: 'terms' | 'privacy') => {
+    const url =
+      type === 'terms'
+        ? 'https://tiemnhagom.vn/chinh-sach/terms-of-service.html'
+        : 'https://tiemnhagom.vn/chinh-sach/privacy-policy.html';
+    const title =
+      type === 'terms'
+        ? t('authTermsLink') || 'Điều khoản sử dụng'
+        : t('authPrivacyLink') || 'Chính sách bảo mật';
+    router.push({
+      pathname: '/webview',
+      params: { url, title },
+    } as any);
+  };
 
   // Phone OTP ref & states
   const phoneAuthRef = useRef<FirebasePhoneAuthWebViewHandle>(null);
@@ -142,7 +158,7 @@ export default function LoginScreen() {
     passwordRules.length && passwordRules.upper && passwordRules.number && passwordRules.special;
   const isPasswordMatched =
     password.length > 0 && confirmPassword.length > 0 && password === confirmPassword;
-  const canSubmitSignUp = emailValid && allPasswordRulesPassed && isPasswordMatched;
+  const canSubmitSignUp = emailValid && allPasswordRulesPassed && isPasswordMatched && agreedTerms;
   const trimmedForgotEmail = forgotEmail.trim();
   const forgotEmailValid = isValidEmailFormat(trimmedForgotEmail);
 
@@ -151,6 +167,7 @@ export default function LoginScreen() {
     setConfirmPassword('');
     setShowPassword(false);
     setShowConfirmPassword(false);
+    setAgreedTerms(false);
   };
 
   // Countdown timer cho OTP
@@ -752,9 +769,43 @@ export default function LoginScreen() {
                   )}
 
                   {/* NÚT TẠO TÀI KHOẢN */}
+                  {/* CHECKBOX ĐỒNG Ý ĐIỀU KHOẢN & CHÍNH SÁCH BẢO MẬT (BẮT BUỘC KHI ĐĂNG KÝ) */}
+                  <View style={styles.consentRow}>
+                    <TouchableOpacity
+                      style={[styles.consentCheckbox, agreedTerms && styles.consentCheckboxChecked]}
+                      onPress={() => setAgreedTerms((prev) => !prev)}
+                      activeOpacity={0.75}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: agreedTerms }}
+                    >
+                      {agreedTerms && <Ionicons name="checkmark" size={14} color="#181411" />}
+                    </TouchableOpacity>
+                    <Text style={styles.consentText}>
+                      {t('authAgreePrefix') || 'Tôi đã đọc và đồng ý với '}
+                      <Text style={styles.consentLink} onPress={() => openPolicyPage('terms')}>
+                        {t('authTermsLink') || 'Điều khoản sử dụng'}
+                      </Text>
+                      {t('authAndWord') || ' và '}
+                      <Text style={styles.consentLink} onPress={() => openPolicyPage('privacy')}>
+                        {t('authPrivacyLink') || 'Chính sách bảo mật'}
+                      </Text>
+                      {t('authConsentSuffix') || ' của Tiệm Nhà Gốm.'}
+                    </Text>
+                  </View>
+
                   <TouchableOpacity
                     style={[styles.btnAuthSubmit, styles.btnAuthSubmitFull, (loading || !canSubmitSignUp) && styles.btnDisabled]}
-                    onPress={handleSubmit}
+                    onPress={() => {
+                      if (!agreedTerms) {
+                        dialog.alert(
+                          t('notification'),
+                          t('authAgreeTermsRequired') || 'Vui lòng đồng ý với Điều khoản sử dụng và Chính sách bảo mật trước khi đăng ký.'
+                        );
+                        return;
+                      }
+                      handleSubmit();
+                    }}
                     disabled={loading || !canSubmitSignUp}
                     activeOpacity={0.85}
                   >
@@ -1126,6 +1177,21 @@ export default function LoginScreen() {
                   </ScalePressable>
                 )}
               </View>
+
+              {/* GHI CHÚ ĐIỀU KHOẢN & CHÍNH SÁCH Ở CHẾ ĐỘ ĐĂNG NHẬP */}
+              {!isSignUpMode && (
+                <Text style={styles.loginLegalNotice}>
+                  {t('authContinuePrefix') || 'Bằng việc tiếp tục, bạn đồng ý với '}
+                  <Text style={styles.consentLink} onPress={() => openPolicyPage('terms')}>
+                    {t('authTermsLink') || 'Điều khoản sử dụng'}
+                  </Text>
+                  {t('authAndWord') || ' và '}
+                  <Text style={styles.consentLink} onPress={() => openPolicyPage('privacy')}>
+                    {t('authPrivacyLink') || 'Chính sách bảo mật'}
+                  </Text>
+                  {t('authConsentSuffix') || ' của Tiệm Nhà Gốm.'}
+                </Text>
+              )}
             </Animated.View>
           </View>
         </ScrollView>
@@ -1847,5 +1913,48 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#666666',
+  },
+  consentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginTop: 4,
+    marginBottom: 14,
+    paddingHorizontal: 2,
+    gap: 10,
+  },
+  consentCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+    flexShrink: 0,
+  },
+  consentCheckboxChecked: {
+    backgroundColor: '#E8CCB2',
+    borderColor: '#E8CCB2',
+  },
+  consentText: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: 'rgba(255, 255, 255, 0.82)',
+  },
+  consentLink: {
+    color: '#E8CCB2',
+    fontWeight: '600',
+    textDecorationLine: 'underline',
+  },
+  loginLegalNotice: {
+    marginTop: 18,
+    paddingHorizontal: 8,
+    fontSize: 12,
+    lineHeight: 17.5,
+    color: 'rgba(255, 255, 255, 0.68)',
+    textAlign: 'center',
   },
 });

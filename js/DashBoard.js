@@ -32,6 +32,7 @@ function listenToOnlineUsers() {
     const presenceRef = dbRef(rtdb, 'presence');
     onValue(presenceRef, (snap) => {
         let totalCount = 0;
+        let appCount = 0;
         let mobileCount = 0;
         let desktopCount = 0;
         let memberCount = 0;
@@ -44,6 +45,10 @@ function listenToOnlineUsers() {
 
             usersList = keys.map(key => {
                 const item = data[key] || {};
+                const isMobileApp = item.source === 'mobile_app' || key.startsWith('app_');
+                if (isMobileApp) {
+                    appCount++;
+                }
                 const device = item.deviceType || 'Desktop';
                 if (device === 'Mobile' || device === 'Tablet') {
                     mobileCount++;
@@ -57,6 +62,7 @@ function listenToOnlineUsers() {
 
                 return {
                     id: key,
+                    isMobileApp,
                     userName: item.userName || 'Khách vãng lai',
                     userEmail: item.userEmail || null,
                     isGuest: item.isGuest !== false,
@@ -81,6 +87,9 @@ function listenToOnlineUsers() {
         // Cập nhật các con số thống kê
         const countEl = document.getElementById('online-users-count');
         if (countEl) countEl.innerText = totalCount;
+
+        const appEl = document.getElementById('online-app-count');
+        if (appEl) appEl.innerText = appCount;
 
         const mobileEl = document.getElementById('online-mobile-count');
         if (mobileEl) mobileEl.innerText = mobileCount;
@@ -149,6 +158,9 @@ function renderOnlineUsersTable(usersList) {
         const userBadge = u.isGuest
             ? `<span style="font-size:0.75rem; background:#f0f0f0; color:#666; padding:2px 8px; border-radius:4px;">Khách</span>`
             : `<span style="font-size:0.75rem; background:#e3f2fd; color:#1565c0; padding:2px 8px; border-radius:4px; font-weight:600;">Thành viên</span>`;
+        const sourceBadge = u.isMobileApp
+            ? `<span style="font-size:0.72rem; background:#f4e4ce; color:#7c5332; padding:2px 7px; border-radius:4px; font-weight:600;">Mobile App</span>`
+            : `<span style="font-size:0.72rem; background:#f1f5f9; color:#475569; padding:2px 7px; border-radius:4px;">Website</span>`;
 
         let osColor = '#555';
         if (u.os === 'iOS' || u.os === 'macOS') osColor = '#111';
@@ -172,7 +184,8 @@ function renderOnlineUsersTable(usersList) {
                         <span style="font-size: 1.3rem;">${userAvatar}</span>
                         <div>
                             <div style="font-weight: 600; color: #333;">${safeHtmlStr(u.userName)}</div>
-                            <div style="display: flex; gap: 6px; align-items: center; margin-top: 3px;">
+                            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 3px;">
+                                ${sourceBadge}
                                 ${userBadge}
                                 ${u.userEmail ? `<span style="font-size: 0.75rem; color: #666;">${safeHtmlStr(u.userEmail)}</span>` : ''}
                             </div>
@@ -183,9 +196,11 @@ function renderOnlineUsersTable(usersList) {
                     <div style="font-weight: 600; color: #2e7d32; display: flex; align-items: center; gap: 4px;">
                         <span><i class="ti ti-file-text"></i></span> <span>${safeHtmlStr(u.pageTitle)}</span>
                     </div>
-                    <a href="${safeHtmlStr(u.pageUrl)}" target="_blank" style="font-size: 0.75rem; color: #1976d2; text-decoration: none; word-break: break-all; display: inline-block; margin-top: 2px;">
+                    ${u.isMobileApp
+                        ? `<span style="font-size: 0.75rem; color: #7c5332; word-break: break-all; display: inline-block; margin-top: 2px;">${safeHtmlStr(u.pageUrl)}</span>`
+                        : `<a href="${safeHtmlStr(u.pageUrl)}" target="_blank" style="font-size: 0.75rem; color: #1976d2; text-decoration: none; word-break: break-all; display: inline-block; margin-top: 2px;">
                         ${safeHtmlStr(u.pageUrl)} <i class="ti ti-arrow-up-right"></i>
-                    </a>
+                    </a>`}
                     ${u.journeyHistory.length > 1 ? `<div style="font-size:0.73rem; color:#777; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${journeyStr}"><i class="ti ti-map"></i> ${journeyStr}</div>` : ''}
                 </td>
                 <td style="padding: 12px 10px;">
@@ -258,7 +273,8 @@ const PERMISSION_GROUPS = [
             { id: 'customer-analytics-section', label: 'Khách tiềm năng & Lượt xem' },
             { id: 'coupon-section', label: 'Mã giảm giá Voucher' },
             { id: 'push-notification-section', label: 'Gửi thông báo đẩy App' },
-            { id: 'contact-messages-section', label: 'Tin nhắn liên hệ' }
+            { id: 'contact-messages-section', label: 'Tin nhắn liên hệ' },
+            { id: 'product-reviews-section', label: 'Đánh giá sản phẩm' }
         ]
     },
     {
@@ -317,7 +333,8 @@ const SECTION_HASH_MAP = {
     'pos-section': '#/POS',
     'stats-section': '#/Reports',
     'customer-analytics-section': '#/CustomerAnalytics',
-    'contact-messages-section': '#/ContactMessages'
+    'contact-messages-section': '#/ContactMessages',
+    'product-reviews-section': '#/ProductReviews'
 };
 
 function getSectionIdFromHash(hash) {
@@ -413,6 +430,10 @@ function setupAdminTabs() {
 
             if (targetId === 'contact-messages-section') {
                 window.fetchContactMessagesAdmin();
+            }
+
+            if (targetId === 'product-reviews-section') {
+                window.fetchProductReviewsAdmin();
             }
 
             if (targetId === 'maintenance-section') {
@@ -9944,7 +9965,7 @@ window.openOrderCustomerQuickModal = async function (orderId, event) {
     const tier = typeof getMembershipTier === 'function' ? getMembershipTier(spent) : { name: 'Thành viên', color: '#9C7156' };
     const points = matchedCust?.points !== undefined
         ? matchedCust.points
-        : (rawUserDoc?.points !== undefined && rawUserDoc.points !== 50 ? Number(rawUserDoc.points) : Math.floor(spent / 10000));
+        : (typeof computeCustomerCeramicPoints === 'function' ? computeCustomerCeramicPoints(rawUserDoc, spent) : Math.floor(spent / 10000));
 
     let modal = document.getElementById('order-customer-quick-modal');
     if (!modal) {
@@ -11277,7 +11298,10 @@ window.posSelectOnlineCustomer = function (customerId) {
 
     if (nameEl) nameEl.innerText = nameVal || 'Khách hàng';
     if (phoneEl) phoneEl.innerText = phoneVal || '---';
-    if (pointsEl) pointsEl.innerText = `${u.points || 0}`;
+    const computedPosPoints = typeof computeCustomerCeramicPoints === 'function'
+        ? computeCustomerCeramicPoints(u, userTotalSpentLocal[u.id] || u.totalSpent || 0)
+        : (u.points || 0);
+    if (pointsEl) pointsEl.innerText = `${computedPosPoints}`;
     if (ordersEl) ordersEl.innerText = `${orderCount}`;
     if (avatarEl) {
         const initial = (nameVal || 'K').trim().charAt(0).toUpperCase();
@@ -12944,7 +12968,7 @@ window.updateOrderStatus = async (orderId, newStatus, selectElement) => {
 
         if (newStatus === "Đã hủy") {
             try {
-                const functions = getFunctions(db.app);
+                const functions = getFunctions(db.app, 'asia-southeast1');
                 const cancelOrderSecure = httpsCallable(functions, 'cancelOrderSecure');
                 await cancelOrderSecure({ orderId: orderId });
             } catch (fnErr) {
@@ -14000,6 +14024,37 @@ function parseUserCreatedDateObj(u) {
     return earliestDate;
 }
 
+function computeCustomerCeramicPoints(u, spent = 0) {
+    const safeSpent = Math.max(0, Number(spent || 0));
+    const earnedPoints = Math.floor(safeSpent / 10000);
+    const rawProfilePoints = u && u.points !== undefined && u.points !== null ? Number(u.points) : 0;
+    const cleanProfilePoints = (rawProfilePoints === 50 && safeSpent < 500000) ? 0 : rawProfilePoints;
+    const basePoints = Math.max(earnedPoints, cleanProfilePoints);
+
+    let orderRedeemed = 0;
+    const uid = u && u.id ? String(u.id) : '';
+    const uPhone = u ? String(u.phone || u.phoneNumber || '').replace(/\D/g, '') : '';
+    if (typeof posOrdersLocal !== 'undefined' && Array.isArray(posOrdersLocal) && (uid || uPhone)) {
+        posOrdersLocal.forEach((o) => {
+            const st = String(o.status || '').toLowerCase();
+            if (st.includes('hủy') || st.includes('cancel')) return;
+            const oUid = o.userId ? String(o.userId) : '';
+            const oPhone = String(o.customer?.phone || o.phone || '').replace(/\D/g, '');
+            const matches = (uid && oUid === uid) || (uPhone && oPhone && oPhone.slice(-9) === uPhone.slice(-9));
+            if (matches && Number(o.pointsUsed || 0) > 0) {
+                orderRedeemed += Number(o.pointsUsed || 0);
+            }
+        });
+    }
+
+    const giftBonus = Number(u?.giftPointsBonus || 0);
+    const giftDeduction = Number(u?.giftPointsDeducted || 0);
+    const checkInBonus = Number(u?.checkInPointsEarned || 0);
+    const rewardSpent = Number(u?.rewardPointsSpent || 0);
+
+    return Math.max(0, basePoints - orderRedeemed + giftBonus - giftDeduction + checkInBonus - rewardSpent);
+}
+
 function getAllCustomersCombined() {
     const userMap = new Map();
 
@@ -14008,16 +14063,7 @@ function getAllCustomersCombined() {
         if (u.isMerged) return; // Bỏ qua tài khoản phụ đã được gộp
 
         const spent = userTotalSpentLocal[u.id] || (u.phone && userTotalSpentLocal[u.phone]) || (u.phoneNumber && userTotalSpentLocal[u.phoneNumber]) || u.totalSpent || 0;
-        const rawPoints = u.points !== undefined && u.points !== null ? Number(u.points) : undefined;
-        // Nếu user có lưu points rõ ràng (khác 0 hoặc là điểm thực tế), lấy points đó. Nếu không, tính từ chi tiêu 10k = 1 điểm
-        let finalPoints = 0;
-        if (rawPoints !== undefined && rawPoints > 0 && rawPoints !== 50) {
-            finalPoints = rawPoints;
-        } else if (rawPoints !== undefined && rawPoints !== 50 && spent === 0) {
-            finalPoints = rawPoints;
-        } else {
-            finalPoints = Math.max(rawPoints || 0, Math.floor(spent / 10000));
-        }
+        const finalPoints = computeCustomerCeramicPoints(u, spent);
 
         const effectiveAvatar = u.photoURL || u.avatar || '';
         let fullAddr = u.address || (u.shippingAddress ? u.shippingAddress.address : '');
@@ -14478,8 +14524,19 @@ window.toggleUserQuickView = function (userId, event) {
     const custData = allCusts.find(c => c.id === userId) || u;
 
     const spent = custData.totalSpent !== undefined ? custData.totalSpent : (userTotalSpentLocal[userId] || u.totalSpent || 0);
-    const rawPoints = u.points !== undefined && u.points !== null ? Number(u.points) : undefined;
-    const points = custData.points !== undefined ? custData.points : ((rawPoints !== undefined && rawPoints !== 50) ? rawPoints : Math.floor(spent / 10000));
+    const points = computeCustomerCeramicPoints(u && u.id ? u : custData, spent);
+    const checkInPts = Number(u?.checkInPointsEarned || 0);
+    const rewardSpentPts = Number(u?.rewardPointsSpent || 0);
+    const giftBonusPts = Number(u?.giftPointsBonus || 0);
+    const giftDeductPts = Number(u?.giftPointsDeducted || 0);
+    const pointsBreakdownParts = [];
+    if (checkInPts > 0) pointsBreakdownParts.push(`Điểm danh +${checkInPts}`);
+    if (giftBonusPts > 0) pointsBreakdownParts.push(`Nhận quà +${giftBonusPts}`);
+    if (rewardSpentPts > 0) pointsBreakdownParts.push(`Đổi quà -${rewardSpentPts}`);
+    if (giftDeductPts > 0) pointsBreakdownParts.push(`Tặng điểm -${giftDeductPts}`);
+    const pointsBreakdownHtml = pointsBreakdownParts.length > 0
+        ? `<div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">(${pointsBreakdownParts.join(' • ')})</div>`
+        : '';
     const tier = getMembershipTier(spent);
     const orderCount = userOrderCounts[userId] || 0;
 
@@ -14535,7 +14592,7 @@ window.toggleUserQuickView = function (userId, event) {
 
                         <div style="background: #f0f7ff; padding: 10px 14px; border-radius: 6px; border: 1px solid #bae6fd; display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
                             <span><i class="ti ti-trophy"></i> Hạng Membership: <strong style="color: ${tier.color}; font-size: 0.95rem;">${tier.name}</strong></span>
-                            <span><i class="ti ti-diamond"></i> Điểm tích lũy: <strong style="color: #0284c7; font-size: 0.95rem;">${points} điểm</strong></span>
+                            <span><i class="ti ti-diamond"></i> Điểm tích lũy: <strong style="color: #0284c7; font-size: 0.95rem;">${points} điểm</strong>${pointsBreakdownHtml}</span>
                             <span><i class="ti ti-shopping-bag"></i> Đã mua: <strong style="color: #0f172a; font-size: 0.95rem;">${orderCount} đơn</strong></span>
                             <span><i class="ti ti-coin"></i> Tổng chi tiêu: <strong style="color: #0066cc; font-size: 1rem;">${formatVND(spent)} đ</strong></span>
                         </div>
@@ -15304,35 +15361,244 @@ function initCouponListener() {
     const list = document.getElementById('admin-coupon-list');
     if (!list || !db) return;
 
+let cachedAdminCoupons = [];
+let activeCouponFilterTab = 'all';
+let activeCouponSearchQuery = '';
+
+function isAutoSystemCoupon(code, c) {
+    const up = String(code || '').toUpperCase();
+    return Boolean(
+        c.assignedTo ||
+        c.assignedBy ||
+        c.isAutoGenerated ||
+        up.startsWith('BDAY') ||
+        up.startsWith('GIFT') ||
+        up.startsWith('UP') ||
+        up.startsWith('CLM')
+    );
+}
+
+window.renderAdminCouponsTable = () => {
+    const list = document.getElementById('admin-coupon-list');
+    if (!list) return;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // Cập nhật 4 thẻ KPI (chỉ tính các chiến dịch chính, không tính mã tự sinh cá nhân)
+    let statActive = 0;
+    let statRedeem = 0;
+    let statCollect = 0;
+    let statUsage = 0;
+
+    cachedAdminCoupons.forEach(({ id, data: c }) => {
+        const isAuto = isAutoSystemCoupon(id, c);
+        if (isAuto) return;
+        const mode = c.claimMode || 'public';
+        const count = mode === 'public' ? Number(c.usedCount || 0) : Number(c.claimedCount || c.usedCount || 0);
+        statUsage += count;
+        const isExpired = c.expiryDate && !isNaN(new Date(c.expiryDate).getTime()) && new Date(c.expiryDate) < today;
+        const isOut = Number(c.limit || 0) > 0 && count >= Number(c.limit || 0);
+        if (!isExpired && !isOut) statActive++;
+        if (mode === 'redeem_points') statRedeem++;
+        if (mode === 'collect_free') statCollect++;
+    });
+
+    const elActive = document.getElementById('coupon-stat-active');
+    const elRedeem = document.getElementById('coupon-stat-redeem');
+    const elCollect = document.getElementById('coupon-stat-collect');
+    const elUsage = document.getElementById('coupon-stat-usage');
+    if (elActive) elActive.textContent = String(statActive);
+    if (elRedeem) elRedeem.textContent = String(statRedeem);
+    if (elCollect) elCollect.textContent = String(statCollect);
+    if (elUsage) elUsage.textContent = new Intl.NumberFormat('vi-VN').format(statUsage);
+
+    const q = activeCouponSearchQuery.trim().toLowerCase();
+    const filtered = cachedAdminCoupons.filter(({ id, data: c }) => {
+        const isAuto = isAutoSystemCoupon(id, c);
+        const mode = c.claimMode || 'public';
+
+        if (activeCouponFilterTab === 'auto') {
+            if (!isAuto) return false;
+        } else {
+            if (isAuto) return false;
+            if (activeCouponFilterTab !== 'all' && mode !== activeCouponFilterTab) return false;
+        }
+
+        if (q) {
+            const hay = `${id} ${c.name || ''} ${c.conditions || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        list.innerHTML = `
+            <tr>
+                <td colspan="6" style="text-align: center; padding: 42px 20px; color: #94a3b8;">
+                    <div style="font-size: 2rem; margin-bottom: 6px;"><i class="ti ti-ticket-off"></i></div>
+                    <div style="font-weight: 600; color: #475569; font-size: 0.94rem;">Không tìm thấy ưu đãi nào phù hợp</div>
+                    <div style="font-size: 0.8rem; margin-top: 4px;">Bấm <strong>"Tạo Voucher / Quà mới"</strong> ở góc phải để thêm chương trình ưu đãi.</div>
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    list.innerHTML = filtered.map(({ id, data: c }) => {
+        const claimMode = c.claimMode || 'public';
+        const rewardKind = c.rewardKind || 'voucher';
+        const currentCount = claimMode === 'public' ? Number(c.usedCount || 0) : Number(c.claimedCount || c.usedCount || 0);
+        const limitNum = Number(c.limit || 0);
+        const usageText = limitNum > 0 ? `${currentCount} / ${limitNum}` : `${currentCount} / ∞`;
+        const usagePct = limitNum > 0 ? Math.min(100, Math.round((currentCount / limitNum) * 100)) : 0;
+
+        const isExpired = Boolean(c.expiryDate && !isNaN(new Date(c.expiryDate).getTime()) && new Date(c.expiryDate) < today);
+        const isOut = limitNum > 0 && currentCount >= limitNum;
+        const expiryText = c.expiryDate ? new Date(c.expiryDate).toLocaleDateString('vi-VN') : 'Vô thời hạn';
+        const statusPill = isExpired
+            ? '<span style="display:inline-block; margin-top:4px; padding:2px 8px; border-radius:10px; font-size:0.71rem; font-weight:700; background:#fee2e2; color:#dc2626;">Hết hạn</span>'
+            : isOut
+            ? '<span style="display:inline-block; margin-top:4px; padding:2px 8px; border-radius:10px; font-size:0.71rem; font-weight:700; background:#f1f5f9; color:#64748b;">Hết lượt</span>'
+            : '<span style="display:inline-block; margin-top:4px; padding:2px 8px; border-radius:10px; font-size:0.71rem; font-weight:700; background:#dcfce7; color:#15803d;">Đang chạy</span>';
+
+        let modeBadge = '<span style="display:inline-flex; align-items:center; gap:4px; background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700;"><i class="ti ti-ticket"></i> Công khai</span>';
+        if (claimMode === 'redeem_points') {
+            modeBadge = `<span style="display:inline-flex; align-items:center; gap:4px; background:#fef3c7; color:#b45309; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700;"><i class="ti ti-gift"></i> Đổi ${c.pointsCost || 0} điểm${rewardKind === 'ceramic_gift' ? ' · Quà gốm' : ''}</span>`;
+        } else if (claimMode === 'collect_free') {
+            modeBadge = `<span style="display:inline-flex; align-items:center; gap:4px; background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700;"><i class="ti ti-sparkles"></i> Thu thập miễn phí</span>`;
+        }
+
+        const valueBadge = rewardKind === 'ceramic_gift'
+            ? '<span style="display:inline-block; padding:4px 10px; border-radius:8px; background:#f5e4c4; color:#96681b; font-weight:700; font-size:0.82rem;">Quà gốm hiện vật</span>'
+            : c.type === 'percent'
+            ? `<div style="font-weight:700; color:#9C7156; font-size:0.9rem;">Giảm ${c.value}%</div>${c.maxDiscount ? `<div style="font-size:0.75rem; color:#64748b;">Tối đa ${new Intl.NumberFormat('vi-VN').format(c.maxDiscount)}đ</div>` : ''}`
+            : c.type === 'free_ship'
+            ? '<span style="display:inline-block; padding:4px 10px; border-radius:8px; background:#f4e4ce; color:#7c5332; font-weight:700; font-size:0.82rem;">Freeship</span>'
+            : `<div style="font-weight:700; color:#1e293b; font-size:0.9rem;">Giảm ${new Intl.NumberFormat('vi-VN').format(c.value || 0)}đ</div>`;
+
+        const minOrderText = Number(c.minOrder || 0) > 0
+            ? `Đơn từ ${new Intl.NumberFormat('vi-VN').format(c.minOrder)}đ`
+            : 'Mọi đơn hàng';
+        const categoryText = c.category === 'all' || !c.category ? 'Tất cả danh mục' : c.category;
+
+        return `
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+                <td style="padding: 13px 16px; vertical-align: middle;">
+                    <div style="font-weight: 800; color: #1e293b; font-size: 0.9rem; letter-spacing: 0.3px;">${id}</div>
+                    <div style="margin-top: 5px;">${modeBadge}</div>
+                </td>
+                <td style="padding: 13px 14px; vertical-align: middle;">
+                    <div style="font-weight: 600; color: #1e293b; font-size: 0.9rem; line-height: 1.35;">${c.name || 'Chưa đặt tên'}</div>
+                    <div style="font-size: 0.78rem; color: #64748b; margin-top: 3px;">${minOrderText} &bull; ${categoryText}</div>
+                </td>
+                <td style="padding: 13px 14px; vertical-align: middle;">
+                    ${valueBadge}
+                </td>
+                <td style="padding: 13px 14px; vertical-align: middle;">
+                    <div style="font-weight: 700; font-size: 0.84rem; color: #334155;">${usageText}</div>
+                    ${limitNum > 0 ? `<div style="height: 5px; width: 84px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-top: 5px;"><div style="height: 100%; width: ${usagePct}%; background: #9C7156;"></div></div>` : ''}
+                </td>
+                <td style="padding: 13px 14px; vertical-align: middle;">
+                    <div style="font-size: 0.84rem; font-weight: 600; color: #334155;">${expiryText}</div>
+                    ${statusPill}
+                </td>
+                <td style="padding: 13px 16px; vertical-align: middle; text-align: right;">
+                    <div style="display: inline-flex; align-items: center; gap: 6px;">
+                        <button type="button" onclick="window.editCoupon('${id}')"
+                            style="padding: 6px 12px; font-size: 0.8rem; font-weight: 600; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff; color: #334155; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                            <i class="ti ti-pencil"></i> Sửa
+                        </button>
+                        <button type="button" onclick="window.deleteCoupon('${id}')"
+                            style="padding: 6px 10px; font-size: 0.8rem; font-weight: 600; border-radius: 7px; border: 1px solid #fecaca; background: #fef2f2; color: #dc2626; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                            <i class="ti ti-trash"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+};
+
+window.setCouponFilterTab = (tabKey) => {
+    activeCouponFilterTab = tabKey || 'all';
+    document.querySelectorAll('.coupon-filter-tab').forEach((btn) => {
+        const active = btn.getAttribute('data-filter') === activeCouponFilterTab;
+        btn.style.background = active ? '#9C7156' : '#f8fafc';
+        btn.style.color = active ? '#fff' : '#475569';
+        btn.style.borderColor = active ? '#9C7156' : '#e2e8f0';
+    });
+    window.renderAdminCouponsTable();
+};
+
+window.searchCouponsAdmin = (val) => {
+    activeCouponSearchQuery = val || '';
+    window.renderAdminCouponsTable();
+};
+
+window.openCouponModal = () => {
+    window.cancelCouponEdit();
+    const backdrop = document.getElementById('coupon-modal-backdrop');
+    if (backdrop) {
+        if (backdrop.parentNode !== document.body) {
+            document.body.appendChild(backdrop);
+        }
+        backdrop.style.display = 'flex';
+    }
+};
+
+window.closeCouponModal = () => {
+    const backdrop = document.getElementById('coupon-modal-backdrop');
+    if (backdrop) backdrop.style.display = 'none';
+    window.cancelCouponEdit();
+};
+
+window.selectCouponClaimMode = (mode) => {
+    const modeEl = document.getElementById('coupon-claim-mode');
+    if (modeEl) modeEl.value = mode || 'public';
+
+    document.querySelectorAll('.coupon-mode-card').forEach((btn) => {
+        const active = btn.getAttribute('data-mode') === mode;
+        btn.style.border = active ? '1.5px solid #9C7156' : '1px solid #e2e8f0';
+        btn.style.background = active ? '#faf5ef' : '#fff';
+    });
+
+    if (typeof window.toggleCouponRewardFields === 'function') {
+        window.toggleCouponRewardFields();
+    }
+};
+
+window.generateRandomCouponCode = () => {
+    const codeEl = document.getElementById('coupon-code');
+    if (!codeEl || codeEl.disabled) return;
+    const rand = Math.random().toString(36).substring(2, 7).toUpperCase();
+    codeEl.value = `TNG${rand}`;
+};
+
     onSnapshot(collection(db, "coupons"), (snapshot) => {
-        list.innerHTML = snapshot.docs.map(doc => {
-            const c = doc.data();
-            const usage = c.limit > 0 ? `${c.usedCount || 0} / ${c.limit}` : `${c.usedCount || 0} / ∞`;
-            const expiry = c.expiryDate ? new Date(c.expiryDate).toLocaleDateString('vi-VN') : 'Vô thời hạn';
-            const maxDiscountText = c.type === 'percent' ? (c.maxDiscount ? new Intl.NumberFormat('vi-VN').format(c.maxDiscount) + ' VND' : 'Không giới hạn') : 'N/A';
-            const categoryText = c.category === 'all' || !c.category ? 'Tất cả' : c.category;
-            return `
-                <tr>
-                    <td><strong>${doc.id}</strong></td>
-                    <td>${c.name || 'Chưa đặt tên'}</td>
-                    <td>${c.type === 'percent' ? 'Phần trăm' : 'Cố định'}</td>
-                    <td>${c.type === 'percent' ? c.value + '%' : new Intl.NumberFormat('vi-VN').format(c.value) + ' VND'}</td>
-                    <td>${new Intl.NumberFormat('vi-VN').format(c.minOrder)} VND</td>
-                    <td>${maxDiscountText}</td>
-                    <td><span class="category-tag-small" style="background:#eef2f5; padding:3px 6px; border-radius:4px; font-size:0.75rem;">${categoryText}</span></td>
-                    <td>${usage}</td>
-                    <td>${expiry}</td>
-                    <td>
-                        <button class="btn-outline" style="padding: 4px 10px; font-size: 0.75rem; border-radius: 4px; border-color: #2c3e50; color: #2c3e50; margin-right: 5px; height: auto;" onclick="window.editCoupon('${doc.id}')">Sửa</button>
-                        <button class="btn-delete" onclick="window.deleteCoupon('${doc.id}')">Xóa</button>
-                    </td>
-                </tr>
-            `;
-        }).join('') || '<tr><td colspan="10" style="text-align:center;">Chưa có mã giảm giá nào.</td></tr>';
+        cachedAdminCoupons = snapshot.docs.map(d => ({ id: d.id, data: d.data() }));
+        window.renderAdminCouponsTable();
     }, (error) => {
         console.error("Coupon listener error:", error);
     });
 }
+
+window.toggleCouponRewardFields = () => {
+    const modeEl = document.getElementById('coupon-claim-mode');
+    const wrapEl = document.getElementById('coupon-reward-fields');
+    const pointsGroup = document.getElementById('coupon-points-cost-group');
+    if (!modeEl || !wrapEl) return;
+
+    const mode = modeEl.value || 'public';
+    if (mode === 'redeem_points' || mode === 'collect_free') {
+        wrapEl.style.display = 'block';
+        if (pointsGroup) {
+            pointsGroup.style.display = mode === 'redeem_points' ? 'block' : 'none';
+        }
+    } else {
+        wrapEl.style.display = 'none';
+    }
+};
 
 window.deleteCoupon = async (code) => {
     const ok = await showModalConfirm(
@@ -15370,30 +15636,34 @@ window.editCoupon = async (code) => {
             document.getElementById('coupon-category').value = c.category || 'all';
             document.getElementById('coupon-conditions').value = c.conditions || '';
 
-            // Cập nhật giao diện
-            const title = document.querySelector('#coupon-section h3');
-            if (title) title.innerText = `Chỉnh sửa mã giảm giá: ${code}`;
-
-            const submitBtn = document.querySelector('#coupon-form button[type="submit"]');
-            if (submitBtn) {
-                submitBtn.innerText = "Cập nhật mã giảm giá";
+            const claimModeEl = document.getElementById('coupon-claim-mode');
+            const rewardKindEl = document.getElementById('coupon-reward-kind');
+            const pointsCostEl = document.getElementById('coupon-points-cost');
+            const maxPerUserEl = document.getElementById('coupon-max-per-user');
+            const rewardImgEl = document.getElementById('coupon-reward-image');
+            if (claimModeEl) claimModeEl.value = c.claimMode || 'public';
+            if (rewardKindEl) rewardKindEl.value = c.rewardKind || 'voucher';
+            if (pointsCostEl) pointsCostEl.value = c.pointsCost || 0;
+            if (maxPerUserEl) maxPerUserEl.value = c.maxPerUser || 1;
+            if (rewardImgEl) rewardImgEl.value = c.rewardImageUrl || '';
+            if (typeof window.selectCouponClaimMode === 'function') {
+                window.selectCouponClaimMode(c.claimMode || 'public');
             }
 
-            // Thêm nút Hủy sửa
-            let cancelBtn = document.getElementById('btn-cancel-coupon-edit');
-            if (!cancelBtn) {
-                cancelBtn = document.createElement('button');
-                cancelBtn.type = 'button';
-                cancelBtn.id = 'btn-cancel-coupon-edit';
-                cancelBtn.className = 'btn-minimal';
-                cancelBtn.innerText = 'Hủy chỉnh sửa';
-                cancelBtn.style.width = '100%';
-                cancelBtn.style.marginTop = '10px';
-                cancelBtn.onclick = window.cancelCouponEdit;
-                submitBtn.parentNode.insertBefore(cancelBtn, submitBtn.nextSibling);
-            }
+            // Cập nhật tiêu đề & nút lưu trong Modal
+            const modalTitle = document.getElementById('coupon-modal-title');
+            if (modalTitle) modalTitle.innerText = `Chỉnh sửa ưu đãi: ${code}`;
 
-            document.getElementById('coupon-form').scrollIntoView({ behavior: 'smooth' });
+            const submitText = document.getElementById('coupon-submit-text');
+            if (submitText) submitText.innerText = 'Cập nhật ưu đãi';
+
+            const backdrop = document.getElementById('coupon-modal-backdrop');
+            if (backdrop) {
+                if (backdrop.parentNode !== document.body) {
+                    document.body.appendChild(backdrop);
+                }
+                backdrop.style.display = 'flex';
+            }
         }
     } catch (e) {
         showToast("Lỗi tải thông tin mã giảm giá: " + e.message, "error");
@@ -15405,16 +15675,18 @@ window.cancelCouponEdit = () => {
     const form = document.getElementById('coupon-form');
     if (form) form.reset();
 
-    document.getElementById('coupon-code').disabled = false;
+    const codeEl = document.getElementById('coupon-code');
+    if (codeEl) codeEl.disabled = false;
 
-    const title = document.querySelector('#coupon-section h3');
-    if (title) title.innerText = "Thêm mã giảm giá mới";
+    const modalTitle = document.getElementById('coupon-modal-title');
+    if (modalTitle) modalTitle.innerText = 'Tạo Voucher / Quà tặng mới';
 
-    const submitBtn = document.querySelector('#coupon-form button[type="submit"]');
-    if (submitBtn) submitBtn.innerText = "Lưu mã giảm giá";
+    const submitText = document.getElementById('coupon-submit-text');
+    if (submitText) submitText.innerText = 'Lưu ưu đãi';
 
-    const cancelBtn = document.getElementById('btn-cancel-coupon-edit');
-    if (cancelBtn) cancelBtn.remove();
+    if (typeof window.selectCouponClaimMode === 'function') {
+        window.selectCouponClaimMode('public');
+    }
 };
 
 const couponForm = document.getElementById('coupon-form');
@@ -15431,6 +15703,11 @@ if (couponForm) {
         const expiryDate = document.getElementById('coupon-expiry').value; // YYYY-MM-DD
         const category = document.getElementById('coupon-category').value;
         const conditions = document.getElementById('coupon-conditions').value.trim();
+        const claimMode = document.getElementById('coupon-claim-mode')?.value || 'public';
+        const rewardKind = claimMode === 'public' ? 'voucher' : (document.getElementById('coupon-reward-kind')?.value || 'voucher');
+        const pointsCost = claimMode === 'redeem_points' ? Math.max(0, Number(document.getElementById('coupon-points-cost')?.value || 0)) : 0;
+        const maxPerUser = Math.max(1, Number(document.getElementById('coupon-max-per-user')?.value || 1));
+        const rewardImageUrl = document.getElementById('coupon-reward-image')?.value.trim() || '';
 
         try {
             if (editingCouponCode) {
@@ -15444,10 +15721,15 @@ if (couponForm) {
                     limit: usageLimit,
                     expiryDate,
                     category,
-                    conditions
+                    conditions,
+                    claimMode,
+                    rewardKind,
+                    pointsCost,
+                    maxPerUser,
+                    rewardImageUrl
                 });
                 showToast(`Đã cập nhật mã giảm giá: ${editingCouponCode}`);
-                window.cancelCouponEdit();
+                window.closeCouponModal();
             } else {
                 await setDoc(doc(db, "coupons", code), {
                     name,
@@ -15457,13 +15739,19 @@ if (couponForm) {
                     minOrder,
                     limit: usageLimit,
                     usedCount: 0,
+                    claimedCount: 0,
                     expiryDate,
                     category,
                     conditions,
+                    claimMode,
+                    rewardKind,
+                    pointsCost,
+                    maxPerUser,
+                    rewardImageUrl,
                     createdAt: new Date().toISOString()
                 });
-                showToast(`Đã tạo thành công mã giảm giá: ${code}`);
-                couponForm.reset();
+                showToast(`Đã tạo thành công mã ưu đãi: ${code}`);
+                window.closeCouponModal();
             }
         } catch (error) {
             showToast("Lỗi lưu dữ liệu: " + error.message, "error");
@@ -18832,6 +19120,127 @@ async function initMaintenanceSettings() {
     };
 
     loadSettings(); // Load cài đặt khi tab được mở
+    initAppMaintenanceSettings();
+}
+
+// --- Quản lý Cài đặt Bảo trì riêng cho App Mobile (settings/app_maintenance) ---
+async function saveAppMaintenanceSettings(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    const toggle = document.getElementById('app-maintenance-mode-toggle');
+    const statusText = document.getElementById('app-maintenance-status-text');
+    const bypassCheck = document.getElementById('app-maintenance-admin-bypass');
+    const titleInput = document.getElementById('app-maintenance-title');
+    const messageInput = document.getElementById('app-maintenance-message');
+    const endDateInput = document.getElementById('app-maintenance-end-date');
+    const hotlineInput = document.getElementById('app-maintenance-hotline');
+    const submitBtn = document.getElementById('btn-save-app-maintenance');
+
+    if (!toggle || !db) {
+        if (typeof showToast === 'function') showToast('Chưa kết nối Firestore, vui lòng tải lại trang!', 'error');
+        return false;
+    }
+
+    const originalText = submitBtn ? submitBtn.innerText : '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = 'Đang lưu...';
+    }
+
+    try {
+        const appMaintRef = doc(db, "settings", "app_maintenance");
+        const parsedEnd = endDateInput && endDateInput.value ? new Date(endDateInput.value) : null;
+        await setDoc(appMaintRef, {
+            enabled: toggle.checked,
+            allowAdminBypass: bypassCheck ? bypassCheck.checked : true,
+            title: (titleInput?.value || '').trim() || 'Hệ thống đang bảo trì',
+            message: (messageInput?.value || '').trim() || 'Tiệm Nhà Gốm đang nâng cấp hệ thống để mang đến trải nghiệm mua sắm mượt mà hơn. Quý khách vui lòng quay lại sau ít phút nhé!',
+            estimatedEndAt: parsedEnd && !isNaN(parsedEnd.getTime()) ? parsedEnd : null,
+            hotline: (hotlineInput?.value || '').trim() || '0777 709 662',
+            lastUpdatedBy: auth.currentUser?.email || 'admin',
+            lastUpdatedAt: serverTimestamp(),
+        }, { merge: true });
+
+        if (statusText) {
+            statusText.innerText = toggle.checked ? 'ĐANG BẬT (APP ĐANG KHÓA)' : 'ĐANG TẮT';
+            statusText.style.color = toggle.checked ? '#e74c3c' : '#27ae60';
+        }
+        showToast(
+            toggle.checked
+                ? 'Đã BẬT màn hình bảo trì trên toàn bộ App Mobile!'
+                : 'Đã TẮT chế độ bảo trì App Mobile!'
+        );
+    } catch (err) {
+        console.error('[saveAppMaintenanceSettings] Error:', err);
+        showToast('Lỗi lưu cài đặt bảo trì App: ' + (err?.message || err), 'error');
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = originalText || 'Lưu cài đặt bảo trì App Mobile';
+        }
+    }
+    return false;
+}
+window.handleAppMaintenanceSubmit = saveAppMaintenanceSettings;
+
+async function initAppMaintenanceSettings() {
+    const toggle = document.getElementById('app-maintenance-mode-toggle');
+    const statusText = document.getElementById('app-maintenance-status-text');
+    const bypassCheck = document.getElementById('app-maintenance-admin-bypass');
+    const titleInput = document.getElementById('app-maintenance-title');
+    const messageInput = document.getElementById('app-maintenance-message');
+    const endDateInput = document.getElementById('app-maintenance-end-date');
+    const hotlineInput = document.getElementById('app-maintenance-hotline');
+    const form = document.getElementById('app-maintenance-settings-form');
+
+    if (!toggle || !form || !db) return;
+
+    const appMaintRef = doc(db, "settings", "app_maintenance");
+
+    const toLocalDateTimeInput = (dateObj) => {
+        if (!dateObj || isNaN(dateObj.getTime())) return '';
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+    };
+
+    const updateStatusLabel = (enabled) => {
+        if (!statusText) return;
+        statusText.innerText = enabled ? 'ĐANG BẬT (APP ĐANG KHÓA)' : 'ĐANG TẮT';
+        statusText.style.color = enabled ? '#e74c3c' : '#27ae60';
+    };
+
+    // Gắn sự kiện ngay lập tức trước khi await getDoc
+    toggle.onchange = () => {
+        updateStatusLabel(toggle.checked);
+    };
+    form.onsubmit = saveAppMaintenanceSettings;
+
+    try {
+        const snap = await getDoc(appMaintRef);
+        if (snap.exists()) {
+            const data = snap.data() || {};
+            const isEnabled = Boolean(data.enabled);
+            toggle.checked = isEnabled;
+            updateStatusLabel(isEnabled);
+            if (bypassCheck) bypassCheck.checked = data.allowAdminBypass !== false;
+            if (titleInput) titleInput.value = data.title || '';
+            if (messageInput) messageInput.value = data.message || '';
+            if (hotlineInput) hotlineInput.value = data.hotline || '0777 709 662';
+            if (endDateInput) {
+                if (data.estimatedEndAt && typeof data.estimatedEndAt.toDate === 'function') {
+                    endDateInput.value = toLocalDateTimeInput(data.estimatedEndAt.toDate());
+                } else {
+                    endDateInput.value = '';
+                }
+            }
+        } else {
+            toggle.checked = false;
+            updateStatusLabel(false);
+            if (bypassCheck) bypassCheck.checked = true;
+            if (hotlineInput && !hotlineInput.value) hotlineInput.value = '0777 709 662';
+        }
+    } catch (err) {
+        console.warn('[initAppMaintenanceSettings] Lỗi tải cấu hình:', err);
+    }
 }
 
 // --- Quản lý Cài đặt Giao diện Noel & Lễ Hội ---
@@ -21512,6 +21921,7 @@ window.posOpenAddCustomerModal = () => {
         }
     }
 };
+window.openAddCustomerModal = window.posOpenAddCustomerModal;
 
 window.posCloseAddCustomerModal = () => {
     const modal = document.getElementById('pos-add-customer-modal');
@@ -22344,7 +22754,7 @@ window.renderFilteredContactMessages = () => {
         const st = m.status || 'new';
         if (statusFilter !== 'all' && st !== statusFilter) return false;
         if (searchKeyword) {
-            const haystack = `${m.name || ''} ${m.phone || ''} ${m.message || ''}`.toLowerCase();
+            const haystack = `${m.name || ''} ${m.phone || ''} ${m.email || ''} ${m.categoryLabel || ''} ${m.message || ''}`.toLowerCase();
             if (!haystack.includes(searchKeyword)) return false;
         }
         return true;
@@ -22367,13 +22777,32 @@ window.renderFilteredContactMessages = () => {
         const badge = statusBadgeMap[st] || statusBadgeMap.new;
         const nextStatus = st === 'new' ? 'read' : (st === 'read' ? 'replied' : 'new');
         const nextLabel = st === 'new' ? 'Đánh dấu Đã đọc' : (st === 'read' ? 'Đã phản hồi' : 'Đánh dấu Mới');
+        const isMobileApp = msg.source === 'mobile_app';
+        const categoryTag = msg.categoryLabel
+            ? `<div style="margin-bottom: 5px;"><span style="display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; background: #f4e4ce; color: #7c5332;">${isMobileApp ? 'App · ' : ''}${escapeHTML(msg.categoryLabel)}</span></div>`
+            : '';
+        const contactDisplay = msg.phone || msg.email || '';
+        const contactHref = contactDisplay.includes('@') ? `mailto:${escapeHTML(contactDisplay)}` : `tel:${escapeHTML(contactDisplay)}`;
+        const d = msg.deviceDetails && typeof msg.deviceDetails === 'object' ? msg.deviceDetails : null;
+        const deviceHtml = d
+            ? `<details style="margin-top: 6px; font-size: 0.74rem; color: #475569; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 8px;">
+                <summary style="cursor: pointer; font-weight: 600; color: #7c5332;">Thông tin thiết bị: ${escapeHTML(d.device || '')} · ${escapeHTML(d.os || '')}</summary>
+                <div style="margin-top: 5px; line-height: 1.55;">
+                    <div><strong>Máy:</strong> ${escapeHTML(d.device || '—')}${d.modelId ? ` (${escapeHTML(d.modelId)})` : ''}${d.ram ? ` · RAM ${escapeHTML(d.ram)}` : ''}${d.isPhysicalDevice === false ? ' · Giả lập' : ''}</div>
+                    <div><strong>HĐH:</strong> ${escapeHTML(d.os || '—')}</div>
+                    <div><strong>App / OTA:</strong> v${escapeHTML(d.appVersion || msg.appVersion || '—')} (${escapeHTML(d.ota || '—')})</div>
+                    <div><strong>Màn hình & UI:</strong> ${escapeHTML(d.screen || '—')} · ${escapeHTML(d.ui || '—')}</div>
+                    <div><strong>Mạng:</strong> ${escapeHTML(d.network || '—')}</div>
+                </div>
+            </details>`
+            : (msg.deviceInfo ? `<div style="margin-top: 6px; font-size: 0.74rem; color: #64748b;">Thiết bị: ${escapeHTML(msg.deviceInfo)}</div>` : '');
 
         return `
             <tr>
                 <td style="font-size: 0.8rem; color: #64748b;">${dateStr}</td>
                 <td><strong>${escapeHTML(msg.name || 'Khách')}</strong></td>
-                <td><a href="tel:${escapeHTML(msg.phone || '')}" style="color: #0066cc; font-weight: 600;">${escapeHTML(msg.phone || '')}</a></td>
-                <td style="white-space: pre-wrap; line-height: 1.45; color: #1e293b; max-width: 420px;">${escapeHTML(msg.message || '')}</td>
+                <td>${contactDisplay ? `<a href="${contactHref}" style="color: #0066cc; font-weight: 600;">${escapeHTML(contactDisplay)}</a>` : '<span style="color:#94a3b8;">—</span>'}</td>
+                <td style="white-space: pre-wrap; line-height: 1.45; color: #1e293b; max-width: 420px;">${categoryTag}${escapeHTML(msg.rawMessage || msg.message || '')}${deviceHtml}</td>
                 <td style="text-align: center;">
                     <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: ${badge.bg}; color: ${badge.color};">
                         ${badge.label}
@@ -22428,6 +22857,196 @@ window.deleteContactMessage = async (id) => {
     }
 };
 
+// --- Quản lý Đánh giá Sản phẩm (reviews) ---
+let allProductReviewsAdmin = [];
+
+window.fetchProductReviewsAdmin = async () => {
+    const tbody = document.getElementById('product-reviews-tbody');
+    if (!tbody) return;
+
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 2rem;"><span class="spinner"></span></td></tr>';
+
+    try {
+        const snap = await getDocs(collection(db, "reviews"));
+        allProductReviewsAdmin = snap.docs.map((docSnap) => {
+            const d = docSnap.data() || {};
+            const ts = Number(d.createdAtMs) || (d.createdAt?.toDate ? d.createdAt.toDate().getTime() : 0);
+            return {
+                id: docSnap.id,
+                ...d,
+                rating: Math.min(5, Math.max(1, Number(d.rating || 5))),
+                images: Array.isArray(d.images) ? d.images : [],
+                status: d.status === 'hidden' ? 'hidden' : 'visible',
+                createdAtMs: ts
+            };
+        });
+        allProductReviewsAdmin.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+        // Đổ danh sách sản phẩm vào dropdown lọc theo sản phẩm
+        const prodSelect = document.getElementById('review-product-filter');
+        if (prodSelect) {
+            const prevVal = prodSelect.value || 'all';
+            const prodMap = new Map();
+            allProductReviewsAdmin.forEach((r) => {
+                const pid = String(r.productId || 'unknown');
+                const entry = prodMap.get(pid) || { name: r.productName || pid, count: 0 };
+                entry.count++;
+                if (!entry.name && r.productName) entry.name = r.productName;
+                prodMap.set(pid, entry);
+            });
+            const sortedProds = Array.from(prodMap.entries()).sort((a, b) => b[1].count - a[1].count);
+            prodSelect.innerHTML = `<option value="all">Tất cả sản phẩm (${allProductReviewsAdmin.length})</option>` +
+                sortedProds.map(([pid, info]) => `<option value="${escapeHTML(pid)}">${escapeHTML(info.name)} (${info.count})</option>`).join('');
+            if (Array.from(prodSelect.options).some((o) => o.value === prevVal)) {
+                prodSelect.value = prevVal;
+            }
+        }
+
+        window.renderFilteredProductReviews();
+    } catch (err) {
+        console.error("Lỗi lấy danh sách đánh giá sản phẩm:", err);
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 2rem; color: #ef4444;">Lỗi khi tải danh sách đánh giá. Vui lòng thử lại!</td></tr>';
+    }
+};
+
+window.renderFilteredProductReviews = () => {
+    const tbody = document.getElementById('product-reviews-tbody');
+    const summaryEl = document.getElementById('review-summary-counts');
+    if (!tbody) return;
+
+    const prodFilter = document.getElementById('review-product-filter')?.value || 'all';
+    const ratingFilter = document.getElementById('review-rating-filter')?.value || 'all';
+    const statusFilter = document.getElementById('review-status-filter')?.value || 'all';
+    const keyword = (document.getElementById('review-search-input')?.value || '').trim().toLowerCase();
+
+    const total = allProductReviewsAdmin.length;
+    const avgScore = total > 0
+        ? (allProductReviewsAdmin.reduce((s, r) => s + Number(r.rating || 5), 0) / total).toFixed(1)
+        : '0.0';
+    const lowStarCount = allProductReviewsAdmin.filter((r) => Number(r.rating) <= 2).length;
+    const hiddenCount = allProductReviewsAdmin.filter((r) => r.status === 'hidden').length;
+
+    if (summaryEl) {
+        summaryEl.innerHTML = `
+            <div>Tổng đánh giá: <strong>${total}</strong></div>
+            <div>Điểm trung bình: <strong style="color: #9c7156;">${avgScore} / 5.0 ★</strong></div>
+            <div>Đánh giá 1–2 sao: <strong style="color: #b91c1c;">${lowStarCount}</strong></div>
+            <div>Đang ẩn: <strong style="color: #64748b;">${hiddenCount}</strong></div>
+        `;
+    }
+
+    const filtered = allProductReviewsAdmin.filter((r) => {
+        if (prodFilter !== 'all' && String(r.productId || '') !== prodFilter) return false;
+        if (ratingFilter !== 'all' && Math.round(Number(r.rating || 0)) !== Number(ratingFilter)) return false;
+        if (statusFilter === 'visible' && r.status === 'hidden') return false;
+        if (statusFilter === 'hidden' && r.status !== 'hidden') return false;
+        if (statusFilter === 'with_photos' && (!r.images || r.images.length === 0)) return false;
+        if (statusFilter === 'verified' && !r.verifiedPurchase) return false;
+        if (keyword) {
+            const hay = `${r.productName || ''} ${r.userName || ''} ${r.userEmail || ''} ${r.comment || ''}`.toLowerCase();
+            if (!hay.includes(keyword)) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 2rem; color: #64748b;">Không có đánh giá nào phù hợp bộ lọc.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = filtered.map((r) => {
+        const dateStr = r.createdAtMs ? new Date(r.createdAtMs).toLocaleString('vi-VN') : 'Vừa gửi';
+        const isHidden = r.status === 'hidden';
+        const starsHtml = Array.from({ length: 5 }, (_, idx) =>
+            `<i class="ti ${idx < Math.round(r.rating) ? 'ti-star-filled' : 'ti-star'}" style="color:${idx < Math.round(r.rating) ? '#f59e0b' : '#cbd5e1'}; font-size:0.9rem;"></i>`
+        ).join('');
+        const critHtml = r.criteria
+            ? `<div style="margin-top:4px; font-size:0.74rem; color:#64748b;">Chất liệu: <strong>${r.criteria.ceramicQuality || r.rating}★</strong> · Đóng gói: <strong>${r.criteria.packaging || r.rating}★</strong> · Giá trị: <strong>${r.criteria.appearance || r.rating}★</strong></div>`
+            : '';
+        const photosHtml = r.images.length > 0
+            ? `<div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">${r.images.map((u) => `<a href="${escapeHTML(u)}" target="_blank"><img src="${escapeHTML(u)}" style="width:46px; height:46px; object-fit:cover; border-radius:6px; border:1px solid #e2e8f0;"></a>`).join('')}</div>`
+            : '';
+        const srcBadge = r.source === 'web'
+            ? `<span style="font-size:0.7rem; background:#f1f5f9; color:#475569; padding:2px 6px; border-radius:4px;">Web</span>`
+            : `<span style="font-size:0.7rem; background:#f4e4ce; color:#7c5332; padding:2px 6px; border-radius:4px; font-weight:600;">App</span>`;
+        const verifiedBadge = r.verifiedPurchase
+            ? `<span style="font-size:0.7rem; background:#dcfce7; color:#15803d; padding:2px 6px; border-radius:4px; font-weight:600;">Đã mua</span>`
+            : '';
+
+        return `
+            <tr style="${isHidden ? 'opacity: 0.6; background: #f8fafc;' : ''}">
+                <td style="font-size: 0.78rem; color: #64748b;">${dateStr}</td>
+                <td>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        ${r.productImage ? `<img src="${escapeHTML(r.productImage)}" style="width:38px; height:38px; object-fit:cover; border-radius:6px; border:1px solid #e2e8f0; flex-shrink:0;">` : ''}
+                        <div style="font-weight:600; color:#1e293b; font-size:0.84rem; line-height:1.35;">${escapeHTML(r.productName || r.productId || 'Sản phẩm')}</div>
+                    </div>
+                </td>
+                <td>
+                    <div style="font-weight:600; color:#1e293b; font-size:0.85rem;">${escapeHTML(r.userName || 'Khách hàng')}</div>
+                    ${r.userEmail ? `<div style="font-size:0.74rem; color:#64748b; word-break:break-all;">${escapeHTML(r.userEmail)}</div>` : ''}
+                    <div style="display:flex; gap:4px; margin-top:4px; flex-wrap:wrap;">${srcBadge}${verifiedBadge}</div>
+                </td>
+                <td style="text-align:center;">
+                    <div>${starsHtml}</div>
+                    <div style="font-size:0.78rem; font-weight:700; color:#1e293b; margin-top:2px;">${Number(r.rating).toFixed(1)}/5</div>
+                </td>
+                <td style="white-space: pre-wrap; line-height: 1.45; color: #1e293b; max-width: 360px; font-size: 0.85rem;">${escapeHTML(r.comment || '')}${critHtml}${photosHtml}</td>
+                <td style="text-align:center;">
+                    <span style="display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.76rem; font-weight:600; background:${isHidden ? '#e2e8f0' : '#dcfce7'}; color:${isHidden ? '#475569' : '#15803d'};">
+                        ${isHidden ? 'Đã ẩn' : 'Hiển thị'}
+                    </span>
+                </td>
+                <td style="text-align:center;">
+                    <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn-minimal" style="padding: 4px 9px; font-size: 0.75rem;" onclick="window.toggleProductReviewStatus('${r.id}', '${isHidden ? 'visible' : 'hidden'}')">
+                            ${isHidden ? 'Hiện lại' : 'Ẩn'}
+                        </button>
+                        <button type="button" class="btn-minimal text-danger" style="padding: 4px 8px; font-size: 0.75rem;" onclick="window.deleteProductReviewAdmin('${r.id}')" title="Xóa vĩnh viễn đánh giá spam/xấu">
+                            <i class="ti ti-trash"></i> Xóa
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+};
+
+window.toggleProductReviewStatus = async (reviewId, nextStatus) => {
+    try {
+        await updateDoc(doc(db, "reviews", reviewId), {
+            status: nextStatus,
+            updatedAt: serverTimestamp()
+        });
+        const target = allProductReviewsAdmin.find((r) => r.id === reviewId);
+        if (target) target.status = nextStatus;
+        window.renderFilteredProductReviews();
+        showToast(nextStatus === 'hidden' ? "Đã ẩn đánh giá khỏi Web & App" : "Đã cho hiển thị lại đánh giá");
+    } catch (e) {
+        console.error("Lỗi cập nhật trạng thái đánh giá:", e);
+        showToast("Lỗi khi cập nhật trạng thái đánh giá", "error");
+    }
+};
+
+window.deleteProductReviewAdmin = async (reviewId) => {
+    const ok = await showModalConfirm(
+        "Xóa đánh giá sản phẩm?",
+        "Đánh giá này (spam hoặc nội dung xấu) sẽ bị xóa vĩnh viễn khỏi Website và Mobile App. Bạn có chắc chắn?",
+        "Xóa vĩnh viễn",
+        "Hủy"
+    );
+    if (!ok) return;
+    try {
+        await deleteDoc(doc(db, "reviews", reviewId));
+        allProductReviewsAdmin = allProductReviewsAdmin.filter((r) => r.id !== reviewId);
+        window.renderFilteredProductReviews();
+        showToast("Đã xóa vĩnh viễn đánh giá");
+    } catch (e) {
+        console.error("Lỗi xóa đánh giá:", e);
+        showToast("Lỗi khi xóa đánh giá (kiểm tra quyền Admin)", "error");
+    }
+};
+
 // --- Gemini AI Settings Management ---
 document.addEventListener('DOMContentLoaded', () => {
     const aiForm = document.getElementById('ai-settings-form');
@@ -22470,6 +23089,10 @@ document.addEventListener('click', (e) => {
 
     const targetTabId = btn.dataset.tab;
     if (!targetTabId) return;
+
+    if (targetTabId === 'tab-maintenance-settings') {
+        initMaintenanceSettings();
+    }
 
     // Reset buttons
     document.querySelectorAll('.settings-tab-link').forEach(b => {

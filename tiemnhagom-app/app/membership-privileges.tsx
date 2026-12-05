@@ -9,42 +9,26 @@ import {
   Dimensions,
   Animated,
   Platform,
-  UIManager,
-  LayoutAnimation,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
 import { useAuth } from '../src/context/AuthContext';
 import { useSettings } from '../src/context/SettingsContext';
 import { openWebLink } from '../src/utils/openWebLink';
+import { formatCurrency } from '../src/utils/format';
 import { getUserOrders } from '../src/services/orderService';
-import { BlurButton } from '../src/components/BlurButton';
 import { Header } from '../src/components/Header';
-import { SymbolView } from 'expo-symbols';
 import { GlazeFluidCard } from '../src/components/GlazeFluidCard';
 import { useThemeColor } from '../src/constants/theme';
-import { FadingHeaderBackdrop } from '../src/components/FadingHeaderBackdrop';
+import { usePageAnimation } from '../src/hooks/usePageAnimation';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-// LayoutAnimation is enabled by default in React Native New Architecture (Fabric)
-// In older architectures, setLayoutAnimationEnabledExperimental was used
-if (
-  Platform.OS === 'android' &&
-  typeof UIManager !== 'undefined' &&
-  UIManager &&
-  typeof (UIManager as any).setLayoutAnimationEnabledExperimental === 'function' &&
-  !(globalThis as any).nativeFabricUIManager
-) {
-  try {
-    (UIManager as any).setLayoutAnimationEnabledExperimental(true);
-  } catch {
-    // no-op
-  }
-}
+const CARD_HORIZONTAL_PADDING = 22;
+const CARD_GAP = 12;
+const CARD_WIDTH = SCREEN_WIDTH - CARD_HORIZONTAL_PADDING * 2;
+const SNAP_INTERVAL = CARD_WIDTH + CARD_GAP;
 
 interface BenefitItem {
   id: string;
@@ -91,7 +75,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
     benefits: [
       {
         id: 'starting_tier',
-        icon: 'person-outline',
+        icon: 'person',
         titleKey: 'privilegeStartingTierTitle',
         defaultTitle: 'Hạng khởi đầu',
         bulletKeys: ['privilegeStartingTierDesc'],
@@ -99,7 +83,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'accumulate_spend',
-        icon: 'wallet-outline',
+        icon: 'wallet',
         titleKey: 'privilegeAccumulateSpendTitle',
         defaultTitle: 'Tích lũy chi tiêu',
         bulletKeys: ['privilegeAccumulateSpendDesc'],
@@ -124,7 +108,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
     benefits: [
       {
         id: 'discount_order',
-        icon: 'pricetag-outline',
+        icon: 'pricetag',
         titleKey: 'privilegeMemberPerksTitle',
         defaultTitle: 'Quyền lợi thành viên',
         bulletKeys: ['privilegeNungOrderDiscount', 'privilegeNungCategoryDiscount'],
@@ -135,7 +119,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'upgrade_voucher',
-        icon: 'trophy-outline',
+        icon: 'trophy',
         titleKey: 'privilegeUpgradeGiftTitle',
         defaultTitle: 'Quà thăng hạng',
         bulletKeys: ['privilegeUpgradeVoucher50k'],
@@ -143,7 +127,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'birthday_voucher',
-        icon: 'gift-outline',
+        icon: 'gift',
         titleKey: 'privilegeBirthdayGiftTitle',
         defaultTitle: 'Quà sinh nhật',
         bulletKeys: ['privilegeBirthdayVoucher50k'],
@@ -168,7 +152,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
     benefits: [
       {
         id: 'discount_order',
-        icon: 'pricetag-outline',
+        icon: 'pricetag',
         titleKey: 'privilegeMemberPerksTitle',
         defaultTitle: 'Quyền lợi thành viên',
         bulletKeys: ['privilegeMenOrderDiscount'],
@@ -176,7 +160,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'free_shipping',
-        icon: 'car-outline',
+        icon: 'car',
         titleKey: 'privilegeFreeShippingTitle',
         defaultTitle: 'Miễn phí vận chuyển',
         bulletKeys: ['privilegeMenFreeShipping'],
@@ -184,7 +168,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'upgrade_voucher',
-        icon: 'trophy-outline',
+        icon: 'trophy',
         titleKey: 'privilegeUpgradeGiftTitle',
         defaultTitle: 'Quà thăng hạng',
         bulletKeys: ['privilegeUpgradeVoucher100k'],
@@ -192,7 +176,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'birthday_voucher',
-        icon: 'gift-outline',
+        icon: 'gift',
         titleKey: 'privilegeBirthdayGiftTitle',
         defaultTitle: 'Quà sinh nhật',
         bulletKeys: ['privilegeBirthdayVoucher200k'],
@@ -200,7 +184,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'friend_voucher',
-        icon: 'people-outline',
+        icon: 'people',
         titleKey: 'privilegeFriendVoucherTitle',
         defaultTitle: 'Voucher tặng bạn bè',
         bulletKeys: ['privilegeFriendVoucherDesc'],
@@ -225,7 +209,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
     benefits: [
       {
         id: 'discount_order',
-        icon: 'pricetag-outline',
+        icon: 'pricetag',
         titleKey: 'privilegeMemberPerksTitle',
         defaultTitle: 'Quyền lợi thành viên',
         bulletKeys: ['privilegeDocBanOrderDiscount'],
@@ -233,7 +217,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'free_shipping',
-        icon: 'car-outline',
+        icon: 'car',
         titleKey: 'privilegeFreeDeliveryTitle',
         defaultTitle: 'Miễn phí giao hàng',
         bulletKeys: ['privilegeDocBanFreeDelivery'],
@@ -241,7 +225,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'upgrade_voucher',
-        icon: 'trophy-outline',
+        icon: 'trophy',
         titleKey: 'privilegeUpgradeGiftTitle',
         defaultTitle: 'Quà thăng hạng',
         bulletKeys: ['privilegeUpgradeVoucher300k'],
@@ -249,7 +233,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'birthday_voucher',
-        icon: 'gift-outline',
+        icon: 'gift',
         titleKey: 'privilegeBirthdayGiftTitle',
         defaultTitle: 'Quà sinh nhật',
         bulletKeys: ['privilegeBirthdayVoucher500k'],
@@ -257,7 +241,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'friend_voucher',
-        icon: 'people-outline',
+        icon: 'people',
         titleKey: 'privilegeFriendVoucherTitle',
         defaultTitle: 'Voucher tặng bạn bè',
         bulletKeys: ['privilegeFriendVoucherDesc'],
@@ -265,7 +249,7 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
       },
       {
         id: 'priority_preorder',
-        icon: 'ribbon-outline',
+        icon: 'ribbon',
         titleKey: 'privilegePriorityPreorderTitle',
         defaultTitle: 'Ưu tiên đặt trước độc bản',
         bulletKeys: ['privilegePriorityPreorderDesc'],
@@ -277,158 +261,37 @@ export const MEMBERSHIP_TIER_CONFIGS: TierConfig[] = [
   },
 ];
 
-interface AccordionBenefitCardProps {
-  benefit: BenefitItem;
-  isExpanded: boolean;
-  onToggle: () => void;
-  accentColor: string;
-  t: (key: string) => string;
-  isDark: boolean;
-  styles: any;
-}
-
-/**
- * AccordionBenefitCard - Card đặc quyền thành viên có hiệu ứng sổ mượt mà:
- * - Xoay mũi tên 180 độ bằng hiệu ứng lò xo (Spring Physics)
- * - Mờ dần và trượt nhẹ nội dung chi tiết (Fade & Slide In/Out)
- * - Hỗ trợ chuẩn xác Dark Mode & Light Mode với độ tương phản cao cấp
- */
-function AccordionBenefitCard({
-  benefit,
-  isExpanded,
-  onToggle,
-  accentColor,
-  t,
-  isDark,
-  styles,
-}: AccordionBenefitCardProps) {
-  const rotateAnim = useRef(new Animated.Value(isExpanded ? 1 : 0)).current;
-  const contentAnim = useRef(new Animated.Value(isExpanded ? 1 : 0)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.spring(rotateAnim, {
-        toValue: isExpanded ? 1 : 0,
-        speed: 18,
-        bounciness: 4,
-        useNativeDriver: true,
-      }),
-      Animated.timing(contentAnim, {
-        toValue: isExpanded ? 1 : 0,
-        duration: isExpanded ? 240 : 180,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [isExpanded]);
-
-  const chevronRotate = rotateAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '180deg'],
-  });
-
-  const contentTranslateY = contentAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-6, 0],
-  });
-
-  return (
-    <View
-      style={[
-        styles.benefitCard,
-        isExpanded && [
-          styles.benefitCardActive,
-          { borderColor: isDark ? `${accentColor}60` : `${accentColor}35` },
-        ],
-      ]}
-    >
-      {/* TIÊU ĐỀ CARD & NÚT SỔ RA */}
-      <TouchableOpacity
-        style={styles.cardHeaderRow}
-        activeOpacity={0.7}
-        onPress={onToggle}
-      >
-        <View
-          style={[
-            styles.benefitIconWrap,
-            isExpanded && {
-              backgroundColor: isDark ? `${accentColor}25` : `${accentColor}14`,
-            },
-          ]}
-        >
-          <Ionicons
-            name={benefit.icon}
-            size={19}
-            color={isExpanded ? accentColor : (isDark ? '#A1A1AA' : '#374151')}
-          />
-        </View>
-
-        <Text
-          style={[
-            styles.benefitTitle,
-            isExpanded && {
-              color: isDark ? '#FFFFFF' : '#111827',
-              fontWeight: '800',
-            },
-          ]}
-          numberOfLines={1}
-        >
-          {t(benefit.titleKey) || benefit.defaultTitle}
-        </Text>
-
-        <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-          <Ionicons
-            name="chevron-down"
-            size={20}
-            color={isExpanded ? accentColor : (isDark ? '#71717A' : '#9CA3AF')}
-          />
-        </Animated.View>
-      </TouchableOpacity>
-
-      {/* NỘI DUNG SỔ RA KHI NGƯỜI DÙNG BẤM VÀO */}
-      {isExpanded && (
-        <Animated.View
-          style={[
-            styles.expandedContent,
-            {
-              opacity: contentAnim,
-              transform: [{ translateY: contentTranslateY }],
-            },
-          ]}
-        >
-          <View style={styles.bulletsWrap}>
-            {benefit.bulletKeys.map((bKey, idx) => (
-              <View key={idx} style={styles.bulletRow}>
-                <Text style={[styles.bulletDot, { color: accentColor }]}>•</Text>
-                <Text style={styles.bulletText}>
-                  {t(bKey) || benefit.defaultBullets[idx]}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </Animated.View>
-      )}
-    </View>
-  );
-}
+// Bảng màu pastel men gốm đồng bộ cho icon đặc quyền
+const BENEFIT_ICON_PALETTE: Record<
+  string,
+  { lightBg: string; darkBg: string; lightColor: string; darkColor: string }
+> = {
+  starting_tier: { lightBg: '#F4E4CE', darkBg: '#33281D', lightColor: '#7C5332', darkColor: '#E8CCB2' },
+  accumulate_spend: { lightBg: '#F5E4C4', darkBg: '#352B1E', lightColor: '#96681B', darkColor: '#F0D095' },
+  discount_order: { lightBg: '#F6DDD7', darkBg: '#382522', lightColor: '#B5482B', darkColor: '#EEA898' },
+  free_shipping: { lightBg: '#EAE4DC', darkBg: '#2D2A27', lightColor: '#5E554C', darkColor: '#D5CBC0' },
+  upgrade_voucher: { lightBg: '#F5E4C4', darkBg: '#352B1E', lightColor: '#96681B', darkColor: '#F0D095' },
+  birthday_voucher: { lightBg: '#F3DFD6', darkBg: '#362722', lightColor: '#A64430', darkColor: '#E8B8A2' },
+  friend_voucher: { lightBg: '#F2E2D5', darkBg: '#33281D', lightColor: '#8A5A2B', darkColor: '#E8CCB2' },
+  priority_preorder: { lightBg: '#F6DDD7', darkBg: '#382522', lightColor: '#9C4B36', darkColor: '#EEA898' },
+};
 
 export default function MembershipPrivilegesScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const Colors = useThemeColor();
   const isDark = Colors.cardBackground !== '#FFFFFF';
   const styles = getStyles(Colors, isDark);
   const { user, userProfile } = useAuth();
   const { t } = useSettings();
+  const { pageStyle } = usePageAnimation();
 
   const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [scrollY, setScrollY] = useState<number>(0);
   const [userTotalSpent, setUserTotalSpent] = useState<number>(() => {
     return Number(userProfile?.totalSpent || userProfile?.spentTotal || 0);
   });
 
-  // Không sổ sẵn thông tin: mặc định rỗng để người dùng chủ động chạm mở
-  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
-
-  const scrollViewRef = useRef<ScrollView>(null);
+  const carouselRef = useRef<any>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
 
   // Tính chi tiêu người dùng để xác định hạng hiện tại
@@ -440,7 +303,6 @@ export default function MembershipPrivilegesScreen() {
           let orderSpent = 0;
           orders.forEach((o) => {
             const status = (o.status || '').toLowerCase();
-            // Chỉ tích lũy các đơn hàng đã hoàn thành thành công giống hệ thống Web
             if (
               status.includes('hoàn thành') ||
               status.includes('thành công') ||
@@ -452,12 +314,11 @@ export default function MembershipPrivilegesScreen() {
           const total = Math.max(orderSpent, profileSpent);
           setUserTotalSpent(total);
 
-          // Tự động cuộn đến hạng hiện tại của người dùng
           for (let i = MEMBERSHIP_TIER_CONFIGS.length - 1; i >= 0; i--) {
             if (total >= MEMBERSHIP_TIER_CONFIGS[i].min) {
               setActiveIndex(i);
               setTimeout(() => {
-                scrollViewRef.current?.scrollTo({ x: i * SCREEN_WIDTH, animated: false });
+                carouselRef.current?.scrollTo({ x: i * SNAP_INTERVAL, animated: false });
               }, 100);
               break;
             }
@@ -471,47 +332,21 @@ export default function MembershipPrivilegesScreen() {
     }
   }, [user, userProfile]);
 
-  // Khi đổi hạng, giữ trạng thái thu gọn mặc định (không sổ sẵn)
-  useEffect(() => {
-    setExpandedMap({});
-  }, [activeIndex]);
-
   const activeTier = MEMBERSHIP_TIER_CONFIGS[activeIndex];
 
-  // Chuyển card khi cuộn hero
   const onMomentumScrollEnd = (e: any) => {
-    const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+    const idx = Math.round(e.nativeEvent.contentOffset.x / SNAP_INTERVAL);
     if (idx >= 0 && idx < MEMBERSHIP_TIER_CONFIGS.length && idx !== activeIndex) {
+      Haptics.selectionAsync().catch(() => {});
       setActiveIndex(idx);
     }
   };
 
-  const handleDotPress = (index: number) => {
+  const handleSelectTier = (index: number) => {
+    if (index === activeIndex) return;
+    Haptics.selectionAsync().catch(() => {});
     setActiveIndex(index);
-    scrollViewRef.current?.scrollTo({ x: index * SCREEN_WIDTH, animated: true });
-  };
-
-  // Toggle mở/đóng từng card accordion với LayoutAnimation mượt mà
-  const toggleExpand = (id: string) => {
-    LayoutAnimation.configureNext({
-      duration: 300,
-      create: {
-        type: LayoutAnimation.Types.easeInEaseOut,
-        property: LayoutAnimation.Properties.opacity,
-      },
-      update: {
-        type: LayoutAnimation.Types.spring,
-        springDamping: 0.82,
-      },
-      delete: {
-        type: LayoutAnimation.Types.easeInEaseOut,
-        property: LayoutAnimation.Properties.opacity,
-      },
-    });
-    setExpandedMap((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+    carouselRef.current?.scrollTo({ x: index * SNAP_INTERVAL, animated: true });
   };
 
   const openMembershipPolicy = () => {
@@ -521,74 +356,49 @@ export default function MembershipPrivilegesScreen() {
     );
   };
 
+  // Tính tiến độ đạt hạng đang xem
+  const isTierUnlocked = user ? userTotalSpent >= activeTier.min : activeTier.min === 0;
+  const remainingToTier = Math.max(0, activeTier.min - userTotalSpent);
+  const progressRatio =
+    activeTier.min <= 0 ? 1 : Math.min(1, Math.max(0, userTotalSpent / activeTier.min));
+
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? (Colors.background || '#121212') : activeTier.bottomColor }]}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+    <Animated.View style={[styles.container, pageStyle]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
-      {/* TOP HERO BACKGROUND VỚI ANIMATION CHUYỂN MÀU MƯỢT MÀ KHI LƯỚT */}
-      <View style={styles.heroBackground}>
-        {/* LỚP GRADIENT ĐỘNG: CHUYỂN MÀU MƯỢT GIỮA CÁC HẠNG THEO VỊ TRÍ CUỘN SCROLLX */}
-        {MEMBERSHIP_TIER_CONFIGS.map((tier, idx) => {
-          let inputRange: number[];
-          let outputRange: number[];
+      <Header
+        title={t('memberBenefitsTitle') || 'Quyền lợi thành viên'}
+        showBack={true}
+        showCart={false}
+        showSearch={false}
+        transparent
+        scrollY={scrollY}
+      />
 
-          if (idx === 0) {
-            inputRange = [0, SCREEN_WIDTH];
-            outputRange = [1, 0];
-          } else if (idx === MEMBERSHIP_TIER_CONFIGS.length - 1) {
-            inputRange = [(idx - 1) * SCREEN_WIDTH, idx * SCREEN_WIDTH];
-            outputRange = [0, 1];
-          } else {
-            inputRange = [
-              (idx - 1) * SCREEN_WIDTH,
-              idx * SCREEN_WIDTH,
-              (idx + 1) * SCREEN_WIDTH,
-            ];
-            outputRange = [0, 1, 0];
-          }
-
-          const opacity = scrollX.interpolate({
-            inputRange,
-            outputRange,
-            extrapolate: 'clamp',
-          });
-
-          return (
-            <Animated.View
-              key={tier.id}
-              style={[
-                StyleSheet.absoluteFill,
-                { opacity },
-              ]}
-              pointerEvents="none"
-            >
-              <GlazeFluidCard
-                gradientColors={tier.gradientColors}
-                blobs={tier.watercolorBlobs}
-                borderRadius={0}
-                style={StyleSheet.absoluteFill}
-              >
-                <View />
-              </GlazeFluidCard>
-            </Animated.View>
-          );
-        })}
-
-        <Header
-          title={t('memberBenefitsTitle') || 'Quyền lợi thành viên'}
-          showBack={true}
-          showCart={false}
-          showSearch={false}
-          transparent={true}
-        />
-
-        {/* HERO CAROUSEL VỚI ANIMATED SCROLLX CHO DOTS VÀ TRANSITION MÀU */}
-        <View style={[styles.carouselWrapper, { paddingTop: insets.top + (Platform.OS === 'android' ? 56 : 48) }]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={[
+          styles.mainScrollContent,
+          {
+            paddingTop: insets.top + 56 + 10,
+            paddingBottom: Math.max(insets.bottom, 20) + 36,
+          },
+        ]}
+        onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
+      >
+        {/* ── CAROUSEL THẺ HẠNG THÀNH VIÊN (CARD STYLE VỚI PEEK 2 BÊN) ── */}
+        <View style={styles.carouselSection}>
           <Animated.ScrollView
-            ref={scrollViewRef}
+            ref={carouselRef}
             horizontal
-            pagingEnabled
             showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={SNAP_INTERVAL}
+            snapToAlignment="start"
+            disableIntervalMomentum
+            contentContainerStyle={styles.carouselContent}
             scrollEventThrottle={16}
             onScroll={Animated.event(
               [{ nativeEvent: { contentOffset: { x: scrollX } } }],
@@ -598,47 +408,60 @@ export default function MembershipPrivilegesScreen() {
           >
             {MEMBERSHIP_TIER_CONFIGS.map((item, idx) => {
               const isUserCurrentTier =
-                user &&
+                Boolean(user) &&
                 userTotalSpent >= item.min &&
                 (item.id === 'vip' ||
                   userTotalSpent <
-                    (MEMBERSHIP_TIER_CONFIGS.find((_, i) => i === idx + 1)?.min || Infinity));
+                    (MEMBERSHIP_TIER_CONFIGS[idx + 1]?.min || Infinity));
 
-              // Hiệu ứng mờ & co dãn nhẹ khi lướt giữa các slide
-              const slideOpacity = scrollX.interpolate({
+              const cardScale = scrollX.interpolate({
                 inputRange: [
-                  (idx - 0.75) * SCREEN_WIDTH,
-                  idx * SCREEN_WIDTH,
-                  (idx + 0.75) * SCREEN_WIDTH,
+                  (idx - 1) * SNAP_INTERVAL,
+                  idx * SNAP_INTERVAL,
+                  (idx + 1) * SNAP_INTERVAL,
                 ],
-                outputRange: [0.45, 1, 0.45],
+                outputRange: [0.94, 1, 0.94],
                 extrapolate: 'clamp',
               });
 
-              const slideScale = scrollX.interpolate({
+              const cardOpacity = scrollX.interpolate({
                 inputRange: [
-                  (idx - 1) * SCREEN_WIDTH,
-                  idx * SCREEN_WIDTH,
-                  (idx + 1) * SCREEN_WIDTH,
+                  (idx - 1) * SNAP_INTERVAL,
+                  idx * SNAP_INTERVAL,
+                  (idx + 1) * SNAP_INTERVAL,
                 ],
-                outputRange: [0.93, 1, 0.93],
+                outputRange: [0.72, 1, 0.72],
                 extrapolate: 'clamp',
               });
 
               return (
-                <View key={item.id} style={styles.heroSlide}>
-                  <Animated.View
-                    style={[
-                      styles.heroSlideWrapper,
-                      {
-                        opacity: slideOpacity,
-                        transform: [{ scale: slideScale }],
-                      },
-                    ]}
+                <Animated.View
+                  key={item.id}
+                  style={[
+                    styles.tierCardOuter,
+                    {
+                      marginRight: idx < MEMBERSHIP_TIER_CONFIGS.length - 1 ? CARD_GAP : 0,
+                      opacity: cardOpacity,
+                      transform: [{ scale: cardScale }],
+                    },
+                  ]}
+                >
+                  <TouchableOpacity
+                    activeOpacity={0.95}
+                    onPress={() => handleSelectTier(idx)}
+                    style={styles.tierCardShadow}
                   >
-                    <View style={styles.heroSlideCard}>
-                      {/* CỘT TRÁI: HẠNG + TÊN + PILL MỨC TIỀN */}
-                      <View style={styles.heroLeftCol}>
+                    <GlazeFluidCard
+                      gradientColors={item.gradientColors}
+                      blobs={item.watercolorBlobs}
+                      borderRadius={24}
+                      style={styles.tierCardSurface}
+                    >
+                      {/* Đường viền ánh sáng mảnh phía trong thẻ */}
+                      <View style={styles.tierCardInnerBorder} pointerEvents="none" />
+
+                      {/* Hàng trên: Nhãn Hạng + Badge hiện tại + Logo thương hiệu */}
+                      <View style={styles.cardTopRow}>
                         <View style={styles.tierPrefixRow}>
                           <Text style={styles.tierPrefixText}>
                             {t('tierPrefix') || 'Hạng'}
@@ -646,151 +469,253 @@ export default function MembershipPrivilegesScreen() {
                           {isUserCurrentTier && (
                             <View style={styles.userTierBadge}>
                               <Text style={styles.userTierBadgeText}>
-                                {t('yourTierBadge') || t('currentTierBadge') || 'Hạng của bạn'}
+                                {t('yourTierBadge') || 'Hạng của bạn'}
                               </Text>
                             </View>
                           )}
                         </View>
 
+                        <Image
+                          source={require('../assets/images/textlogo.webp')}
+                          style={styles.cardLogoImg}
+                          contentFit="contain"
+                          tintColor={item.logoTint}
+                        />
+                      </View>
+
+                      {/* Giữa: Tên hạng thành viên nổi bật */}
+                      <View style={styles.cardCenter}>
                         <Text style={styles.tierNameText} numberOfLines={1}>
                           {t(item.nameKey) || item.name}
                         </Text>
+                      </View>
 
+                      {/* Hàng dưới: Mức chi tiêu & Số lượng đặc quyền */}
+                      <View style={styles.cardBottomRow}>
                         <View style={styles.spendPill}>
                           <Text style={styles.spendPillText}>
                             {t(item.spendRangeKey) || item.spendRange}
                           </Text>
                         </View>
-                      </View>
 
-                      {/* CỘT PHẢI: LOGO TIỆM NHÀ GỐM KIM LOẠI */}
-                      <View style={styles.heroRightCol}>
-                        <Image
-                          source={require('../assets/images/textlogo.webp')}
-                          style={styles.heroLogoImg}
-                          contentFit="contain"
-                          tintColor={item.logoTint}
-                        />
+                        <View style={styles.perkCountPill}>
+                          <Ionicons name="sparkles" size={12} color="#FFFFFF" />
+                          <Text style={styles.perkCountPillText}>
+                            {item.benefits.length} {t('privilegesCountUnit') || 'đặc quyền'}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
-                  </Animated.View>
-                </View>
+                    </GlazeFluidCard>
+                  </TouchableOpacity>
+                </Animated.View>
               );
             })}
           </Animated.ScrollView>
-        </View>
 
-        {/* MORPHING PILL DOTS (GIỐNG BANNER SLIDE Ở TRANG CHỦ) */}
-        <View style={styles.dotsWrap}>
-          {MEMBERSHIP_TIER_CONFIGS.map((item, i) => {
-            // Animation co dãn từ chấm tròn sang thanh pill bo tròn theo vị trí cuộn x
-            const width = scrollX.interpolate({
-              inputRange: [
-                (i - 1) * SCREEN_WIDTH,
-                i * SCREEN_WIDTH,
-                (i + 1) * SCREEN_WIDTH,
-              ],
-              outputRange: [6, 24, 6],
-              extrapolate: 'clamp',
-            });
+          {/* Morphing Pill Dots */}
+          <View style={styles.dotsWrap}>
+            {MEMBERSHIP_TIER_CONFIGS.map((item, i) => {
+              const width = scrollX.interpolate({
+                inputRange: [
+                  (i - 1) * SNAP_INTERVAL,
+                  i * SNAP_INTERVAL,
+                  (i + 1) * SNAP_INTERVAL,
+                ],
+                outputRange: [6, 24, 6],
+                extrapolate: 'clamp',
+              });
 
-            const opacity = scrollX.interpolate({
-              inputRange: [
-                (i - 1) * SCREEN_WIDTH,
-                i * SCREEN_WIDTH,
-                (i + 1) * SCREEN_WIDTH,
-              ],
-              outputRange: [0.35, 1, 0.35],
-              extrapolate: 'clamp',
-            });
-
-            const dotBg = scrollX.interpolate({
-              inputRange: [
-                (i - 1) * SCREEN_WIDTH,
-                i * SCREEN_WIDTH,
-                (i + 1) * SCREEN_WIDTH,
-              ],
-              outputRange: [
-                'rgba(255, 255, 255, 0.35)',
-                item.accentColor,
-                'rgba(255, 255, 255, 0.35)',
-              ],
-              extrapolate: 'clamp',
-            });
-
-            return (
-              <TouchableOpacity
-                key={i}
-                onPress={() => handleDotPress(i)}
-                activeOpacity={0.7}
-                hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
-              >
-                <Animated.View
-                  style={[
-                    styles.dotBase,
-                    {
-                      width,
-                      opacity,
-                      backgroundColor: dotBg,
-                    },
-                  ]}
-                />
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* WHITE CONTAINER: NỀN TRẮNG BO GÓC KHÔNG BỊ HỞ MÀU PHÍA SAU */}
-      <View style={styles.bottomCardContainer}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.benefitsScrollContent}
-        >
-          {/* DANH SÁCH CARD ĐẶC QUYỀN SỔ RA THEO HẠNG */}
-          <View style={styles.benefitsList}>
-            {activeTier.benefits.map((benefit) => {
-              const isExpanded = !!expandedMap[benefit.id];
+              const dotBg = scrollX.interpolate({
+                inputRange: [
+                  (i - 1) * SNAP_INTERVAL,
+                  i * SNAP_INTERVAL,
+                  (i + 1) * SNAP_INTERVAL,
+                ],
+                outputRange: [
+                  isDark ? 'rgba(255,255,255,0.22)' : 'rgba(43,41,40,0.18)',
+                  item.accentColor,
+                  isDark ? 'rgba(255,255,255,0.22)' : 'rgba(43,41,40,0.18)',
+                ],
+                extrapolate: 'clamp',
+              });
 
               return (
-                <AccordionBenefitCard
-                  key={benefit.id}
-                  benefit={benefit}
-                  isExpanded={isExpanded}
-                  onToggle={() => toggleExpand(benefit.id)}
-                  accentColor={activeTier.cardAccentColor || '#8A1515'}
-                  t={t}
-                  isDark={isDark}
-                  styles={styles}
-                />
+                <TouchableOpacity
+                  key={item.id}
+                  onPress={() => handleSelectTier(i)}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+                >
+                  <Animated.View
+                    style={[
+                      styles.dotBase,
+                      { width, backgroundColor: dotBg },
+                    ]}
+                  />
+                </TouchableOpacity>
               );
             })}
           </View>
+        </View>
 
-          {/* FOOTER LINK: CHÍNH SÁCH THÀNH VIÊN */}
-          <View style={styles.footerArea}>
-            <Text style={styles.footerNoteText}>
-              {t('referMemberPolicy') ||
-                'Để tìm hiểu thêm về chính sách thành viên, vui lòng tham khảo'}
-            </Text>
-            <TouchableOpacity
-              onPress={openMembershipPolicy}
-              activeOpacity={0.7}
-              style={styles.policyLinkWrap}
-            >
-              <Text
+        {/* ── THẺ TIẾN ĐỘ CHI TIÊU HẠNG ĐANG XEM ── */}
+        {Boolean(user) && (
+          <View style={styles.progressCard}>
+            <View style={styles.progressHeaderRow}>
+              <View>
+                <Text style={styles.progressLabel}>
+                  {t('accumulatedSpendLabel') || 'Chi tiêu tích lũy'}
+                </Text>
+                <Text style={styles.progressAmount}>
+                  {formatCurrency(userTotalSpent)}
+                </Text>
+              </View>
+
+              <View
                 style={[
-                  styles.policyLinkText,
-                  isDark && { color: activeTier.accentColor || Colors.accentGold || '#EFC050' },
+                  styles.statusBadge,
+                  isTierUnlocked ? styles.statusBadgeUnlocked : styles.statusBadgeLocked,
                 ]}
               >
-                {t('memberPolicyLink') || 'Chính sách thành viên'}
+                <Ionicons
+                  name={isTierUnlocked ? 'checkmark-circle' : 'lock-closed'}
+                  size={13}
+                  color={
+                    isTierUnlocked
+                      ? isDark
+                        ? '#E8CCB2'
+                        : '#7C5332'
+                      : isDark
+                      ? '#9CA3AF'
+                      : '#78716C'
+                  }
+                />
+                <Text
+                  style={[
+                    styles.statusBadgeText,
+                    isTierUnlocked
+                      ? styles.statusBadgeTextUnlocked
+                      : styles.statusBadgeTextLocked,
+                  ]}
+                >
+                  {isTierUnlocked
+                    ? t('tierUnlockedBadge') || 'Đã mở khóa'
+                    : t('tierLockedBadge') || 'Chưa đạt'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    width: `${Math.round(progressRatio * 100)}%`,
+                    backgroundColor: activeTier.accentColor,
+                  },
+                ]}
+              />
+            </View>
+
+            {!isTierUnlocked && remainingToTier > 0 && (
+              <Text style={styles.progressHint}>
+                {(t('spendMoreToReach') || 'Còn thiếu {amount} để đạt hạng này').replace(
+                  '{amount}',
+                  formatCurrency(remainingToTier)
+                )}
               </Text>
-            </TouchableOpacity>
+            )}
           </View>
-        </ScrollView>
-      </View>
-    </View>
+        )}
+
+        {/* ── TIÊU ĐỀ DANH SÁCH THẺ ĐẶC QUYỀN ── */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>
+            {t('tierPrivilegesHeading') || 'Đặc quyền hạng'}{' '}
+            {t(activeTier.nameKey) || activeTier.name}
+          </Text>
+          <View style={styles.sectionCountBadge}>
+            <Text style={styles.sectionCountText}>
+              {activeTier.benefits.length}
+            </Text>
+          </View>
+        </View>
+
+        {/* ── DANH SÁCH THẺ ĐẶC QUYỀN DẠNG CARD MỞ SẴN ── */}
+        <View style={styles.benefitsGrid}>
+          {activeTier.benefits.map((benefit) => {
+            const iconTone = BENEFIT_ICON_PALETTE[benefit.id] || {
+              lightBg: '#F4E4CE',
+              darkBg: '#33281D',
+              lightColor: '#7C5332',
+              darkColor: '#E8CCB2',
+            };
+
+            return (
+              <View key={benefit.id} style={styles.benefitCard}>
+                <View
+                  style={[
+                    styles.benefitIconWrap,
+                    { backgroundColor: isDark ? iconTone.darkBg : iconTone.lightBg },
+                  ]}
+                >
+                  <Ionicons
+                    name={benefit.icon}
+                    size={21}
+                    color={isDark ? iconTone.darkColor : iconTone.lightColor}
+                  />
+                </View>
+
+                <View style={styles.benefitBody}>
+                  <Text style={styles.benefitTitle}>
+                    {t(benefit.titleKey) || benefit.defaultTitle}
+                  </Text>
+
+                  {benefit.bulletKeys.length === 1 ? (
+                    <Text style={styles.benefitDesc}>
+                      {t(benefit.bulletKeys[0]) || benefit.defaultBullets[0]}
+                    </Text>
+                  ) : (
+                    <View style={styles.bulletsWrap}>
+                      {benefit.bulletKeys.map((bKey, idx) => (
+                        <View key={idx} style={styles.bulletRow}>
+                          <View
+                            style={[
+                              styles.bulletDot,
+                              { backgroundColor: activeTier.accentColor },
+                            ]}
+                          />
+                          <Text style={styles.benefitDesc}>
+                            {t(bKey) || benefit.defaultBullets[idx]}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+
+        {/* ── FOOTER LINK: CHÍNH SÁCH THÀNH VIÊN ── */}
+        <View style={styles.footerArea}>
+          <Text style={styles.footerNoteText}>
+            {t('referMemberPolicy') ||
+              'Để tìm hiểu thêm về chính sách thành viên, vui lòng tham khảo'}
+          </Text>
+          <TouchableOpacity
+            onPress={openMembershipPolicy}
+            activeOpacity={0.7}
+            style={styles.policyLinkWrap}
+          >
+            <Text style={styles.policyLinkText}>
+              {t('memberPolicyLink') || 'Chính sách thành viên'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </Animated.View>
   );
 }
 
@@ -798,225 +723,286 @@ const getStyles = (Colors: any, isDark: boolean) =>
   StyleSheet.create({
     container: {
       flex: 1,
+      backgroundColor: Colors.background,
     },
-    heroBackground: {
-      paddingBottom: 22,
-      position: 'relative',
-      overflow: 'hidden',
-    },
-    safeAreaHeader: {
-      paddingHorizontal: 16,
-    },
-    headerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: Platform.OS === 'android' ? 12 : 8,
-    },
-    roundBackBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    navHeaderTitle: {
-      fontSize: 18,
-      fontWeight: '700',
-      color: '#FFFFFF',
-      letterSpacing: 0.3,
-    },
-    headerTitle: {
-      fontSize: 18,
-      fontWeight: '700',
-      color: '#FFFFFF',
-      letterSpacing: 0.3,
-    },
-    headerRightSpacer: {
-      width: 40,
+    mainScrollContent: {
+      flexGrow: 1,
     },
 
-    // Carousel Hero
-    carouselWrapper: {
-      marginTop: 6,
-      marginBottom: 4,
+    // Carousel thẻ hạng thành viên
+    carouselSection: {
+      marginBottom: 18,
     },
-    heroSlide: {
-      width: SCREEN_WIDTH,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      justifyContent: 'center',
+    carouselContent: {
+      paddingHorizontal: CARD_HORIZONTAL_PADDING,
+      paddingVertical: 6,
     },
-    heroSlideWrapper: {
-      width: '100%',
+    tierCardOuter: {
+      width: CARD_WIDTH,
+    },
+    tierCardShadow: {
       borderRadius: 24,
       shadowColor: '#000000',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.25,
-      shadowRadius: 10,
-      elevation: 0,
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: isDark ? 0.45 : 0.22,
+      shadowRadius: 18,
+      elevation: 10,
     },
-    heroSlideCard: {
+    tierCardSurface: {
       width: '100%',
-      paddingVertical: 18,
-      paddingHorizontal: 20,
-      flexDirection: 'row',
-      alignItems: 'center',
+      height: 196,
+      paddingHorizontal: 22,
+      paddingVertical: 20,
       justifyContent: 'space-between',
-      backgroundColor: 'rgba(255, 255, 255, 0.08)',
-      borderRadius: 22,
+      overflow: 'hidden',
+    },
+    tierCardInnerBorder: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: 24,
       borderWidth: 1,
       borderColor: 'rgba(255, 255, 255, 0.16)',
     },
-    heroLeftCol: {
-      flex: 1.1,
-      justifyContent: 'center',
+    cardTopRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
     },
     tierPrefixRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      marginBottom: 4,
     },
     tierPrefixText: {
-      fontSize: 16,
-      fontWeight: '500',
-      color: 'rgba(255, 255, 255, 0.88)',
+      fontSize: 14,
+      fontWeight: '600',
+      color: 'rgba(255, 255, 255, 0.85)',
+      letterSpacing: 0.3,
     },
     userTierBadge: {
       backgroundColor: 'rgba(255, 255, 255, 0.22)',
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 8,
+      paddingHorizontal: 9,
+      paddingVertical: 3,
+      borderRadius: 10,
     },
     userTierBadgeText: {
-      fontSize: 10,
+      fontSize: 10.5,
       fontWeight: '700',
       color: '#FFFFFF',
     },
+    cardLogoImg: {
+      width: 108,
+      height: 44,
+    },
+    cardCenter: {
+      justifyContent: 'center',
+      marginTop: -6,
+    },
     tierNameText: {
-      fontSize: 27,
+      fontSize: 28,
       fontWeight: '800',
       color: '#FFFFFF',
-      letterSpacing: 0.2,
-      marginBottom: 10,
+      letterSpacing: -0.3,
+    },
+    cardBottomRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
     },
     spendPill: {
-      alignSelf: 'flex-start',
       backgroundColor: 'rgba(0, 0, 0, 0.28)',
-      paddingHorizontal: 14,
-      paddingVertical: 5,
+      paddingHorizontal: 13,
+      paddingVertical: 6,
       borderRadius: 14,
       borderWidth: 1,
-      borderColor: 'rgba(255, 255, 255, 0.08)',
+      borderColor: 'rgba(255, 255, 255, 0.10)',
     },
     spendPillText: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: 'rgba(255, 255, 255, 0.96)',
+    },
+    perkCountPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: 'rgba(255, 255, 255, 0.16)',
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 14,
+    },
+    perkCountPillText: {
       fontSize: 12,
       fontWeight: '600',
-      color: 'rgba(255, 255, 255, 0.95)',
-    },
-    heroRightCol: {
-      flex: 1.2,
-      alignItems: 'flex-end',
-      justifyContent: 'center',
-      paddingRight: 4,
-    },
-    heroLogoImg: {
-      width: 145,
-      height: 75,
+      color: '#FFFFFF',
     },
 
-    // Morphing Pill Dots (giống banner slide trang chủ)
+    // Morphing Pill Dots
     dotsWrap: {
       flexDirection: 'row',
       justifyContent: 'center',
       alignItems: 'center',
       gap: 7,
-      marginTop: 6,
-      marginBottom: 10,
-      alignSelf: 'center',
+      marginTop: 14,
     },
     dotBase: {
       height: 6,
       borderRadius: 3,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.35,
-      shadowRadius: 2,
-      elevation: 2,
     },
 
-    // Bottom Container
-    bottomCardContainer: {
-      flex: 1,
-      backgroundColor: isDark ? (Colors.background || '#121212') : '#FFFFFF',
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      overflow: 'hidden',
-      marginTop: -16,
-    },
-    benefitsScrollContent: {
-      paddingHorizontal: 18,
-      paddingTop: 22,
-      paddingBottom: Platform.OS === 'ios' ? 44 : 30,
-    },
-    benefitsList: {
-      gap: 12,
-    },
-
-    // Accordion Benefit Card
-    benefitCard: {
-      backgroundColor: isDark ? (Colors.cardBackground || '#1E1E1E') : '#FFFFFF',
-      borderRadius: 18,
-      paddingVertical: 14,
-      paddingHorizontal: 16,
-      borderWidth: 1.2,
-      borderColor: isDark ? (Colors.borderLight || '#2A2A2A') : '#F0ECE6',
-      shadowColor: '#000',
+    // Thẻ tiến độ chi tiêu
+    progressCard: {
+      marginHorizontal: 16,
+      marginBottom: 22,
+      padding: 16,
+      borderRadius: 20,
+      backgroundColor: isDark ? '#121212' : '#FFFFFF',
+      borderWidth: isDark ? 0 : 1,
+      borderColor: isDark ? 'transparent' : '#EFEAE3',
+      shadowColor: '#000000',
       shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: isDark ? 0.25 : 0.04,
-      shadowRadius: 6,
-      elevation: isDark ? 2 : 1,
-      overflow: 'hidden',
-    },
-    benefitCardActive: {
-      backgroundColor: isDark ? '#252528' : '#FAFAF9',
-      shadowOpacity: isDark ? 0.35 : 0.08,
+      shadowOpacity: isDark ? 0 : 0.04,
       shadowRadius: 8,
-      elevation: isDark ? 3 : 2,
+      elevation: isDark ? 0 : 2,
     },
-    cardHeaderRow: {
+    progressHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      marginBottom: 12,
     },
-    benefitIconWrap: {
-      width: 36,
-      height: 36,
+    progressLabel: {
+      fontSize: 12,
+      fontWeight: '500',
+      color: Colors.textMuted,
+      marginBottom: 2,
+    },
+    progressAmount: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: Colors.textPrimary,
+      letterSpacing: -0.2,
+    },
+    statusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
       borderRadius: 12,
-      backgroundColor: isDark ? '#2C2C2E' : '#F5F5F4',
+    },
+    statusBadgeUnlocked: {
+      backgroundColor: isDark ? '#2B221A' : '#F4E4CE',
+    },
+    statusBadgeLocked: {
+      backgroundColor: isDark ? '#1E1E1E' : '#F2EFEA',
+    },
+    statusBadgeText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    statusBadgeTextUnlocked: {
+      color: isDark ? '#E8CCB2' : '#7C5332',
+    },
+    statusBadgeTextLocked: {
+      color: isDark ? '#9CA3AF' : '#78716C',
+    },
+    progressTrack: {
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: isDark ? '#242424' : '#EFEAE3',
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: '100%',
+      borderRadius: 3,
+    },
+    progressHint: {
+      marginTop: 8,
+      fontSize: 12.5,
+      color: Colors.textSecondary,
+      lineHeight: 18,
+    },
+
+    // Section Header
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 18,
+      marginBottom: 12,
+    },
+    sectionTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: Colors.textPrimary,
+      letterSpacing: -0.2,
+    },
+    sectionCountBadge: {
+      minWidth: 24,
+      height: 24,
+      borderRadius: 12,
+      paddingHorizontal: 8,
+      backgroundColor: isDark ? '#1E1E1E' : '#EFEAE3',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    benefitTitle: {
-      fontSize: 15,
+    sectionCountText: {
+      fontSize: 12,
       fontWeight: '700',
-      color: Colors.textPrimary || (isDark ? '#F5F5F5' : '#1F2937'),
-      flex: 1,
-      marginLeft: 10,
+      color: isDark ? '#E8CCB2' : '#7C5332',
     },
 
-    // Sổ ra (Expanded Content)
-    expandedContent: {
-      marginTop: 12,
-      paddingTop: 12,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: isDark ? (Colors.divider || '#333338') : '#E7E5E4',
+    // Danh sách thẻ đặc quyền dạng Card mở sẵn
+    benefitsGrid: {
+      paddingHorizontal: 16,
+      gap: 12,
+    },
+    benefitCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 14,
+      padding: 16,
+      borderRadius: 20,
+      backgroundColor: isDark ? '#121212' : '#FFFFFF',
+      borderWidth: isDark ? 0 : 1,
+      borderColor: isDark ? 'transparent' : '#EFEAE3',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: isDark ? 0 : 0.04,
+      shadowRadius: 8,
+      elevation: isDark ? 0 : 2,
+    },
+    benefitIconWrap: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    benefitBody: {
+      flex: 1,
+      paddingTop: 1,
+    },
+    benefitTitle: {
+      fontSize: 15.5,
+      fontWeight: '700',
+      color: Colors.textPrimary,
+      marginBottom: 5,
+      letterSpacing: -0.1,
+    },
+    benefitDesc: {
+      flex: 1,
+      fontSize: 13.5,
+      color: Colors.textSecondary,
+      lineHeight: 20,
     },
     bulletsWrap: {
-      gap: 8,
-      paddingLeft: 4,
-      paddingRight: 4,
+      gap: 6,
     },
     bulletRow: {
       flexDirection: 'row',
@@ -1024,37 +1010,32 @@ const getStyles = (Colors: any, isDark: boolean) =>
       gap: 8,
     },
     bulletDot: {
-      fontSize: 16,
-      lineHeight: 20,
-      fontWeight: '700',
-    },
-    bulletText: {
-      fontSize: 13.5,
-      color: Colors.textSecondary || (isDark ? '#B0B0B0' : '#4B5563'),
-      lineHeight: 20,
-      flex: 1,
+      width: 5,
+      height: 5,
+      borderRadius: 2.5,
+      marginTop: 8,
     },
 
     // Footer Link
     footerArea: {
       alignItems: 'center',
-      marginTop: 34,
-      marginBottom: 10,
-      paddingHorizontal: 20,
+      marginTop: 28,
+      paddingHorizontal: 24,
     },
     footerNoteText: {
-      fontSize: 12,
-      color: Colors.textMuted || (isDark ? '#888888' : '#6B7280'),
+      fontSize: 12.5,
+      color: Colors.textMuted,
       textAlign: 'center',
       lineHeight: 18,
     },
     policyLinkWrap: {
-      marginTop: 3,
+      marginTop: 4,
+      paddingVertical: 4,
     },
     policyLinkText: {
-      fontSize: 12.5,
+      fontSize: 13,
       fontWeight: '600',
-      color: isDark ? (Colors.accentGold || '#EFC050') : '#8A5A2B',
+      color: isDark ? '#E8CCB2' : '#9C7156',
       textDecorationLine: 'underline',
     },
   });

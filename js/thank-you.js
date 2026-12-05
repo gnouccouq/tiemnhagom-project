@@ -1,5 +1,5 @@
 import { db, auth, initHeader } from "./utils.js";
-import { doc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+import { doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
 async function initThankYouPage() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -61,11 +61,10 @@ async function initThankYouPage() {
 }
 
 function renderOrderSummary(order) {
-    const container = document.querySelector('.checkout-section');
+    const grid = document.getElementById('thankyou-grid') || document.querySelector('.checkout-section');
     const summaryDiv = document.createElement('div');
     summaryDiv.className = 'order-summary-details';
-    // Style trực tiếp để đồng bộ với theme
-    summaryDiv.style = "max-width: 600px; margin: 2rem auto; text-align: left; background: #fff; padding: 2rem; border-radius: 12px; border: 1px solid #eee; box-shadow: 0 5px 15px rgba(0,0,0,0.02);";
+    summaryDiv.style = "width: 100%; box-sizing: border-box; text-align: left; background: #fff; padding: 1.75rem; border-radius: 16px; border: 1px solid #EFEAE3; box-shadow: 0 8px 24px rgba(35, 27, 21, 0.04);";
 
     const itemsHtml = order.items.map(item => {
         const vText = [item.comboVariant, item.color, item.pattern, item.variant].filter(Boolean).join(' / ') || 'Mặc định';
@@ -122,42 +121,258 @@ function renderOrderSummary(order) {
         </div>
     `;
 
-    const actions = document.querySelector('.cart-actions');
-    container.insertBefore(summaryDiv, actions);
+    if (grid.id === 'thankyou-grid') {
+        grid.appendChild(summaryDiv);
+    } else {
+        const actions = document.querySelector('.cart-actions');
+        grid.insertBefore(summaryDiv, actions);
+    }
 }
 
 function renderBankQR(order, orderId) {
-    const container = document.querySelector('.checkout-section');
+    const grid = document.getElementById('thankyou-grid') || document.querySelector('.checkout-section');
+    if (grid.id === 'thankyou-grid') {
+        grid.classList.add('has-qr');
+    }
     const qrDiv = document.createElement('div');
-    qrDiv.style = "margin-top: 2rem; padding: 2rem; background: #fffcf5; border: 1px dashed #f1c40f; border-radius: 12px; max-width: 600px; margin-left: auto; margin-right: auto;";
-    
-    // Thông tin ngân hàng của bạn (Thay đổi thông số ở đây)
+    qrDiv.id = 'sepay-qr-box';
+    qrDiv.style = "width: 100%; box-sizing: border-box; padding: 1.75rem; background: #FAF7F2; border: 1.5px solid #E5D6C5; border-radius: 16px; box-shadow: 0 8px 24px rgba(35, 27, 21, 0.04); transition: all 0.3s ease;";
+
     const BANK_ID = "970436"; // Mã NAPAS của ngân hàng Vietcombank
     const ACCOUNT_NO = "1059447798"; // Số tài khoản
     const ACCOUNT_NAME = "HO KINH DOANH TIEM NHA GOM"; // Tên chủ tài khoản
     const BRANCH = "VCB TAN BINH - PGD ETOWN";
     const amount = order.totalAmount;
     const description = `${orderId} - ${order.shippingAddress.phone}`;
-    
-    // Sử dụng API VietQR để tạo link ảnh QR
     const qrUrl = `https://img.vietqr.io/image/${BANK_ID}-${ACCOUNT_NO}-compact.png?amount=${amount}&addInfo=${encodeURIComponent(description)}&accountName=${encodeURIComponent(ACCOUNT_NAME)}`;
 
-    qrDiv.innerHTML = `
-        <h3 style="font-family: var(--font-serif); margin-bottom: 1.5rem; text-align: center;">Quét mã QR để thanh toán</h3>
-        <div style="text-align: center; margin-bottom: 1.5rem;">
-            <img src="${qrUrl}" alt="Mã QR Thanh toán" style="max-width: 250px; border: 1px solid #eee; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.05);">
-        </div>
-        <div style="font-size: 0.9rem; line-height: 1.6; color: #555;">
-            <p>Ngân hàng: <strong>Vietcombank (VCB)</strong></p>
-            <p>Chi nhánh: <strong>${BRANCH}</strong></p>
-            <p>Chủ tài khoản: <strong>${ACCOUNT_NAME}</strong></p>
-            <p>Số tài khoản: <strong style="font-size: 1.1rem; color: #000;">${ACCOUNT_NO}</strong></p>
-            <p>Số tiền: <strong style="color: #c0392b;">${new Intl.NumberFormat('vi-VN').format(amount)}đ</strong></p>
-            <p>Nội dung: <strong style="background: #eee; padding: 2px 6px; border-radius: 4px;">${description}</strong></p>
-        </div>
-    `;
-    const actions = document.querySelector('.cart-actions');
-    container.insertBefore(qrDiv, actions);
+    const PAYMENT_TIMEOUT_MS = 10 * 60 * 1000; // 10 phút
+    const createdMs = order.orderDate?.toMillis
+        ? order.orderDate.toMillis()
+        : (order.orderDate?.seconds ? order.orderDate.seconds * 1000 : Date.now());
+    const expiresAtMs = createdMs + PAYMENT_TIMEOUT_MS;
+
+    const titleEl = document.querySelector('.page-title');
+    const iconEl = document.querySelector('.checkout-section > div:first-child');
+    const descEl = document.querySelector('.checkout-section > p:nth-of-type(2)');
+
+    let countdownTimer = null;
+    let unsubscribe = null;
+    let isTerminated = false;
+
+    const stopWatchers = () => {
+        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+        if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+    };
+
+    const applyPageHeaderState = (mode) => {
+        if (mode === 'paid') {
+            if (iconEl) { iconEl.innerHTML = '<i class="ti ti-check"></i>'; iconEl.style.color = '#9C7156'; }
+            if (titleEl) { titleEl.innerText = 'Đặt hàng thành công!'; titleEl.style.color = ''; }
+            if (descEl) { descEl.innerText = 'Cảm ơn bạn! Tiệm Nhà Gốm đã nhận được thanh toán và đang tiến hành đóng gói đơn hàng của bạn.'; }
+        } else if (mode === 'cancelled' || mode === 'expired') {
+            if (iconEl) { iconEl.innerHTML = '<i class="ti ti-ban"></i>'; iconEl.style.color = '#c0392b'; }
+            if (titleEl) {
+                titleEl.innerText = mode === 'expired' ? 'Hết thời gian thanh toán' : 'Đã hủy thanh toán';
+                titleEl.style.color = '#c0392b';
+            }
+            if (descEl) {
+                descEl.innerText = mode === 'expired'
+                    ? 'Đơn hàng đã tự động hủy do quá 10 phút chưa nhận được chuyển khoản. Bạn có thể đặt lại đơn mới bất cứ lúc nào.'
+                    : 'Đơn hàng đã được hủy thanh toán theo yêu cầu của bạn.';
+            }
+        } else {
+            if (iconEl) { iconEl.innerHTML = '<i class="ti ti-clock"></i>'; iconEl.style.color = '#9C7156'; }
+            if (titleEl) { titleEl.innerText = 'Đơn hàng đang chờ thanh toán'; titleEl.style.color = '#231B15'; }
+            if (descEl) { descEl.innerText = 'Vui lòng quét mã QR bên dưới trong vòng 10 phút để hoàn tất thanh toán. Đơn hàng sẽ tự động xác nhận đặt thành công ngay khi hệ thống nhận được chuyển khoản.'; }
+        }
+    };
+
+    const renderPaidState = (paidAmt) => {
+        if (isTerminated) return;
+        isTerminated = true;
+        stopWatchers();
+        applyPageHeaderState('paid');
+        qrDiv.style.border = "1.5px solid #9C7156";
+        qrDiv.style.background = "#F7F1E9";
+        qrDiv.innerHTML = `
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0.5rem 0;">
+                <div style="width: 56px; height: 56px; border-radius: 50%; background: #9C7156; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 1.6rem; font-weight: 700;">✓</div>
+                <h3 style="font-family: var(--font-serif); margin: 4px 0 0; color: #231B15; font-size: 1.35rem;">Đã nhận thanh toán</h3>
+                <p style="margin: 0; font-size: 0.95rem; color: #5B4B3F; line-height: 1.6;">
+                    Tiệm Nhà Gốm đã nhận được <strong>${new Intl.NumberFormat('vi-VN').format(paidAmt || amount)}đ</strong> cho đơn hàng <strong>${orderId}</strong>. Đơn hàng của bạn đang được đóng gói cẩn thận!
+                </p>
+            </div>
+        `;
+    };
+
+    const renderCancelledState = (mode = 'cancelled') => {
+        if (isTerminated) return;
+        isTerminated = true;
+        stopWatchers();
+        applyPageHeaderState(mode);
+        qrDiv.style.border = "1.5px solid #E5C8B8";
+        qrDiv.style.background = "#FCF8F5";
+        qrDiv.innerHTML = `
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0.5rem 0;">
+                <div style="width: 54px; height: 54px; border-radius: 50%; background: #F3E5DE; color: #c0392b; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 700;">×</div>
+                <h3 style="font-family: var(--font-serif); margin: 4px 0 0; color: #231B15; font-size: 1.25rem;">
+                    ${mode === 'expired' ? 'Hết thời gian thanh toán (10 phút)' : 'Đơn hàng đã hủy thanh toán'}
+                </h3>
+                <p style="margin: 0; font-size: 0.9rem; color: #6B5B4E; line-height: 1.6;">
+                    Mã QR thanh toán cho đơn <strong>${orderId}</strong> không còn hiệu lực. Vui lòng tạo đơn mới nếu bạn vẫn muốn mua sản phẩm.
+                </p>
+            </div>
+        `;
+    };
+
+    const triggerCancelApi = async (reason) => {
+        try {
+            const res = await fetch('/api/cancel-unpaid-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderId, reason }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (data.alreadyPaid) {
+                renderPaidState(amount);
+                return;
+            }
+        } catch (err) {
+            console.warn('Cancel unpaid order error:', err);
+        }
+        renderCancelledState(reason === 'expired' ? 'expired' : 'cancelled');
+    };
+
+    const renderWaitingState = () => {
+        applyPageHeaderState('waiting');
+        qrDiv.innerHTML = `
+            <style>
+                @keyframes tngSePaySpin { to { transform: rotate(360deg); } }
+            </style>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 8px;">
+                <h3 style="font-family: var(--font-serif); margin: 0; font-size: 1.2rem; color: #231B15;">Quét mã QR để thanh toán</h3>
+                <span style="display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px; background: #EFE6DA; color: #8A6147; font-size: 0.8rem; font-weight: 600;">
+                    <span style="width: 11px; height: 11px; border: 2px solid #D6BFA9; border-top-color: #9C7156; border-radius: 50%; display: inline-block; animation: tngSePaySpin 0.9s linear infinite;"></span>
+                    <span>Chờ thanh toán • <strong id="sepay-countdown" style="color: #231B15;">10:00</strong></span>
+                </span>
+            </div>
+            <div style="text-align: center; margin-bottom: 1.25rem;">
+                <img src="${qrUrl}" alt="Mã QR Thanh toán" style="max-width: 230px; width: 100%; border: 1px solid #EAE0D5; border-radius: 14px; box-shadow: 0 10px 28px rgba(35,27,21,0.06); background: #fff; padding: 6px;">
+            </div>
+            <div style="background: #fff; border: 1px solid #EFEAE3; border-radius: 12px; padding: 6px 14px;">
+                <div class="thankyou-bank-row">
+                    <span class="thankyou-bank-label">Ngân hàng</span>
+                    <span class="thankyou-bank-val">Vietcombank (VCB)</span>
+                </div>
+                <div class="thankyou-bank-row">
+                    <span class="thankyou-bank-label">Số tài khoản</span>
+                    <span class="thankyou-bank-val">
+                        <span>${ACCOUNT_NO}</span>
+                        <button type="button" class="thankyou-copy-btn" data-copy="${ACCOUNT_NO}">Chép</button>
+                    </span>
+                </div>
+                <div class="thankyou-bank-row">
+                    <span class="thankyou-bank-label">Chủ tài khoản</span>
+                    <span class="thankyou-bank-val">${ACCOUNT_NAME}</span>
+                </div>
+                <div class="thankyou-bank-row">
+                    <span class="thankyou-bank-label">Số tiền</span>
+                    <span class="thankyou-bank-val" style="color: #c0392b;">
+                        <span>${new Intl.NumberFormat('vi-VN').format(amount)}đ</span>
+                        <button type="button" class="thankyou-copy-btn" data-copy="${amount}">Chép</button>
+                    </span>
+                </div>
+                <div class="thankyou-bank-row">
+                    <span class="thankyou-bank-label">Nội dung</span>
+                    <span class="thankyou-bank-val">
+                        <span style="color: #9C7156;">${description}</span>
+                        <button type="button" class="thankyou-copy-btn" data-copy="${description}">Chép</button>
+                    </span>
+                </div>
+            </div>
+            <div style="margin: 1rem 0 1.25rem; padding: 10px 14px; border-radius: 10px; background: #F3EAE0; font-size: 0.82rem; color: #6B5646; line-height: 1.55;">
+                Ghi đúng nội dung <strong>${description}</strong> để hệ thống tự nhận diện. Trang sẽ tự động cập nhật ngay khi tiền về (2–5 giây).
+            </div>
+            <div style="text-align: center;">
+                <button type="button" id="btn-cancel-payment" style="height: 44px; padding: 0 1.6rem; border-radius: 999px; border: 1px solid #DFC2B4; background: #fff; color: #9C4221; font-size: 0.86rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+                    Hủy thanh toán
+                </button>
+            </div>
+        `;
+
+        qrDiv.querySelectorAll('.thankyou-copy-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const val = btn.getAttribute('data-copy') || '';
+                try {
+                    await navigator.clipboard.writeText(val);
+                    const old = btn.textContent;
+                    btn.textContent = 'Đã chép';
+                    setTimeout(() => { btn.textContent = old; }, 1600);
+                } catch {}
+            });
+        });
+
+        const cancelBtn = qrDiv.querySelector('#btn-cancel-payment');
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', async () => {
+                const confirmed = window.confirm('Bạn có chắc muốn hủy thanh toán và hủy đơn hàng này không?');
+                if (!confirmed) return;
+                cancelBtn.disabled = true;
+                cancelBtn.innerText = 'Đang hủy...';
+                await triggerCancelApi('user_cancelled');
+            });
+        }
+
+        const updateCountdown = () => {
+            const remainMs = Math.max(0, expiresAtMs - Date.now());
+            const totalSec = Math.floor(remainMs / 1000);
+            const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+            const secs = String(totalSec % 60).padStart(2, '0');
+            const cdEl = qrDiv.querySelector('#sepay-countdown');
+            if (cdEl) cdEl.textContent = `${mins}:${secs}`;
+            if (remainMs <= 0) {
+                stopWatchers();
+                triggerCancelApi('expired');
+            }
+        };
+
+        updateCountdown();
+        countdownTimer = setInterval(updateCountdown, 1000);
+    };
+
+    const statusLower = String(order.status || '').toLowerCase();
+    const alreadyPaid = order.paymentStatus === 'paid' || order.isPaid === true;
+    const alreadyCancelled = statusLower.includes('hủy') || statusLower.includes('cancel') || order.paymentStatus === 'cancelled' || order.paymentStatus === 'expired';
+
+    if (alreadyPaid) {
+        renderPaidState(order.paidAmount || amount);
+    } else if (alreadyCancelled) {
+        renderCancelledState(order.paymentStatus === 'expired' ? 'expired' : 'cancelled');
+    } else if (Date.now() >= expiresAtMs) {
+        triggerCancelApi('expired');
+    } else {
+        renderWaitingState();
+        unsubscribe = onSnapshot(doc(db, "orders", orderId), (snap) => {
+            if (!snap.exists()) return;
+            const liveOrder = snap.data() || {};
+            const liveStatus = String(liveOrder.status || '').toLowerCase();
+            if (liveOrder.paymentStatus === 'paid' || liveOrder.isPaid === true) {
+                renderPaidState(liveOrder.paidAmount || liveOrder.totalAmount || amount);
+            } else if (liveStatus.includes('hủy') || liveStatus.includes('cancel')) {
+                renderCancelledState(liveOrder.paymentStatus === 'expired' ? 'expired' : 'cancelled');
+            }
+        }, (err) => {
+            console.warn('SePay realtime listener warning:', err);
+        });
+    }
+
+    if (grid.id === 'thankyou-grid') {
+        grid.insertBefore(qrDiv, grid.firstChild);
+    } else {
+        const actions = document.querySelector('.cart-actions');
+        grid.insertBefore(qrDiv, actions);
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {

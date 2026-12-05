@@ -72,8 +72,8 @@ export const HeaderBackButton: React.FC<HeaderBackButtonProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     overflow: 'visible',
   },
   androidContainer: {
@@ -81,9 +81,9 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   button: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },

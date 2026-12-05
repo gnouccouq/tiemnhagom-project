@@ -4,6 +4,7 @@ import type { Auth } from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initializeFirestore, getFirestore, Firestore, setLogLevel } from 'firebase/firestore';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
+import { getDatabase, Database } from 'firebase/database';
 
 const firebaseConfig = {
   apiKey: "AIzaSyAl-Hlzfu4naiUMIuwJTnw8bXsDB4wY7zs",
@@ -50,4 +51,11 @@ try {
 
 const storage: FirebaseStorage = getStorage(app);
 
-export { app, auth, db, storage, firebaseConfig };
+let rtdb: Database | null = null;
+try {
+  rtdb = getDatabase(app);
+} catch {
+  rtdb = null;
+}
+
+export { app, auth, db, storage, rtdb, firebaseConfig };

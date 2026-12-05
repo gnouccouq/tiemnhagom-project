@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tiệm Nhà Gốm",
     "slug": "tiemnhagom",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/app-icon/app-icon-light.png",
     "scheme": "tiemnhagom",
@@ -11,7 +11,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "vn.tiemnhagom.app",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "icon": {
         "light": "./assets/app-icon/app-icon-light.png",
         "dark": "./assets/app-icon/app-icon-dark.png",
@@ -28,7 +28,7 @@
     },
     "android": {
       "package": "vn.tiemnhagom.app",
-      "versionCode": 3,
+      "versionCode": 5,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#9C7156",
@@ -41,8 +41,11 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
-        "android.permission.CAMERA",
-        "android.permission.READ_MEDIA_IMAGES"
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO"
       ]
     },
     "web": {

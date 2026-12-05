@@ -195,8 +195,8 @@ export function NotificationBadgeProvider({ children }: { children: React.ReactN
                   title: data.title || 'Thông báo mới từ Tiệm',
                   message: data.message || data.body || '',
                   imageUrl: data.imageUrl || data.image,
-                  link: data.link || data.url || `/notification-detail?id=${notifId}`,
-                  type: 'system',
+                  link: `/notification-detail?id=${notifId}`,
+                  type: data.type || 'promo',
                   isRead: Boolean(data.isRead),
                 });
               }
@@ -253,13 +253,14 @@ export function NotificationBadgeProvider({ children }: { children: React.ReactN
             return;
           }
 
+          const targetNotifId = data?.notifId || id;
           showInAppNotification({
-            id,
+            id: targetNotifId,
             title,
             message: body,
             imageUrl: data?.imageUrl || data?.image,
-            link: data?.link || data?.url,
-            type: data?.type || 'system',
+            link: data?.notifId ? `/notification-detail?id=${data.notifId}` : (data?.link || data?.url),
+            type: data?.type || 'promo',
           });
         });
       } catch {}

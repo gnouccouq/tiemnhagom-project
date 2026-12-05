@@ -181,8 +181,8 @@ export default function CheckoutScreen() {
 
       const res = await createOrder(orderPayload);
       if (res.success && res.orderCode) {
-        // Gửi thông báo đặt hàng thành công vào tài khoản khách hàng
-        if (user && user.uid && res.orderId) {
+        // Chỉ gửi thông báo đặt hàng thành công ngay nếu là COD; đơn chuyển khoản sẽ báo sau khi SePay xác nhận tiền về
+        if (paymentMethod !== 'banking' && user && user.uid && res.orderId) {
           const firstItem = cart && cart.length > 0 ? cart[0] : null;
           const firstImg = firstItem?.imageUrl || (firstItem as any)?.image || undefined;
           createOrderPlacedNotification(user.uid, res.orderId, res.orderCode, totalAmount, firstImg, true).catch(() => { });
@@ -213,12 +213,12 @@ export default function CheckoutScreen() {
     if (paymentMethod === 'banking') {
       return {
         title: t('vietQR') || 'Chuyển khoản mã QR (VietQR)',
-        icon: 'qr-code-outline' as keyof typeof Ionicons.glyphMap,
+        icon: 'qr-code' as keyof typeof Ionicons.glyphMap,
       };
     }
     return {
       title: t('cod') || 'Tiền mặt khi nhận hàng (COD)',
-      icon: 'cash-outline' as keyof typeof Ionicons.glyphMap,
+      icon: 'cash' as keyof typeof Ionicons.glyphMap,
     };
   };
 
@@ -273,8 +273,8 @@ export default function CheckoutScreen() {
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderLeft}>
-              <View style={styles.headerIconCircle}>
-                <Ionicons name="bicycle-outline" size={18} color="#9C7156" />
+              <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#33281D' : '#F4E4CE' }]}>
+                <Ionicons name="bicycle" size={17} color={isDark ? '#E8CCB2' : '#7C5332'} />
               </View>
               <Text style={styles.cardHeaderTitle}>{t('deliverTo') || 'Giao đến'}</Text>
             </View>
@@ -283,7 +283,7 @@ export default function CheckoutScreen() {
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Text style={styles.editActionText}>{t('edit') || 'Chỉnh sửa'}</Text>
+              <Text style={styles.editActionText}>{t('changeAddressBtn') || 'Thay đổi'}</Text>
             </TouchableOpacity>
           </View>
 
@@ -324,46 +324,48 @@ export default function CheckoutScreen() {
           </View>
         </View>
 
-        {/* 2. KHỐI Cửa hàng */}
-        <View style={styles.sectionCard}>
-          <View style={styles.cardHeaderRow}>
-            <View style={styles.cardHeaderLeft}>
-              <View style={styles.headerIconCircle}>
-                <Ionicons name="storefront-outline" size={18} color="#9C7156" />
+        {/* 2. KHỐI Cửa hàng (tạm thời ẩn) */}
+        {false && (
+          <View style={styles.sectionCard}>
+            <View style={styles.cardHeaderRow}>
+              <View style={styles.cardHeaderLeft}>
+                <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#33281D' : '#F2E2D5' }]}>
+                  <Ionicons name="storefront" size={17} color={isDark ? '#E8CCB2' : '#8A5A2B'} />
+                </View>
+                <Text style={styles.cardHeaderTitle}>{t('storeSection') || 'Cửa hàng'}</Text>
               </View>
-              <Text style={styles.cardHeaderTitle}>{t('storeSection') || 'Cửa hàng'}</Text>
+              <TouchableOpacity
+                onPress={() => router.push('/stores')}
+                activeOpacity={0.7}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.editActionText}>{t('edit') || 'Chỉnh sửa'}</Text>
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity
-              onPress={() => router.push('/stores')}
-              activeOpacity={0.7}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Text style={styles.editActionText}>{t('edit') || 'Chỉnh sửa'}</Text>
-            </TouchableOpacity>
-          </View>
 
-          <Text style={styles.recipientNameText}>{t('storeNameDefault') || 'Tiệm Nhà Gốm — Gia Định'}</Text>
+            <Text style={styles.recipientNameText}>{t('storeNameDefault') || 'Tiệm Nhà Gốm — Gia Định'}</Text>
 
-          <View style={styles.storeAddressRow}>
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
-              <Ionicons name="business-outline" size={17} color="#9C7156" style={{ marginTop: 2 }} />
-              <Text style={styles.addressBodyText}>
-                {t('storeAddressDefault') || '37 Nguyễn Duy, Phường Gia Định, TP. Hồ Chí Minh'}
-              </Text>
-            </View>
-            <View style={styles.distanceBadge}>
-              <Ionicons name="navigate-outline" size={12} color="#9C7156" style={{ marginRight: 3 }} />
-              <Text style={styles.distanceBadgeText}>{t('storeDistanceDefault') || '49m'}</Text>
+            <View style={styles.storeAddressRow}>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
+                <Ionicons name="business-outline" size={17} color="#9C7156" style={{ marginTop: 2 }} />
+                <Text style={styles.addressBodyText}>
+                  {t('storeAddressDefault') || '37 Nguyễn Duy, Phường Gia Định, TP. Hồ Chí Minh'}
+                </Text>
+              </View>
+              <View style={styles.distanceBadge}>
+                <Ionicons name="navigate-outline" size={12} color="#9C7156" style={{ marginRight: 3 }} />
+                <Text style={styles.distanceBadgeText}>{t('storeDistanceDefault') || '49m'}</Text>
+              </View>
             </View>
           </View>
-        </View>
+        )}
 
         {/* 3. KHỐI CHỌN HÌNH THỨC GIAO HÀNG (4-Hour Express, Standard, Pickup) */}
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderLeft}>
-              <View style={styles.headerIconCircle}>
-                <Ionicons name="cube-outline" size={18} color="#9C7156" />
+              <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#2D2A27' : '#EAE4DC' }]}>
+                <Ionicons name="cube" size={17} color={isDark ? '#D5CBC0' : '#5E554C'} />
               </View>
               <Text style={styles.cardHeaderTitle}>{t('shippingMethod') || 'Phương thức giao hàng'}</Text>
             </View>
@@ -381,11 +383,11 @@ export default function CheckoutScreen() {
               <View style={[styles.radioCircle, shippingMethod === 'standard' && styles.radioCircleActive]}>
                 {shippingMethod === 'standard' && <View style={styles.radioDot} />}
               </View>
-              <View style={[styles.shippingIconBox, shippingMethod === 'standard' && styles.shippingIconBoxActive]}>
+              <View style={[styles.shippingIconBox, { backgroundColor: isDark ? '#2D2A27' : '#EAE4DC' }]}>
                 <Ionicons
-                  name="cube-outline"
-                  size={18}
-                  color={shippingMethod === 'standard' ? '#9C7156' : Colors.textSecondary}
+                  name="cube"
+                  size={17}
+                  color={isDark ? '#D5CBC0' : '#5E554C'}
                 />
               </View>
               <View style={{ flex: 1 }}>
@@ -421,11 +423,11 @@ export default function CheckoutScreen() {
                 <View style={[styles.radioCircle, shippingMethod === 'express_2h' && styles.radioCircleActive]}>
                   {shippingMethod === 'express_2h' && <View style={styles.radioDot} />}
                 </View>
-                <View style={[styles.shippingIconBox, shippingMethod === 'express_2h' && styles.shippingIconBoxActive]}>
+                <View style={[styles.shippingIconBox, { backgroundColor: isDark ? '#352B1E' : '#F5E4C4' }]}>
                   <Ionicons
-                    name="flash-outline"
-                    size={18}
-                    color="#9C7156"
+                    name="flash"
+                    size={17}
+                    color={isDark ? '#F0D095' : '#96681B'}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -461,11 +463,11 @@ export default function CheckoutScreen() {
               <View style={[styles.radioCircle, shippingMethod === 'pickup' && styles.radioCircleActive]}>
                 {shippingMethod === 'pickup' && <View style={styles.radioDot} />}
               </View>
-              <View style={[styles.shippingIconBox, shippingMethod === 'pickup' && styles.shippingIconBoxActive]}>
+              <View style={[styles.shippingIconBox, { backgroundColor: isDark ? '#33281D' : '#F2E2D5' }]}>
                 <Ionicons
-                  name="storefront-outline"
-                  size={18}
-                  color={shippingMethod === 'pickup' ? '#9C7156' : Colors.textSecondary}
+                  name="storefront"
+                  size={17}
+                  color={isDark ? '#E8CCB2' : '#8A5A2B'}
                 />
               </View>
               <View style={{ flex: 1 }}>
@@ -481,17 +483,17 @@ export default function CheckoutScreen() {
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderLeft}>
-              <View style={styles.headerIconCircle}>
-                <Ionicons name="bag-handle-outline" size={18} color="#9C7156" />
+              <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#33281D' : '#F4E4CE' }]}>
+                <Ionicons name="bag-handle" size={17} color={isDark ? '#E8CCB2' : '#7C5332'} />
               </View>
-              <Text style={styles.cardHeaderTitle}>{t('dishes') || 'Món'}</Text>
+              <Text style={styles.cardHeaderTitle}>{t('dishes') || 'Sản phẩm'}</Text>
             </View>
             <TouchableOpacity
               onPress={() => router.push('/(tabs)/products')}
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Text style={styles.editActionText}>+ {t('addMoreItems') || 'Thêm món nữa'}</Text>
+              <Text style={styles.editActionText}>+ {t('addMoreItems') || 'Thêm sản phẩm'}</Text>
             </TouchableOpacity>
           </View>
 
@@ -563,8 +565,8 @@ export default function CheckoutScreen() {
           >
             <View style={styles.giftLeftCol}>
               <View style={styles.giftTitleRow}>
-                <View style={styles.headerIconCircle}>
-                  <Ionicons name="gift-outline" size={18} color="#9C7156" />
+                <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#362722' : '#F3DFD6' }]}>
+                  <Ionicons name="gift" size={17} color={isDark ? '#E8B8A2' : '#A64430'} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.cardHeaderTitle}>{t('giftWrapTitle')}</Text>
@@ -608,11 +610,11 @@ export default function CheckoutScreen() {
         {suggestedProducts.length > 0 && (
           <View style={styles.crossSellSection}>
             <View style={styles.sectionHeaderRow}>
-              <View style={styles.headerIconCircle}>
-                <Ionicons name="flame-outline" size={16} color="#9C7156" />
+              <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#352B1E' : '#F5E4C4' }]}>
+                <Ionicons name="flame" size={16} color={isDark ? '#F0D095' : '#96681B'} />
               </View>
               <Text style={styles.crossSellSectionTitle}>
-                {t('mustTrySection') || 'Món xịn phải thử'}
+                {t('mustTrySection') || 'Sản phẩm nổi bật'}
               </Text>
             </View>
 
@@ -658,8 +660,8 @@ export default function CheckoutScreen() {
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderLeft}>
-              <View style={styles.headerIconCircle}>
-                <Ionicons name="gift-outline" size={18} color="#9C7156" />
+              <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#382522' : '#F6DDD7' }]}>
+                <Ionicons name="gift" size={17} color={isDark ? '#EEA898' : '#B5482B'} />
               </View>
               <Text style={styles.cardHeaderTitle}>{t('offersSection') || 'Ưu đãi'}</Text>
             </View>
@@ -676,8 +678,8 @@ export default function CheckoutScreen() {
             activeOpacity={0.85}
           >
             <View style={styles.actionRowLeft}>
-              <View style={styles.iconCircleBadge}>
-                <Ionicons name="pricetag-outline" size={18} color="#9C7156" />
+              <View style={[styles.iconCircleBadge, { backgroundColor: isDark ? '#352B1E' : '#F5E4C4' }]}>
+                <Ionicons name="pricetag" size={17} color={isDark ? '#F0D095' : '#96681B'} />
               </View>
               <View>
                 <Text style={styles.actionRowTitle}>
@@ -696,8 +698,8 @@ export default function CheckoutScreen() {
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderLeft}>
-              <View style={styles.headerIconCircle}>
-                <Ionicons name="card-outline" size={18} color="#9C7156" />
+              <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#2F2A26' : '#EDE5DC' }]}>
+                <Ionicons name="card" size={17} color={isDark ? '#DCD0C4' : '#66584A'} />
               </View>
               <Text style={styles.cardHeaderTitle}>
                 {t('paymentMethodSection') || 'Phương thức thanh toán'}
@@ -711,8 +713,8 @@ export default function CheckoutScreen() {
             activeOpacity={0.85}
           >
             <View style={styles.actionRowLeft}>
-              <View style={styles.iconCircleBadge}>
-                <Ionicons name={paymentDisplay.icon} size={18} color="#9C7156" />
+              <View style={[styles.iconCircleBadge, { backgroundColor: isDark ? '#33281D' : '#F4E4CE' }]}>
+                <Ionicons name={paymentDisplay.icon} size={17} color={isDark ? '#E8CCB2' : '#7C5332'} />
               </View>
               <Text style={styles.actionRowTitle}>{paymentDisplay.title}</Text>
             </View>
@@ -724,8 +726,8 @@ export default function CheckoutScreen() {
         <View style={styles.summaryCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderLeft}>
-              <View style={styles.headerIconCircle}>
-                <Ionicons name="receipt-outline" size={18} color="#9C7156" />
+              <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#2D2A27' : '#EAE4DC' }]}>
+                <Ionicons name="receipt" size={17} color={isDark ? '#D5CBC0' : '#5E554C'} />
               </View>
               <Text style={styles.summaryTitle}>{t('paymentDetailsSection') || 'Chi tiết thanh toán'}</Text>
             </View>
@@ -803,6 +805,56 @@ export default function CheckoutScreen() {
             </Text>
           </View>
         </View>
+
+        {/* Ghi chú xác nhận Điều khoản & Chính sách đặt hàng chuẩn TMĐT */}
+        <Text style={styles.legalConsentNote}>
+          {t('checkoutLegalPrefix') || 'Bằng việc đặt hàng, bạn đồng ý với '}
+          <Text
+            style={styles.legalConsentLink}
+            onPress={() =>
+              router.push({
+                pathname: '/webview',
+                params: {
+                  url: 'https://tiemnhagom.vn/chinh-sach/terms-of-service.html',
+                  title: t('authTermsLink') || 'Điều khoản sử dụng',
+                },
+              } as any)
+            }
+          >
+            {t('authTermsLink') || 'Điều khoản sử dụng'}
+          </Text>
+          {', '}
+          <Text
+            style={styles.legalConsentLink}
+            onPress={() =>
+              router.push({
+                pathname: '/webview',
+                params: {
+                  url: 'https://tiemnhagom.vn/chinh-sach/return-refund-policy.html',
+                  title: t('returnPolicyLink') || 'Chính sách đổi trả',
+                },
+              } as any)
+            }
+          >
+            {t('returnPolicyLink') || 'Chính sách đổi trả'}
+          </Text>
+          {t('authAndWord') || ' và '}
+          <Text
+            style={styles.legalConsentLink}
+            onPress={() =>
+              router.push({
+                pathname: '/webview',
+                params: {
+                  url: 'https://tiemnhagom.vn/chinh-sach/privacy-policy.html',
+                  title: t('authPrivacyLink') || 'Chính sách bảo mật',
+                },
+              } as any)
+            }
+          >
+            {t('authPrivacyLink') || 'Chính sách bảo mật'}
+          </Text>
+          {t('authConsentSuffix') || ' của Tiệm Nhà Gốm.'}
+        </Text>
       </ScrollView>
 
       {/* Lớp phủ mờ dần đáy màn hình bên dưới nút đặt hàng */}
@@ -902,12 +954,10 @@ const getStyles = (Colors: any, isDark: boolean) =>
       alignItems: 'center',
     },
     headerIconCircle: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: isDark ? '#1E1E1E' : '#F6F4EC',
-      borderWidth: 1,
-      borderColor: isDark ? '#2E2B28' : '#E8CCB2',
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: isDark ? '#33281D' : '#F4E4CE',
       alignItems: 'center',
       justifyContent: 'center',
       marginRight: 10,
@@ -1042,12 +1092,10 @@ const getStyles = (Colors: any, isDark: boolean) =>
       marginRight: 8,
     },
     shippingIconBox: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      backgroundColor: isDark ? '#1E1E1E' : '#F6F4EC',
-      borderWidth: 1,
-      borderColor: isDark ? '#2E2B28' : '#E8CCB2',
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: isDark ? '#2D2A27' : '#EAE4DC',
       alignItems: 'center',
       justifyContent: 'center',
       marginRight: 8,
@@ -1303,12 +1351,10 @@ const getStyles = (Colors: any, isDark: boolean) =>
       gap: 10,
     },
     iconCircleBadge: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: isDark ? '#1E1E1E' : '#F6F4EC',
-      borderWidth: 1,
-      borderColor: isDark ? '#2E2B28' : '#E8CCB2',
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: isDark ? '#33281D' : '#F4E4CE',
       alignItems: 'center',
       justifyContent: 'center',
       marginRight: 4,
@@ -1434,5 +1480,19 @@ const getStyles = (Colors: any, isDark: boolean) =>
       fontSize: 16,
       fontWeight: '700',
       color: '#FFFFFF',
+    },
+    legalConsentNote: {
+      fontSize: 12,
+      lineHeight: 18,
+      color: Colors.textSecondary,
+      textAlign: 'center',
+      paddingHorizontal: 14,
+      marginTop: 4,
+      marginBottom: 8,
+    },
+    legalConsentLink: {
+      color: isDark ? '#E8CCB2' : '#9C7156',
+      fontWeight: '600',
+      textDecorationLine: 'underline',
     },
   });

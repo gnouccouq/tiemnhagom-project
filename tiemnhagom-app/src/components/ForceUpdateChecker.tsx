@@ -1,12 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Linking, Platform } from 'react-native';
-import Constants from 'expo-constants';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Linking,
+  Platform,
+  Modal,
+  StatusBar,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
-import { useThemeColor, Typography, Spacing, BorderRadius, Shadows } from '../constants/theme';
+import { getNativeStoreVersion } from '../utils/appVersion';
+import { useThemeColor } from '../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
-
-import { AnimatedCenterModal } from './AnimatedCenterModal';
 import { ScalePressable } from './ScalePressable';
 
 function compareVersions(v1: string, v2: string) {
@@ -24,9 +32,14 @@ function compareVersions(v1: string, v2: string) {
 export default function ForceUpdateChecker() {
   const Colors = useThemeColor();
   const isDark = Colors.cardBackground !== '#FFFFFF';
+  const insets = useSafeAreaInsets();
   const styles = getStyles(Colors, isDark);
+
   const [isUpdateRequired, setIsUpdateRequired] = useState(false);
   const [storeUrl, setStoreUrl] = useState('');
+  const [currentVersionText, setCurrentVersionText] = useState('');
+  const [requiredVersionText, setRequiredVersionText] = useState('');
+  const [customMessage, setCustomMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const checkVersion = async () => {
@@ -36,13 +49,23 @@ export default function ForceUpdateChecker() {
 
         if (configSnap.exists()) {
           const data = configSnap.data();
-          const minAppVersion = data.min_app_version;
+          const minAppVersion =
+            (Platform.OS === 'ios' ? data.min_app_version_ios : data.min_app_version_android) ||
+            data.min_app_version;
           const iosUrl = data.store_url_ios || 'itms-apps://itunes.apple.com/app/idYOUR_APP_ID';
-          const androidUrl = data.store_url_android || 'market://details?id=com.tiemnhagom.app';
+          const androidUrl =
+            data.store_url_android || 'https://play.google.com/store/apps/details?id=vn.tiemnhagom.app&pcampaignid=web_share';
 
-          const currentVersion = Constants.expoConfig?.version || '1.0.0';
+          // Luôn lấy phiên bản gốc của file cài đặt từ Google Play / App Store (không lấy version của bản OTA)
+          const currentVersion = getNativeStoreVersion();
+          const targetVersion = minAppVersion ? String(minAppVersion).trim() : '';
 
-          if (minAppVersion && compareVersions(currentVersion, minAppVersion) < 0) {
+          if (targetVersion && compareVersions(currentVersion, targetVersion) < 0) {
+            setCurrentVersionText(currentVersion);
+            setRequiredVersionText(targetVersion);
+            if (typeof data.update_message === 'string' && data.update_message.trim()) {
+              setCustomMessage(data.update_message.trim());
+            }
             setStoreUrl(Platform.OS === 'ios' ? iosUrl : androidUrl);
             setIsUpdateRequired(true);
           }
@@ -57,77 +80,225 @@ export default function ForceUpdateChecker() {
 
   if (!isUpdateRequired) return null;
 
+  const handleOpenStore = () => {
+    if (storeUrl) {
+      Linking.openURL(storeUrl).catch(() => {});
+    }
+  };
+
   return (
-    <AnimatedCenterModal
+    <Modal
       visible={isUpdateRequired}
-      onClose={() => {}}
-      dismissOnBackdropPress={false}
-      contentStyle={styles.modalContainer}
+      animationType="fade"
+      statusBarTranslucent
+      presentationStyle="fullScreen"
+      onRequestClose={() => {}}
     >
-      <View style={styles.iconContainer}>
-        <Ionicons name="cloud-download-outline" size={48} color={isDark ? '#E8CCB2' : '#9C7156'} />
-      </View>
-      <Text style={styles.title}>Cập nhật bản mới</Text>
-      <Text style={styles.message}>
-        Tiệm Nhà Gốm vừa ra mắt phiên bản mới với nhiều tính năng và trải nghiệm tốt hơn. Vui lòng cập nhật để tiếp tục sử dụng nhé!
-      </Text>
-      <ScalePressable 
-        style={styles.button}
-        onPress={() => Linking.openURL(storeUrl)}
-        activeScale={0.96}
+      <View
+        style={[
+          styles.fullScreen,
+          {
+            paddingTop: Math.max(insets.top, 20) + 16,
+            paddingBottom: Math.max(insets.bottom, 20) + 16,
+          },
+        ]}
       >
-        <Text style={styles.buttonText}>Cập nhật ngay</Text>
-      </ScalePressable>
-    </AnimatedCenterModal>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+
+        {/* Nội dung chính căn giữa toàn màn hình */}
+        <View style={styles.centerContent}>
+          <View style={styles.iconOuterRing}>
+            <View style={styles.iconContainer}>
+              <Ionicons
+                name="cloud-download"
+                size={44}
+                color={isDark ? '#E8CCB2' : '#9C7156'}
+              />
+            </View>
+          </View>
+
+          {!!requiredVersionText && (
+            <View style={styles.versionBadge}>
+              <Text style={styles.versionBadgeText}>
+                Phiên bản mới v{requiredVersionText}
+              </Text>
+            </View>
+          )}
+
+          <Text style={styles.title}>Cập nhật phiên bản mới</Text>
+
+          <Text style={styles.message}>
+            {customMessage ||
+              'Tiệm Nhà Gốm vừa ra mắt phiên bản mới với giao diện tinh gọn, tối ưu hiệu năng và trải nghiệm mượt mà hơn. Vui lòng cập nhật để tiếp tục sử dụng nhé!'}
+          </Text>
+
+          {!!currentVersionText && !!requiredVersionText && (
+            <View style={styles.versionCompareCard}>
+              <View style={styles.versionCol}>
+                <Text style={styles.versionColLabel}>Hiện tại</Text>
+                <Text style={styles.versionColValue}>v{currentVersionText}</Text>
+              </View>
+              <Ionicons
+                name="arrow-forward"
+                size={18}
+                color={isDark ? '#E8CCB2' : '#9C7156'}
+              />
+              <View style={styles.versionCol}>
+                <Text style={styles.versionColLabel}>Mới nhất</Text>
+                <Text style={[styles.versionColValue, styles.versionColValueNew]}>
+                  v{requiredVersionText}
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Nút CTA ghim sát đáy màn hình */}
+        <View style={styles.footerArea}>
+          <ScalePressable
+            style={styles.button}
+            onPress={handleOpenStore}
+            activeScale={0.97}
+          >
+            <Text style={styles.buttonText}>Cập nhật ngay</Text>
+            <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 8 }} />
+          </ScalePressable>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
-const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
-  modalContainer: {
-    backgroundColor: isDark ? '#121212' : Colors.cardBackground,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.xxxl,
-    width: '100%',
-    alignItems: 'center',
-    borderWidth: 0,
-    ...Shadows.lg,
-  },
-  iconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: isDark ? '#1E1E1E' : Colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: Spacing.xl,
-  },
-  title: {
-    fontFamily: Typography.fontFamily.bold,
-    fontSize: Typography.fontSize.xxl,
-    color: Colors.textPrimary,
-    marginBottom: Spacing.md,
-    textAlign: 'center',
-  },
-  message: {
-    fontFamily: Typography.fontFamily.regular,
-    fontSize: Typography.fontSize.base,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: Spacing.xxxl,
-    lineHeight: 24,
-  },
-  button: {
-    backgroundColor: '#9C7156',
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.xxl,
-    borderRadius: BorderRadius.pill,
-    width: '100%',
-    alignItems: 'center',
-    ...Shadows.sm,
-  },
-  buttonText: {
-    fontFamily: Typography.fontFamily.bold,
-    color: '#FFFFFF',
-    fontSize: Typography.fontSize.md,
-  },
-});
+const getStyles = (Colors: any, isDark: boolean) =>
+  StyleSheet.create({
+    fullScreen: {
+      flex: 1,
+      backgroundColor: isDark ? '#000000' : '#FAF8F5',
+      paddingHorizontal: 24,
+      justifyContent: 'space-between',
+    },
+    brandHeader: {
+      alignItems: 'center',
+      paddingTop: 4,
+    },
+    brandLogo: {
+      width: 140,
+      height: 52,
+    },
+    centerContent: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 8,
+    },
+    iconOuterRing: {
+      width: 112,
+      height: 112,
+      borderRadius: 56,
+      backgroundColor: isDark ? 'rgba(232, 204, 178, 0.08)' : 'rgba(156, 113, 86, 0.10)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 24,
+    },
+    iconContainer: {
+      width: 84,
+      height: 84,
+      borderRadius: 42,
+      backgroundColor: isDark ? '#2B221A' : '#F4E4CE',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    versionBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+      borderRadius: 16,
+      backgroundColor: isDark ? '#1E1A16' : '#F2E7DC',
+      marginBottom: 14,
+    },
+    versionBadgeText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: isDark ? '#E8CCB2' : '#7C5332',
+    },
+    title: {
+      fontSize: 26,
+      fontWeight: '800',
+      color: Colors.textPrimary,
+      marginBottom: 12,
+      textAlign: 'center',
+      letterSpacing: -0.3,
+    },
+    message: {
+      fontSize: 15,
+      color: Colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 23,
+      marginBottom: 28,
+      maxWidth: 320,
+    },
+    versionCompareCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 24,
+      paddingVertical: 14,
+      paddingHorizontal: 28,
+      borderRadius: 20,
+      backgroundColor: isDark ? '#121212' : '#FFFFFF',
+      borderWidth: isDark ? 0 : 1,
+      borderColor: isDark ? 'transparent' : '#EFEAE3',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: isDark ? 0 : 0.04,
+      shadowRadius: 8,
+      elevation: isDark ? 0 : 2,
+    },
+    versionCol: {
+      alignItems: 'center',
+    },
+    versionColLabel: {
+      fontSize: 12,
+      fontWeight: '500',
+      color: Colors.textMuted,
+      marginBottom: 3,
+    },
+    versionColValue: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: Colors.textPrimary,
+    },
+    versionColValueNew: {
+      color: isDark ? '#E8CCB2' : '#9C7156',
+    },
+    footerArea: {
+      width: '100%',
+      alignItems: 'center',
+    },
+    button: {
+      flexDirection: 'row',
+      backgroundColor: '#9C7156',
+      height: 54,
+      borderRadius: 27,
+      width: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: isDark ? 0.35 : 0.16,
+      shadowRadius: 10,
+      elevation: 4,
+    },
+    buttonText: {
+      color: '#FFFFFF',
+      fontSize: 16,
+      fontWeight: '700',
+    },
+    storeCaption: {
+      marginTop: 10,
+      fontSize: 12.5,
+      color: Colors.textMuted,
+    },
+  });

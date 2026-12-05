@@ -3,7 +3,7 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { isRunningInExpoGo } from 'expo';
 import { Platform } from 'react-native';
 import { db } from '../config/firebase';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 // Check if we are running inside Expo Go
 const isExpoGo =
@@ -111,10 +111,30 @@ export async function registerForPushNotificationsAsync(): Promise<string | unde
 export async function savePushTokenToFirestore(userId: string, token: string) {
   try {
     const userRef = doc(db, 'users', userId);
-    await updateDoc(userRef, {
-      expoPushToken: token,
-      updatedAt: new Date(),
-    });
+    await setDoc(
+      userRef,
+      {
+        expoPushToken: token,
+        updatedAt: new Date(),
+      },
+      { merge: true }
+    );
+
+    // Nếu tài khoản đang đăng nhập là tài khoản phụ đã gộp (mergedTo), đồng bộ luôn token về tài khoản chính
+    try {
+      const snap = await getDoc(userRef);
+      const mergedTo = snap.exists() ? (snap.data() as any)?.mergedTo : null;
+      if (mergedTo && mergedTo !== userId) {
+        await setDoc(
+          doc(db, 'users', mergedTo),
+          {
+            expoPushToken: token,
+            updatedAt: new Date(),
+          },
+          { merge: true }
+        );
+      }
+    } catch {}
   } catch (error) {
     console.error('Error saving push token:', error);
   }
@@ -137,12 +157,13 @@ export function setupPushNotificationListeners(router: any) {
         const data = response?.notification?.request?.content?.data;
         if (!data) return;
 
-        if (data.url) {
-          router.push(data.url);
+        const targetRoute = data.url || data.link;
+        if (targetRoute) {
+          router.push(targetRoute);
         } else if (data.orderId) {
           router.push(`/order-detail?id=${data.orderId}`);
-        } else if (data.giftCode) {
-          router.push(`/gift-claim?code=${data.giftCode}`);
+        } else if (data.giftId || data.giftCode) {
+          router.push(`/gift-claim?id=${data.giftId || data.giftCode}`);
         } else if (data.type === 'order') {
           router.push('/orders');
         } else if (data.type === 'gift') {
@@ -163,12 +184,13 @@ export function setupPushNotificationListeners(router: any) {
 
           setTimeout(() => {
             try {
-              if (data.url) {
-                router.push(data.url);
+              const targetRoute = data.url || data.link;
+              if (targetRoute) {
+                router.push(targetRoute);
               } else if (data.orderId) {
                 router.push(`/order-detail?id=${data.orderId}`);
-              } else if (data.giftCode) {
-                router.push(`/gift-claim?code=${data.giftCode}`);
+              } else if (data.giftId || data.giftCode) {
+                router.push(`/gift-claim?id=${data.giftId || data.giftCode}`);
               }
             } catch {}
           }, 800);

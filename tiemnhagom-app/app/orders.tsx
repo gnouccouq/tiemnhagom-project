@@ -1006,7 +1006,7 @@ export default function OrdersScreen() {
                         activeOpacity={0.8}
                         onPress={() => handleReorder(order)}
                       >
-                        <Text style={styles.reorderBtnText}>{t('reorderAction') || 'Đặt lại món quen'}</Text>
+                        <Text style={styles.reorderBtnText}>{t('reorderAction') || 'Mua lại sản phẩm'}</Text>
                       </TouchableOpacity>
                     ) : (
                       /* Đơn đang diễn ra: Nút Theo dõi tiến trình / Xem chi tiết */

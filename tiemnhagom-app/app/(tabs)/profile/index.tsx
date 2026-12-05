@@ -15,32 +15,33 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { Stack, useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { CeramicPointIcon } from '../../../src/components/CeramicPointIcon';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useThemeColor } from '../../src/constants/theme';
-import { useAuth } from '../../src/context/AuthContext';
-import { useCart } from '../../src/context/CartContext';
-import { useWishlist } from '../../src/context/WishlistContext';
-import { useNotificationBadge } from '../../src/context/NotificationBadgeContext';
-import { usePageAnimation } from '../../src/hooks/usePageAnimation';
-import { getUserOrders } from '../../src/services/orderService';
-import { syncUserLoyaltyAndVouchers, calculateCeramicPoints } from '../../src/services/loyaltyService';
-import { getAllUserCoupons } from '../../src/services/couponService';
-import { formatCurrency } from '../../src/utils/format';
-import { openWebLink } from '../../src/utils/openWebLink';
-import { useSettings } from '../../src/context/SettingsContext';
-import { useDialog } from '../../src/context/DialogContext';
-import { getFullAppVersionString } from '../../src/utils/appVersion';
-import { resolveMemberJoinDate } from '../../src/utils/joinDate';
-import { useRealtimeData } from '../../src/context/RealtimeDataContext';
-import { BlurButton } from '../../src/components/BlurButton';
-import { LiquidGlassContainerView } from '../../src/components/LiquidGlass';
-import { GlazeFluidCard } from '../../src/components/GlazeFluidCard';
-import { AnimatedCenterModal } from '../../src/components/AnimatedCenterModal';
-import { AnimatedBottomSheetModal } from '../../src/components/AnimatedBottomSheetModal';
-import { ScalePressable } from '../../src/components/ScalePressable';
+import { useThemeColor } from '../../../src/constants/theme';
+import { useAuth } from '../../../src/context/AuthContext';
+import { useCart } from '../../../src/context/CartContext';
+import { useWishlist } from '../../../src/context/WishlistContext';
+import { useNotificationBadge } from '../../../src/context/NotificationBadgeContext';
+import { usePageAnimation } from '../../../src/hooks/usePageAnimation';
+import { getUserOrders } from '../../../src/services/orderService';
+import { syncUserLoyaltyAndVouchers, calculateCeramicPoints } from '../../../src/services/loyaltyService';
+import { getAllUserCoupons } from '../../../src/services/couponService';
+import { formatCurrency } from '../../../src/utils/format';
+import { openWebLink } from '../../../src/utils/openWebLink';
+import { useSettings } from '../../../src/context/SettingsContext';
+import { useDialog } from '../../../src/context/DialogContext';
+import { getFullAppVersionString } from '../../../src/utils/appVersion';
+import { resolveMemberJoinDate } from '../../../src/utils/joinDate';
+import { useRealtimeData } from '../../../src/context/RealtimeDataContext';
+import { BlurButton } from '../../../src/components/BlurButton';
+import { LiquidGlassContainerView } from '../../../src/components/LiquidGlass';
+import { GlazeFluidCard } from '../../../src/components/GlazeFluidCard';
+import { AnimatedCenterModal } from '../../../src/components/AnimatedCenterModal';
+import { AnimatedBottomSheetModal } from '../../../src/components/AnimatedBottomSheetModal';
+import { ScalePressable } from '../../../src/components/ScalePressable';
 
 // Cấu hình hạng thành viên đồng bộ chuẩn xác từ Website Tiệm Nhà Gốm
 const MEMBERSHIP_TIERS = [
@@ -285,13 +286,72 @@ export default function ProfileScreen() {
       <StatusBar barStyle={Colors.cardBackground !== '#FFFFFF' ? 'light-content' : 'dark-content'} />
 
       {/* ========================================================================= */}
-      {/* 1. TOP HEADER: AVATAR + USER NAME + ROUND SETTINGS & NOTIFICATIONS BTNS  */}
+      {/* 1. TOP HEADER: iOS NATIVE Stack.Toolbar.Button / ANDROID CUSTOM HEADER    */}
       {/* ========================================================================= */}
+      {Platform.OS === 'ios' ? (
+        <>
+          <Stack.Toolbar placement="left">
+            <Stack.Toolbar.View hidesSharedBackground>
+              <Text style={styles.headerScreenTitle} numberOfLines={1}>
+                {t('profileTab') || 'Tài khoản'}
+              </Text>
+            </Stack.Toolbar.View>
+          </Stack.Toolbar>
+
+          <Stack.Toolbar placement="right">
+            <Stack.Toolbar.Button
+              separateBackground
+              accessibilityLabel={t('cartTab') || 'Giỏ hàng'}
+              onPress={() => router.push('/cart')}
+            >
+              <Stack.Toolbar.Icon sf="cart" />
+              {cartCount > 0 && (
+                <Stack.Toolbar.Badge>
+                  {cartCount > 99 ? '99+' : String(cartCount)}
+                </Stack.Toolbar.Badge>
+              )}
+            </Stack.Toolbar.Button>
+            <Stack.Toolbar.Button
+              separateBackground
+              icon="gearshape"
+              accessibilityLabel={t('settingsTitle') || 'Cài đặt'}
+              onPress={() => router.push('/settings')}
+            />
+          </Stack.Toolbar>
+
+          <View
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 56 + 24, zIndex: 40 }}
+            pointerEvents="none"
+          >
+            <LinearGradient
+              colors={
+                Colors.cardBackground !== '#FFFFFF'
+                  ? [
+                      'rgba(0,0,0,0.85)',
+                      'rgba(0,0,0,0.72)',
+                      'rgba(0,0,0,0.45)',
+                      'rgba(0,0,0,0.15)',
+                      'rgba(0,0,0,0)',
+                    ]
+                  : [
+                      'rgba(250,248,245,0.88)',
+                      'rgba(250,248,245,0.75)',
+                      'rgba(250,248,245,0.45)',
+                      'rgba(250,248,245,0.15)',
+                      'rgba(250,248,245,0)',
+                    ]
+              }
+              locations={[0, 0.40, 0.70, 0.88, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
+        </>
+      ) : (
       <View
         style={[
           styles.topHeader,
           {
-            paddingTop: insets.top + (Platform.OS === 'android' ? 8 : 4),
+            paddingTop: insets.top + 8,
             height: insets.top + 56,
           },
         ]}
@@ -353,6 +413,7 @@ export default function ProfileScreen() {
           </BlurButton>
         </LiquidGlassContainerView>
       </View>
+      )}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -457,8 +518,7 @@ export default function ProfileScreen() {
                   onPress={() => router.push('/points-history')}
                 >
                   <Text style={styles.pointsNumber}>{points}</Text>
-                  <Ionicons
-                    name="flame"
+                  <CeramicPointIcon
                     size={14}
                     color={currentTier.flameColor || '#FDE68A'}
                     style={{ marginLeft: 3 }}
@@ -492,7 +552,7 @@ export default function ProfileScreen() {
         {/* ========================================================================= */}
         <View style={styles.secondaryCard}>
           <Image
-            source={require('../../assets/images/banner_card_profile.png')}
+            source={require('../../../assets/images/banner_card_profile.png')}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             contentPosition="right center"
@@ -635,7 +695,7 @@ export default function ProfileScreen() {
               onPress={() => router.push('/points-history')}
             >
               <View style={[styles.gridIconWrap, { backgroundColor: isDark ? '#352B1E' : '#F5E4C4' }]}>
-                <Ionicons name="flame" size={22} color={isDark ? '#F0D095' : '#96681B'} />
+                <CeramicPointIcon size={22} color={isDark ? '#F0D095' : '#96681B'} />
               </View>
               <Text style={styles.gridLabel} numberOfLines={2}>
                 {t('pointsHistoryUtility')}
@@ -726,6 +786,23 @@ export default function ProfileScreen() {
           <TouchableOpacity
             style={styles.modernListRow}
             activeOpacity={0.7}
+            onPress={() => router.push('/feedback' as any)}
+          >
+            <View style={[styles.modernIconCircle, { backgroundColor: isDark ? '#362722' : '#F3DFD6' }]}>
+              <Ionicons name="megaphone" size={20} color={isDark ? '#E8B8A2' : '#9C5A3C'} />
+            </View>
+            <View style={styles.modernRowTextCol}>
+              <Text style={styles.modernRowTitle} numberOfLines={1}>{t('feedbackTitle')}</Text>
+              <Text style={styles.modernRowSub} numberOfLines={1}>{t('feedbackSub')}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={Colors.textMuted || '#9E968D'} />
+          </TouchableOpacity>
+
+          <View style={styles.modernRowDivider} />
+
+          <TouchableOpacity
+            style={styles.modernListRow}
+            activeOpacity={0.7}
             onPress={() => router.push('/version' as any)}
           >
             <View style={[styles.modernIconCircle, { backgroundColor: isDark ? '#352B1E' : '#F5E4C4' }]}>
@@ -779,8 +856,18 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Footer App Version */}
+        {/* Footer Thông tin Hộ kinh doanh & Phiên bản ứng dụng */}
         <View style={styles.footerWrap}>
+          <Text style={styles.footerBizName}>HỘ KINH DOANH TIỆM NHÀ GỐM</Text>
+          <Text style={styles.footerBizLine}>
+            37 Nguyễn Duy, Phường Gia Định, TP. Hồ Chí Minh
+          </Text>
+          <Text style={styles.footerBizLine}>
+            Mã số thuế: 079200029444 · Giấy phép ĐKKD: 079200029444
+          </Text>
+          <Text style={styles.footerBizLine}>
+            Ngày đăng ký: 13/06/2025
+          </Text>
           <Text style={styles.footerVersion}>
             Tiệm Nhà Gốm v{getFullAppVersionString()}
           </Text>
@@ -919,7 +1006,7 @@ export default function ProfileScreen() {
       >
         <View style={styles.modalHeader}>
           <View style={styles.modalHeaderTitleRow}>
-            <Ionicons name="flame" size={20} color="#E5B869" style={{ marginRight: 6 }} />
+            <CeramicPointIcon size={20} color="#E5B869" style={{ marginRight: 6 }} />
             <Text style={styles.modalTitle}>{t('potteryPointsModalTitle')}</Text>
           </View>
           <ScalePressable
@@ -1004,33 +1091,31 @@ const getStyles = (Colors: any) => {
       gap: 12,
     },
     roundHeaderBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       alignItems: 'center',
       justifyContent: 'center',
       position: 'relative',
     },
     notificationBadge: {
       position: 'absolute',
-      top: -2,
-      right: -2,
+      top: -1,
+      right: -1,
       backgroundColor: '#9C7156',
-      minWidth: 16,
-      height: 16,
-      borderRadius: 8,
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 3,
-      borderWidth: 1.5,
-      borderColor: isDark ? '#121212' : '#FAF8F5',
+      paddingHorizontal: 4,
       zIndex: 99,
       elevation: 4,
     },
     notificationBadgeText: {
       color: '#FFFFFF',
-      fontSize: 10,
-      fontWeight: '800',
+      fontSize: 10.5,
+      fontWeight: '700',
     },
 
     // 2. Primary Hero Card (Unified Profile + VIP Member Card)
@@ -1502,7 +1587,24 @@ const getStyles = (Colors: any) => {
     },
     footerWrap: {
       alignItems: 'center',
-      marginVertical: 14,
+      paddingHorizontal: 20,
+      marginTop: 18,
+      marginBottom: 16,
+      gap: 3,
+    },
+    footerBizName: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: Colors.textSecondary || (isDark ? '#A8A29E' : '#6E665D'),
+      letterSpacing: 0.4,
+      marginBottom: 2,
+      textAlign: 'center',
+    },
+    footerBizLine: {
+      fontSize: 11,
+      color: Colors.textMuted || '#888888',
+      lineHeight: 16,
+      textAlign: 'center',
     },
     footerLogoImg: {
       width: 110,
@@ -1511,9 +1613,10 @@ const getStyles = (Colors: any) => {
       opacity: isDark ? 0.7 : 0.85,
     },
     footerVersion: {
-      fontSize: 10,
+      fontSize: 10.5,
       color: Colors.textMuted || '#888888',
-      marginTop: 2,
+      marginTop: 6,
+      opacity: 0.8,
     },
 
     // =========================================================================

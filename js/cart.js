@@ -1152,8 +1152,10 @@ window.placeOrder = async () => {
         note: finalNote
     };
 
-    if (paymentMethod === 'vnpay') {
+    if (paymentMethod === 'vnpay' || paymentMethod === 'bank_transfer') {
         orderData.status = "Chờ thanh toán";
+        orderData.paymentStatus = "unpaid";
+        orderData.isPaid = false;
     }
 
     try {
@@ -1547,7 +1549,7 @@ window.placeOrder = async () => {
             updateCartCount();
 
             if (paymentMethod === 'vnpay') {
-                const functions = getFunctions(db.app);
+                const functions = getFunctions(db.app, 'asia-southeast1');
                 const createVNPayUrl = httpsCallable(functions, 'createVNPayUrl');
                 try {
                     const result = await createVNPayUrl({

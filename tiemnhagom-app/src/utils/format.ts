@@ -67,7 +67,7 @@ export function generateOrderCode(): string {
   const dateStr = `${pad(now.getDate())}${pad(now.getMonth() + 1)}${now.getFullYear()}`;
   const timeStr = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}${pad(now.getMilliseconds(), 3)}`;
   const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-  return `TNG${dateStr}${timeStr}-${randomSuffix}`;
+  return `TNG-${dateStr}${timeStr}-${randomSuffix}`;
 }
 
 /**

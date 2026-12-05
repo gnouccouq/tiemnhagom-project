@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { CeramicPointIcon } from '../src/components/CeramicPointIcon';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../src/context/AuthContext';
@@ -35,6 +36,8 @@ import { Order } from '../src/types';
 import { PointHistorySkeleton } from '../src/components/ShimmerSkeleton';
 import { getUserOrders, getCachedUserOrders } from '../src/services/orderService';
 import { getUserGiftHistory } from '../src/services/giftPointsService';
+import { getUserPointTransactions } from '../src/services/rewardService';
+import { calculateCeramicPoints } from '../src/services/loyaltyService';
 import { formatCurrency } from '../src/utils/format';
 
 interface PointTransaction {
@@ -197,7 +200,7 @@ export default function PointsHistoryScreen() {
   const Colors = useThemeColor();
   const isDark = Colors.cardBackground !== '#FFFFFF';
   const styles = getStyles(Colors, isDark);
-  const { user, userProfile, updateUserProfileData } = useAuth();
+  const { user, userProfile, refreshProfile, updateUserProfileData } = useAuth();
   const { t } = useSettings();
   const dialog = useDialog();
 
@@ -219,14 +222,206 @@ export default function PointsHistoryScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [transactions, setTransactions] = useState<PointTransaction[]>(() => initialCache?.transactions || []);
   const [completedSpent, setCompletedSpent] = useState<number | null>(() => initialCache ? initialCache.completedSpent : null);
+  const [orderRedeemedPoints, setOrderRedeemedPoints] = useState<number>(() =>
+    initialCache ? initialCache.transactions.filter((t) => t.type === 'redeem').reduce((s, t) => s + t.points, 0) : 0
+  );
   const [pendingPoints, setPendingPoints] = useState<number>(() => initialCache?.pendingPoints || 0);
   const [ordersLoaded, setOrdersLoaded] = useState<boolean>(() => Boolean(initialCache));
 
   // Tính số điểm hiện tại của người dùng (10.000đ = 1 điểm, chỉ tích lũy khi đơn đã hoàn thành)
   const totalSpent = completedSpent !== null ? completedSpent : Number(userProfile?.totalSpent || userProfile?.spentTotal || 0);
-  const earnedPoints = Math.floor(totalSpent / 10000);
-  const rawProfilePoints = userProfile?.points !== undefined && userProfile?.points !== null ? Number(userProfile.points) : 0;
-  const cleanProfilePoints = (rawProfilePoints === 50 && totalSpent < 500000) ? 0 : rawProfilePoints;
+
+  const buildAllPointTransactions = (
+    parsed: ReturnType<typeof parseOrdersToPointData>,
+    accountPointTxs: Awaited<ReturnType<typeof getUserPointTransactions>>,
+    gifts: { sent: any[]; received: any[] }
+  ): PointTransaction[] => {
+    const allTransactions: PointTransaction[] = [...parsed.transactions];
+
+    let loggedCheckInPts = 0;
+    let loggedRewardSpentPts = 0;
+
+    accountPointTxs.forEach((tx) => {
+      const isEarn = tx.points > 0 || tx.type === 'checkin';
+      const absPts = Math.abs(tx.points);
+      if (isEarn) {
+        loggedCheckInPts += absPts;
+      } else {
+        loggedRewardSpentPts += absPts;
+      }
+      const dt = new Date(tx.createdAtMs);
+      allTransactions.push({
+        id: `acct_tx_${tx.id}`,
+        type: isEarn ? 'earn' : 'redeem',
+        points: absPts,
+        date: formatDisplayDate(dt),
+        dateTimestamp: tx.createdAtMs,
+        orderCode: tx.code || tx.dateKey || (tx.streakDay ? `NGAY-${tx.streakDay}` : 'DIEM-DANH'),
+        store: tx.title,
+        orderValue: isEarn ? `+${absPts} Điểm Gốm` : `-${absPts} Điểm Gốm`,
+        badgeLabel: tx.type === 'checkin' ? 'Điểm danh' : 'Đổi quà',
+      });
+    });
+
+    gifts.sent.forEach((g) => {
+      allTransactions.push({
+        id: `gift_sent_${g.id || g.code}`,
+        type: 'redeem',
+        points: g.points,
+        date: formatDisplayDate(new Date(g.createdAt)),
+        dateTimestamp: new Date(g.createdAt).getTime(),
+        orderCode: g.code,
+        store: `Tặng Điểm Gốm: ${g.themeTitle || 'Quà tặng'}${g.recipientPhone ? ` (${g.recipientPhone})` : ''}`,
+        orderValue: formatVND(g.points * 1000),
+        badgeLabel: 'Tặng điểm',
+      });
+
+      // Nếu quà đã hết hạn hoặc bị từ chối và hoàn lại điểm
+      if (g.status === 'refunded' || g.status === 'canceled') {
+        const refDate = g.refundedAt
+          ? new Date(g.refundedAt)
+          : new Date(new Date(g.createdAt).getTime() + 24 * 60 * 60 * 1000);
+        allTransactions.push({
+          id: `gift_refund_${g.id || g.code}`,
+          type: 'earn',
+          points: g.points,
+          date: formatDisplayDate(refDate),
+          dateTimestamp: refDate.getTime(),
+          orderCode: g.code,
+          store:
+            g.status === 'canceled'
+              ? `Hoàn điểm: Món quà ${g.code} đã được từ chối & hoàn lại`
+              : `Hoàn điểm: Mã ${g.code} hết hạn 24h`,
+          orderValue: formatVND(g.points * 1000),
+          badgeLabel: 'Hoàn điểm',
+        });
+      }
+    });
+
+    let loggedGiftBonusPts = 0;
+    gifts.received.forEach((g) => {
+      if (g.status === 'claimed') {
+        loggedGiftBonusPts += Number(g.points || 0);
+        allTransactions.push({
+          id: `gift_recv_${g.id || g.code}`,
+          type: 'earn',
+          points: g.points,
+          date: formatDisplayDate(new Date(g.claimedAt || g.createdAt)),
+          dateTimestamp: new Date(g.claimedAt || g.createdAt).getTime(),
+          orderCode: g.code,
+          store: `Nhận Điểm Gốm từ: ${g.senderName || 'Bạn bè'}`,
+          orderValue: formatVND(g.points * 1000),
+          badgeLabel: 'Nhận điểm',
+        });
+      }
+    });
+
+    // Đối soát 100% các khoản điểm cấp tài khoản đã được tính trong calculateCeramicPoints
+    // để tổng lịch sử Tích - Đổi luôn khớp tuyệt đối với số Điểm Gốm hiển thị ở mọi màn hình
+    const fallbackTs = (() => {
+      const rawUpdated = (userProfile as any)?.updatedAt || (userProfile as any)?.createdAt;
+      if (rawUpdated && typeof rawUpdated?.toDate === 'function') return rawUpdated.toDate().getTime();
+      if (rawUpdated && typeof rawUpdated === 'object' && rawUpdated.seconds) return rawUpdated.seconds * 1000;
+      if (typeof rawUpdated === 'string') {
+        const parsedMs = Date.parse(rawUpdated);
+        if (!isNaN(parsedMs)) return parsedMs;
+      }
+      return Date.now();
+    })();
+
+    const orderEarnedTotal = Math.floor(Math.max(0, parsed.completedSpent) / 10000);
+    const rawProfPts =
+      userProfile?.points !== undefined && userProfile?.points !== null ? Number(userProfile.points) : 0;
+    const cleanProfPts = rawProfPts === 50 && parsed.completedSpent < 500000 ? 0 : rawProfPts;
+    if (cleanProfPts > orderEarnedTotal) {
+      const bonusDiff = cleanProfPts - orderEarnedTotal;
+      allTransactions.push({
+        id: 'acct_profile_bonus',
+        type: 'earn',
+        points: bonusDiff,
+        date: formatDisplayDate(new Date(fallbackTs)),
+        dateTimestamp: fallbackTs,
+        orderCode: 'TAI-KHOAN',
+        store: 'Điểm thưởng tài khoản / Quản trị viên điều chỉnh',
+        orderValue: `+${bonusDiff} Điểm Gốm`,
+        badgeLabel: 'Điểm thưởng',
+      });
+    }
+
+    const profileCheckInPts = Number((userProfile as any)?.checkInPointsEarned || 0);
+    if (profileCheckInPts > loggedCheckInPts) {
+      const checkInDiff = profileCheckInPts - loggedCheckInPts;
+      const lastDateKey = (userProfile as any)?.lastCheckInDate;
+      const checkInTs =
+        typeof lastDateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lastDateKey)
+          ? Date.parse(`${lastDateKey}T09:00:00+07:00`) || fallbackTs
+          : fallbackTs;
+      allTransactions.push({
+        id: 'acct_checkin_reconcile',
+        type: 'earn',
+        points: checkInDiff,
+        date: formatDisplayDate(new Date(checkInTs)),
+        dateTimestamp: checkInTs,
+        orderCode: lastDateKey || 'DIEM-DANH',
+        store: 'Điểm danh tích lũy Điểm Gốm',
+        orderValue: `+${checkInDiff} Điểm Gốm`,
+        badgeLabel: 'Điểm danh',
+      });
+    }
+
+    const profileGiftBonusPts = Number((userProfile as any)?.giftPointsBonus || 0);
+    if (profileGiftBonusPts > loggedGiftBonusPts) {
+      const giftDiff = profileGiftBonusPts - loggedGiftBonusPts;
+      allTransactions.push({
+        id: 'acct_gift_bonus_reconcile',
+        type: 'earn',
+        points: giftDiff,
+        date: formatDisplayDate(new Date(fallbackTs)),
+        dateTimestamp: fallbackTs,
+        orderCode: 'QUA-TANG',
+        store: 'Nhận Điểm Gốm từ bạn bè',
+        orderValue: `+${giftDiff} Điểm Gốm`,
+        badgeLabel: 'Nhận điểm',
+      });
+    }
+
+    const profileRewardSpentPts = Number((userProfile as any)?.rewardPointsSpent || 0);
+    if (profileRewardSpentPts > loggedRewardSpentPts) {
+      const redeemDiff = profileRewardSpentPts - loggedRewardSpentPts;
+      allTransactions.push({
+        id: 'acct_reward_spent_reconcile',
+        type: 'redeem',
+        points: redeemDiff,
+        date: formatDisplayDate(new Date(fallbackTs)),
+        dateTimestamp: fallbackTs,
+        orderCode: 'DOI-QUA',
+        store: 'Đổi quà / Ưu đãi bằng Điểm Gốm',
+        orderValue: `-${redeemDiff} Điểm Gốm`,
+        badgeLabel: 'Đổi quà',
+      });
+    }
+
+    allTransactions.sort((a, b) => b.dateTimestamp - a.dateTimestamp);
+    return allTransactions;
+  };
+
+  const fetchAccountPointTxsMerged = async () => {
+    if (!targetUid) return [];
+    const uids = Array.from(new Set([targetUid, user?.uid].filter(Boolean) as string[]));
+    const results = await Promise.all(uids.map((uid) => getUserPointTransactions(uid).catch(() => [])));
+    const seen = new Set<string>();
+    const merged: Awaited<ReturnType<typeof getUserPointTransactions>> = [];
+    for (const list of results) {
+      for (const item of list) {
+        const dedupKey = item.type === 'checkin' && item.dateKey ? `checkin_${item.dateKey}` : item.id;
+        if (!seen.has(dedupKey)) {
+          seen.add(dedupKey);
+          merged.push(item);
+        }
+      }
+    }
+    return merged;
+  };
 
   // Tải danh sách đơn hàng thực tế của người dùng để sinh lịch sử điểm
   useEffect(() => {
@@ -236,6 +431,7 @@ export default function PointsHistoryScreen() {
         setTransactions([]);
         setPendingPoints(0);
         setCompletedSpent(0);
+        setOrderRedeemedPoints(0);
         setOrdersLoaded(true);
         setLoading(false);
         return;
@@ -247,65 +443,21 @@ export default function PointsHistoryScreen() {
 
       try {
         const userPhoneClean = userProfile?.phone || (user as any)?.phoneNumber || '';
-        const [orders, gifts] = await Promise.all([
+        const [orders, gifts, accountPointTxs] = await Promise.all([
           getUserOrders(targetUid, userPhoneClean, user?.email || userProfile?.email, force),
           getUserGiftHistory(targetUid, userPhoneClean, user?.uid).catch(() => ({ sent: [], received: [] })),
+          fetchAccountPointTxsMerged(),
         ]);
         if (!isMounted) return;
         const parsed = parseOrdersToPointData(orders);
-        const allTransactions = [...parsed.transactions];
+        const orderRedeemed = parsed.transactions
+          .filter((t) => t.type === 'redeem')
+          .reduce((sum, t) => sum + t.points, 0);
+        const allTransactions = buildAllPointTransactions(parsed, accountPointTxs, gifts);
 
-        gifts.sent.forEach((g) => {
-          allTransactions.push({
-            id: `gift_sent_${g.id || g.code}`,
-            type: 'redeem',
-            points: g.points,
-            date: formatDisplayDate(new Date(g.createdAt)),
-            dateTimestamp: new Date(g.createdAt).getTime(),
-            orderCode: g.code,
-            store: `Tặng Điểm Gốm: ${g.themeTitle || 'Quà tặng'}${g.recipientPhone ? ` (${g.recipientPhone})` : ''}`,
-            orderValue: formatVND(g.points * 1000),
-            badgeLabel: 'Tặng điểm',
-          });
-
-          // Nếu quà đã hết hạn hoặc bị từ chối và hoàn lại điểm
-          if (g.status === 'refunded' || g.status === 'canceled') {
-            const refDate = g.refundedAt ? new Date(g.refundedAt) : new Date(new Date(g.createdAt).getTime() + 24 * 60 * 60 * 1000);
-            allTransactions.push({
-              id: `gift_refund_${g.id || g.code}`,
-              type: 'earn',
-              points: g.points,
-              date: formatDisplayDate(refDate),
-              dateTimestamp: refDate.getTime(),
-              orderCode: g.code,
-              store: g.status === 'canceled'
-                ? `Hoàn điểm: Món quà ${g.code} đã được từ chối & hoàn lại`
-                : `Hoàn điểm: Mã ${g.code} hết hạn 24h`,
-              orderValue: formatVND(g.points * 1000),
-              badgeLabel: 'Hoàn điểm',
-            });
-          }
-        });
-
-        gifts.received.forEach((g) => {
-          if (g.status === 'claimed') {
-            allTransactions.push({
-              id: `gift_recv_${g.id || g.code}`,
-              type: 'earn',
-              points: g.points,
-              date: formatDisplayDate(new Date(g.claimedAt || g.createdAt)),
-              dateTimestamp: new Date(g.claimedAt || g.createdAt).getTime(),
-              orderCode: g.code,
-              store: `Nhận Điểm Gốm từ: ${g.senderName || 'Bạn bè'}`,
-              orderValue: formatVND(g.points * 1000),
-              badgeLabel: 'Nhận điểm',
-            });
-          }
-        });
-
-        allTransactions.sort((a, b) => b.dateTimestamp - a.dateTimestamp);
         setTransactions(allTransactions);
         setCompletedSpent(parsed.completedSpent);
+        setOrderRedeemedPoints(orderRedeemed);
         setPendingPoints(parsed.pendingPoints);
         setOrdersLoaded(true);
       } catch (err) {
@@ -327,71 +479,38 @@ export default function PointsHistoryScreen() {
       isMounted = false;
       if (task && typeof task.cancel === 'function') task.cancel();
     };
-  }, [targetUid, userProfile?.phone, user?.email]);
+  }, [
+    targetUid,
+    user?.uid,
+    userProfile?.phone,
+    user?.email,
+    userProfile?.points,
+    (userProfile as any)?.checkInPointsEarned,
+    (userProfile as any)?.rewardPointsSpent,
+    (userProfile as any)?.giftPointsBonus,
+    (userProfile as any)?.giftPointsDeduction,
+  ]);
 
   const onRefresh = async () => {
     if (!targetUid) return;
     setRefreshing(true);
     try {
       const userPhoneClean = userProfile?.phone || (user as any)?.phoneNumber || '';
-      const [orders, gifts] = await Promise.all([
+      const [orders, gifts, accountPointTxs] = await Promise.all([
         getUserOrders(targetUid, userPhoneClean, user?.email || userProfile?.email, true),
         getUserGiftHistory(targetUid, userPhoneClean, user?.uid).catch(() => ({ sent: [], received: [] })),
+        fetchAccountPointTxsMerged(),
+        refreshProfile?.().catch(() => {}),
       ]);
       const parsed = parseOrdersToPointData(orders);
-      const allTransactions = [...parsed.transactions];
+      const orderRedeemed = parsed.transactions
+        .filter((t) => t.type === 'redeem')
+        .reduce((sum, t) => sum + t.points, 0);
+      const allTransactions = buildAllPointTransactions(parsed, accountPointTxs, gifts);
 
-      gifts.sent.forEach((g) => {
-        allTransactions.push({
-          id: `gift_sent_${g.id || g.code}`,
-          type: 'redeem',
-          points: g.points,
-          date: formatDisplayDate(new Date(g.createdAt)),
-          dateTimestamp: new Date(g.createdAt).getTime(),
-          orderCode: g.code,
-          store: `Tặng Điểm Gốm: ${g.themeTitle || 'Quà tặng'}${g.recipientPhone ? ` (${g.recipientPhone})` : ''}`,
-          orderValue: formatVND(g.points * 1000),
-          badgeLabel: 'Tặng điểm',
-        });
-
-        // Nếu quà đã hết hạn hoặc bị từ chối và hoàn lại điểm
-        if (g.status === 'refunded' || g.status === 'canceled') {
-          const refDate = g.refundedAt ? new Date(g.refundedAt) : new Date(new Date(g.createdAt).getTime() + 24 * 60 * 60 * 1000);
-          allTransactions.push({
-            id: `gift_refund_${g.id || g.code}`,
-            type: 'earn',
-            points: g.points,
-            date: formatDisplayDate(refDate),
-            dateTimestamp: refDate.getTime(),
-            orderCode: g.code,
-            store: g.status === 'canceled'
-              ? `Hoàn điểm: Món quà ${g.code} đã được từ chối & hoàn lại`
-              : `Hoàn điểm: Mã ${g.code} hết hạn 24h`,
-            orderValue: formatVND(g.points * 1000),
-            badgeLabel: 'Hoàn điểm',
-          });
-        }
-      });
-
-      gifts.received.forEach((g) => {
-        if (g.status === 'claimed') {
-          allTransactions.push({
-            id: `gift_recv_${g.id || g.code}`,
-            type: 'earn',
-            points: g.points,
-            date: formatDisplayDate(new Date(g.claimedAt || g.createdAt)),
-            dateTimestamp: new Date(g.claimedAt || g.createdAt).getTime(),
-            orderCode: g.code,
-            store: `Nhận Điểm Gốm từ: ${g.senderName || 'Bạn bè'}`,
-            orderValue: formatVND(g.points * 1000),
-            badgeLabel: 'Nhận điểm',
-          });
-        }
-      });
-
-      allTransactions.sort((a, b) => b.dateTimestamp - a.dateTimestamp);
       setTransactions(allTransactions);
       setCompletedSpent(parsed.completedSpent);
+      setOrderRedeemedPoints(orderRedeemed);
       setPendingPoints(parsed.pendingPoints);
       setOrdersLoaded(true);
     } catch (e) {
@@ -410,16 +529,11 @@ export default function PointsHistoryScreen() {
     return transactions.filter((t) => t.type === 'redeem').reduce((sum, t) => sum + t.points, 0);
   }, [transactions]);
 
+  // Đồng bộ 100% công thức tính Điểm Gốm với Trang chủ, Ưu đãi, Thành viên và Backend
   const availablePoints = useMemo(() => {
-    if (!user) {
-      return 0;
-    }
-    // Khi đã load danh sách đơn hàng, chỉ lấy điểm từ các đơn đã hoàn thành thành công
-    const base = ordersLoaded
-      ? totalEarnedInHistory
-      : Math.max(earnedPoints, cleanProfilePoints, totalEarnedInHistory);
-    return Math.max(0, base - totalRedeemedInHistory);
-  }, [user, ordersLoaded, earnedPoints, cleanProfilePoints, totalEarnedInHistory, totalRedeemedInHistory]);
+    if (!user) return 0;
+    return calculateCeramicPoints(totalSpent, userProfile, orderRedeemedPoints);
+  }, [user, totalSpent, userProfile, orderRedeemedPoints]);
 
   // Tính toán khoảng ngày hiển thị trên nút Pill theo DatePreset
   const dateRangeDisplay = useMemo(() => {
@@ -570,7 +684,8 @@ export default function PointsHistoryScreen() {
       {/* DANH SÁCH CÁC THẺ GIAO DỊCH ĐIỂM (CARD LAYOUT CHUẨN XÁC THEO ẢNH) */}
       <ScrollView
         style={styles.contentScrollView}
-        contentContainerStyle={[styles.scrollContentContainer, { paddingTop: insets.top + 105 }]}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={[styles.scrollContentContainer, { paddingTop: 6 }]}
         showsVerticalScrollIndicator={false}
         onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
@@ -587,8 +702,8 @@ export default function PointsHistoryScreen() {
         {!loading && pendingPoints > 0 && filterType !== 'redeem' && (
           <View style={styles.pendingPointsCard}>
             <View style={styles.pendingPointsHeader}>
-              <View style={styles.pendingIconBox}>
-                <Ionicons name="time-outline" size={16} color="#9C7156" />
+              <View style={[styles.pendingIconBox, { backgroundColor: isDark ? '#352B1E' : '#F5E4C4' }]}>
+                <Ionicons name="time" size={16} color={isDark ? '#F0D095' : '#96681B'} />
               </View>
               <Text style={styles.pendingPointsTitle}>
                 {t('pendingPointsTitle') || 'Điểm đang chờ tích lũy'}
@@ -786,7 +901,7 @@ export default function PointsHistoryScreen() {
       >
         <View style={styles.modalTopHeader}>
           <View style={styles.rulesTitleRow}>
-            <Ionicons name="flame" size={20} color="#E5B869" style={{ marginRight: 6 }} />
+            <CeramicPointIcon size={20} color="#E5B869" style={{ marginRight: 6 }} />
             <Text style={styles.modalTitleText}>
               {t('potteryPointsModalTitle') || 'Điểm Thưởng Gốm'}
             </Text>

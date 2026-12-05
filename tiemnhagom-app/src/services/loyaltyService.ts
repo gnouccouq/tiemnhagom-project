@@ -62,7 +62,12 @@ export function calculateCeramicPoints(
   const basePoints = Math.max(earnedPoints, cleanProfilePoints);
   const giftBonus = Number(userProfile?.giftPointsBonus || 0);
   const giftDeduction = Number(userProfile?.giftPointsDeduction || 0);
-  return Math.max(0, basePoints - redeemedPoints + giftBonus - giftDeduction);
+  const checkInPointsEarned = Number(userProfile?.checkInPointsEarned || 0);
+  const rewardPointsSpent = Number(userProfile?.rewardPointsSpent || 0);
+  return Math.max(
+    0,
+    basePoints - redeemedPoints + giftBonus - giftDeduction + checkInPointsEarned - rewardPointsSpent
+  );
 }
 
 /**

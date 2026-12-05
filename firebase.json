@@ -90,11 +90,31 @@
     "rewrites": [
       {
         "source": "/api/ai-chat",
-        "function": "aiChat"
+        "function": {
+          "functionId": "aiChat",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/api/sepay-webhook",
+        "function": {
+          "functionId": "sepayWebhook",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/api/cancel-unpaid-order",
+        "function": {
+          "functionId": "cancelUnpaidOrder",
+          "region": "asia-southeast1"
+        }
       },
       {
         "source": "/share",
-        "function": "shareRedirect"
+        "function": {
+          "functionId": "shareRedirect",
+          "region": "asia-southeast1"
+        }
       },
       {
         "source": "/order-detail",
@@ -106,35 +126,59 @@
       },
       {
         "source": "/sitemap-products.xml",
-        "function": "sitemapProducts"
+        "function": {
+          "functionId": "sitemapProducts",
+          "region": "asia-southeast1"
+        }
       },
       {
         "source": "/product",
-        "function": "productDetail"
+        "function": {
+          "functionId": "productDetail",
+          "region": "asia-southeast1"
+        }
       },
       {
         "source": "/product/**",
-        "function": "productDetail"
+        "function": {
+          "functionId": "productDetail",
+          "region": "asia-southeast1"
+        }
       },
       {
         "source": "/products",
-        "function": "productsList"
+        "function": {
+          "functionId": "productsList",
+          "region": "asia-southeast1"
+        }
       },
       {
         "source": "/products/**",
-        "function": "productsList"
+        "function": {
+          "functionId": "productsList",
+          "region": "asia-southeast1"
+        }
       },
       {
         "source": "/sitemap-articles.xml",
-        "function": "sitemapArticles"
+        "function": {
+          "functionId": "sitemapArticles",
+          "region": "asia-southeast1"
+        }
       },
       {
         "source": "/blog/article.html",
-        "function": "articleDetail"
+        "function": {
+          "functionId": "articleDetail",
+          "region": "asia-southeast1"
+        }
       },
       {
         "source": "/blog/**",
-        "function": "articleDetail"
+        "function": {
+          "functionId": "articleDetail",
+          "region": "asia-southeast1"
+        }
       }
     ],
     "headers": [

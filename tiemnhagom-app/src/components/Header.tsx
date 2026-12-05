@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Platform,
   StatusBar,
+  Dimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter, Stack } from 'expo-router';
@@ -103,8 +104,117 @@ export const Header: React.FC<HeaderProps> = ({
   // Nếu không có title (hoặc trang chủ / tìm kiếm), hiển thị Header phong cách Uniqlo: Logo + Thanh tìm kiếm con nhộng + Giỏ hàng
   const isSearchHeader = !title;
 
-  // ================= THIẾT KẾ GỐC IOS LIQUID GLASS CHO TẤT CẢ CÁC TRANG CÓ NÚT BACK =================
-  // Luôn ẩn Stack header mặc định để render toàn bộ bằng Header kính lỏng Liquid Glass
+  // ================= iOS 26 NATIVE <Stack.Toolbar.Button> ĐỒNG BỘ 100% VỚI TRANG SẢN PHẨM =================
+  if (Platform.OS === 'ios' && !isSearchHeader) {
+    return (
+      <>
+        <Stack.Screen
+          options={{
+            headerShown: true,
+            headerTransparent: true,
+            headerShadowVisible: false,
+            headerBackVisible: false,
+            headerTitle: showBack ? (title || '') : '',
+            headerTitleStyle: {
+              fontSize: 18,
+              fontWeight: '700',
+              color: Colors.textPrimary,
+            },
+          }}
+        />
+        <Stack.Toolbar placement="left">
+          {showBack ? (
+            <Stack.Toolbar.Button
+              separateBackground
+              icon="chevron.left"
+              accessibilityLabel="Quay lại"
+              onPress={() => router.back()}
+            />
+          ) : (
+            <Stack.Toolbar.View hidesSharedBackground>
+              <Text style={styles.nativeToolbarTitle} numberOfLines={1}>
+                {title}
+              </Text>
+            </Stack.Toolbar.View>
+          )}
+        </Stack.Toolbar>
+
+        {(rightComponent || showSettings || showCart) && (
+          <Stack.Toolbar placement="right">
+            {rightComponent && (
+              <Stack.Toolbar.View hidesSharedBackground>
+                <View>{rightComponent}</View>
+              </Stack.Toolbar.View>
+            )}
+            {showSettings && (
+              <Stack.Toolbar.Button
+                separateBackground
+                icon="gearshape"
+                accessibilityLabel="Cài đặt"
+                onPress={onSettingsPress || (() => router.push('/settings'))}
+              />
+            )}
+            {showCart && (
+              <Stack.Toolbar.Button
+                separateBackground
+                accessibilityLabel="Giỏ hàng"
+                onPress={() => router.push('/cart')}
+              >
+                <Stack.Toolbar.Icon sf="cart" />
+                {cartCount > 0 && (
+                  <Stack.Toolbar.Badge>
+                    {cartCount > 99 ? '99+' : String(cartCount)}
+                  </Stack.Toolbar.Badge>
+                )}
+              </Stack.Toolbar.Button>
+            )}
+          </Stack.Toolbar>
+        )}
+
+        {/* Giữ nguyên chiều cao chiếm chỗ cho các trang không dùng transparent={true} */}
+        {!transparent && <View style={{ height: 56 + statusBarHeight }} />}
+
+        {/* Nền Gradient trong suốt mờ dần phía sau native header */}
+        {!disableBlur && (
+          <View
+            style={[
+              styles.gradientBackdropWrap,
+              {
+                height: 56 + statusBarHeight + 24,
+                opacity: transparent ? progress : 1,
+                zIndex: 40,
+              },
+            ]}
+            pointerEvents="none"
+          >
+            <LinearGradient
+              colors={
+                isDark
+                  ? [
+                      'rgba(0,0,0,0.85)',
+                      'rgba(0,0,0,0.72)',
+                      'rgba(0,0,0,0.45)',
+                      'rgba(0,0,0,0.15)',
+                      'rgba(0,0,0,0)',
+                    ]
+                  : [
+                      'rgba(250,248,245,0.88)',
+                      'rgba(250,248,245,0.75)',
+                      'rgba(250,248,245,0.45)',
+                      'rgba(250,248,245,0.15)',
+                      'rgba(250,248,245,0)',
+                    ]
+              }
+              locations={[0, 0.40, 0.70, 0.88, 1]}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
+        )}
+      </>
+    );
+  }
+
+  // ================= HEADER ANDROID & SEARCH HEADER (TRANG CHỦ) =================
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
@@ -115,17 +225,17 @@ export const Header: React.FC<HeaderProps> = ({
             ? [
                 styles.containerTransparent,
                 {
-                  paddingTop: statusBarHeight + (Platform.OS === 'android' ? 8 : 4),
-                  paddingBottom: Platform.OS === 'android' ? 8 : 4,
-                  height: 56 + statusBarHeight,
+                  paddingTop: statusBarHeight + (Platform.OS === 'android' ? 8 : 0),
+                  paddingBottom: Platform.OS === 'android' ? 8 : 0,
+                  height: (Platform.OS === 'ios' ? 44 : 56) + statusBarHeight,
                 },
               ]
             : [
                 styles.containerDefault,
                 {
-                  paddingTop: statusBarHeight + (Platform.OS === 'android' ? 8 : 4),
-                  paddingBottom: Platform.OS === 'android' ? 8 : 4,
-                  height: 56 + statusBarHeight,
+                  paddingTop: statusBarHeight + (Platform.OS === 'android' ? 8 : 0),
+                  paddingBottom: Platform.OS === 'android' ? 8 : 0,
+                  height: (Platform.OS === 'ios' ? 44 : 56) + statusBarHeight,
                 },
               ],
         ]}
@@ -187,6 +297,7 @@ export const Header: React.FC<HeaderProps> = ({
                     style={[styles.logoImage, { opacity: isDark ? 0 : progress }]}
                     tintColor={isDark ? undefined : Colors.textPrimary}
                     contentFit="contain"
+                    contentPosition="left"
                   />
                   {/* Logo trắng (mờ dần khi cuộn xuống) */}
                   <Image
@@ -203,6 +314,7 @@ export const Header: React.FC<HeaderProps> = ({
                     ]}
                     tintColor="#FFFFFF"
                     contentFit="contain"
+                    contentPosition="left"
                   />
                 </View>
               </TouchableOpacity>
@@ -248,24 +360,21 @@ export const Header: React.FC<HeaderProps> = ({
                   </LiquidGlass>
                 </View>
               ) : (
-                <ScalePressable
-                  style={styles.searchPillWrapper}
-                  activeScale={0.98}
+                <BlurButton
+                  isDark={isDark}
+                  style={styles.iconButton}
+                  containerStyle={styles.iconButtonContainer}
                   onPress={onSearchPress || (() => router.push('/search'))}
                   accessibilityLabel="Tìm kiếm sản phẩm"
                 >
-                  <LiquidGlass isDark={isDark} style={styles.searchPill} interactive={true}>
-                    <Text style={styles.searchPlaceholder} numberOfLines={1}>
-                      {searchPlaceholder || 'Bạn đang tìm sản phẩm...'}
-                    </Text>
-                    <SymbolView
-                      name="magnifyingglass"
-                      size={18}
-                      tintColor={isDark ? '#F5F5F5' : '#2B2928'}
-                      fallback={<Ionicons name="search-outline" size={19} color={isDark ? '#F5F5F5' : '#2B2928'} />}
-                    />
-                  </LiquidGlass>
-                </ScalePressable>
+                  <SymbolView
+                    name="magnifyingglass"
+                    size={22}
+                    weight="medium"
+                    tintColor={Colors.textPrimary}
+                    fallback={<Ionicons name="search-outline" size={22} color={Colors.textPrimary} />}
+                  />
+                </BlurButton>
               )
             )}
 
@@ -280,9 +389,10 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <SymbolView
                   name="cart"
-                  size={20}
+                  size={22}
+                  weight="medium"
                   tintColor={Colors.textPrimary}
-                  fallback={<Ionicons name="cart-outline" size={21} color={Colors.textPrimary} />}
+                  fallback={<Ionicons name="cart-outline" size={22} color={Colors.textPrimary} />}
                 />
                 {cartCount > 0 && (
                   <View style={styles.notificationBadge} pointerEvents="none">
@@ -431,14 +541,14 @@ const getStyles = (Colors: any, isDark: boolean, transparent: boolean = false) =
     paddingRight: 2,
   },
   logoContainer: {
-    width: 86,
-    height: 30,
+    width: 112,
+    height: 38,
     position: 'relative',
     justifyContent: 'center',
   },
   logoImage: {
-    width: 86,
-    height: 30,
+    width: 112,
+    height: 38,
   },
   logoOverlay: {
     position: 'absolute',
@@ -449,6 +559,7 @@ const getStyles = (Colors: any, isDark: boolean, transparent: boolean = false) =
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 12,
     marginLeft: 12,
   },
@@ -459,13 +570,13 @@ const getStyles = (Colors: any, isDark: boolean, transparent: boolean = false) =
   },
   searchPill: {
     width: '100%',
-    height: 40,
-    borderRadius: 20,
+    height: 44,
+    borderRadius: 22,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingLeft: 14,
-    paddingRight: 12,
+    paddingLeft: 16,
+    paddingRight: 14,
   },
   searchPlaceholder: {
     fontSize: 13.5,
@@ -483,8 +594,8 @@ const getStyles = (Colors: any, isDark: boolean, transparent: boolean = false) =
     marginRight: 6,
   },
   iconButtonContainer: {
-    width: 40,
-    height: 40,
+    width: Platform.OS === 'ios' ? 46 : 44,
+    height: Platform.OS === 'ios' ? 46 : 44,
     flexShrink: 0,
     overflow: 'visible',
   },
@@ -525,23 +636,21 @@ const getStyles = (Colors: any, isDark: boolean, transparent: boolean = false) =
   },
   notificationBadge: {
     position: 'absolute',
-    top: 0,
-    right: 0,
+    top: -1,
+    right: -1,
     backgroundColor: '#9C7156',
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 3,
-    borderWidth: 1.5,
-    borderColor: isDark ? '#121212' : '#FAF8F5',
+    paddingHorizontal: 4,
     zIndex: 99,
   },
   notificationBadgeText: {
     color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '700',
   },
 
   // TITLE HEADER
@@ -575,6 +684,12 @@ const getStyles = (Colors: any, isDark: boolean, transparent: boolean = false) =
     fontWeight: '800',
     letterSpacing: -0.3,
   },
+  nativeToolbarTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    letterSpacing: -0.3,
+  },
   titleContainer: {
     position: 'absolute',
     left: 0,
@@ -596,14 +711,14 @@ const getStyles = (Colors: any, isDark: boolean, transparent: boolean = false) =
     gap: 12,
   },
   iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: Platform.OS === 'ios' ? 46 : 44,
+    height: Platform.OS === 'ios' ? 46 : 44,
+    borderRadius: Platform.OS === 'ios' ? 23 : 22,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
-    backgroundColor: transparent ? undefined : (isDark ? '#121212' : '#FFFFFF'),
-    borderWidth: transparent ? undefined : (isDark ? 0 : 1),
-    borderColor: transparent ? undefined : (isDark ? 'transparent' : '#E8E1D8'),
+    backgroundColor: Platform.OS === 'ios' && transparent ? undefined : (isDark ? '#121212' : '#FFFFFF'),
+    borderWidth: Platform.OS === 'ios' && transparent ? undefined : (isDark ? 0 : 1),
+    borderColor: Platform.OS === 'ios' && transparent ? undefined : (isDark ? 'transparent' : '#E8E1D8'),
   },
 });

@@ -37,6 +37,8 @@ import { SettingsProvider, useSettings } from '../src/context/SettingsContext';
 import { Colors, useThemeColor, checkIsDark } from '../src/constants/theme';
 import { NotificationBadgeProvider } from '../src/context/NotificationBadgeContext';
 import ForceUpdateChecker from '../src/components/ForceUpdateChecker';
+import AppMaintenanceGate from '../src/components/AppMaintenanceGate';
+import AppPresenceTracker from '../src/components/AppPresenceTracker';
 import { InAppNotificationBanner } from '../src/components/InAppNotificationBanner';
 import NetworkOverlay from '../src/components/NetworkOverlay';
 import { RealtimeDataProvider } from '../src/context/RealtimeDataContext';
@@ -466,6 +468,8 @@ export default function RootLayout() {
                   <DialogProvider>
                     <AppWrapper />
                     <ForceUpdateChecker />
+                    <AppMaintenanceGate />
+                    <AppPresenceTracker />
                   </DialogProvider>
                 </RealtimeDataProvider>
               </NotificationBadgeProvider>

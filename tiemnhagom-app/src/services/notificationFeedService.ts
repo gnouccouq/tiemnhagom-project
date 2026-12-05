@@ -16,7 +16,7 @@ import {
 
 export { READ_IDS_KEY, LOCAL_NOTIFS_KEY, CACHED_FEED_KEY };
 
-export type NotificationType = 'order' | 'promo' | 'system';
+export type NotificationType = 'order' | 'promo' | 'system' | 'news';
 export type FilterType = 'all' | 'unread' | 'promo' | 'order' | 'article';
 
 export interface UnifiedFeedItem {
@@ -222,17 +222,21 @@ export async function preloadNotificationFeed(userId?: string | null): Promise<U
             const notifType = (data.type || 'promo') as NotificationType;
 
             let iconName: any = 'pricetag';
-            let iconBg = '#F3E5DC';
-            let iconColor = '#9C7156';
+            let iconBg = '#F6DDD7';
+            let iconColor = '#B5482B';
 
             if (notifType === 'order') {
               iconName = 'cube';
-              iconBg = '#F6F4EC';
-              iconColor = '#9C7156';
+              iconBg = '#EAE4DC';
+              iconColor = '#5E554C';
+            } else if (notifType === 'news') {
+              iconName = 'sparkles';
+              iconBg = '#F5E4C4';
+              iconColor = '#96681B';
             } else if (notifType === 'system') {
               iconName = 'shield-checkmark';
-              iconBg = '#F1F5F9';
-              iconColor = '#2B2928';
+              iconBg = '#F4E4CE';
+              iconColor = '#7C5332';
             }
 
             return {
@@ -248,7 +252,8 @@ export async function preloadNotificationFeed(userId?: string | null): Promise<U
               iconBg,
               iconColor,
               imageUrl: data.imageUrl || undefined,
-              link: data.link || (notifType === 'promo' ? '/(tabs)/deals' : undefined),
+              // Mọi thông báo gửi từ DashBoard (global_notifications) đều mở trang chi tiết thông báo trước
+              link: `/notification-detail?id=${docSnap.id}`,
             };
           });
       }

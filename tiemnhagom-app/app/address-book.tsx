@@ -1,5 +1,5 @@
 // app/address-book.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import {
   Keyboard,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Header } from '../src/components/Header';
 import { FadingBottomBackdrop } from '../src/components/FadingBottomBackdrop';
@@ -24,6 +24,7 @@ import { AnimatedBottomSheetModal } from '../src/components/AnimatedBottomSheetM
 import { ScalePressable } from '../src/components/ScalePressable';
 import { useThemeColor, Typography, Spacing, BorderRadius, Shadows } from '../src/constants/theme';
 import { useAuth } from '../src/context/AuthContext';
+import { useCart } from '../src/context/CartContext';
 import { useSettings } from '../src/context/SettingsContext';
 import { useDialog } from '../src/context/DialogContext';
 import { UserAddress } from '../src/types';
@@ -34,10 +35,14 @@ export default function AddressBookScreen() {
   const isDark = Colors.cardBackground !== '#FFFFFF';
   const themeStyles = getStyles(Colors, isDark);
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string; index?: string; fromCheckout?: string }>();
   const insets = useSafeAreaInsets();
   const { user, userProfile, addAddress, updateAddress, deleteAddress, setDefaultAddress } = useAuth();
+  const { setSelectedAddress } = useCart();
   const { t } = useSettings();
   const dialog = useDialog();
+  const handledModeRef = useRef<string>('');
+  const formScrollRef = useRef<any>(null);
 
   const [scrollY, setScrollY] = useState(0);
   const [modalVisible, setModalVisible] = useState(false);
@@ -85,6 +90,36 @@ export default function AddressBookScreen() {
     setFormWardCode(item.wardCode);
     setFormIsDefault(Boolean(item.isDefault));
     setModalVisible(true);
+  };
+
+  // Tự động mở thẳng form Thêm mới hoặc Chỉnh sửa khi điều hướng từ trang Chọn địa chỉ / Đặt hàng
+  useEffect(() => {
+    const modeKey = `${params.mode || ''}:${params.index || ''}`;
+    if (!params.mode || handledModeRef.current === modeKey) return;
+
+    if (params.mode === 'add') {
+      handledModeRef.current = modeKey;
+      const timer = setTimeout(() => openAddModal(), 120);
+      return () => clearTimeout(timer);
+    }
+    if (params.mode === 'edit' && params.index !== undefined) {
+      const idx = Number(params.index);
+      if (!Number.isNaN(idx) && addressList[idx]) {
+        handledModeRef.current = modeKey;
+        const timer = setTimeout(() => openEditModal(idx), 120);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [params.mode, params.index, addressList.length]);
+
+  const handleDismissFormModal = () => {
+    if (isSubmitting) return;
+    setModalVisible(false);
+    if (params.fromCheckout === '1') {
+      setTimeout(() => {
+        if (router.canGoBack()) router.back();
+      }, 180);
+    }
   };
 
   const openAreaPicker = () => {
@@ -159,9 +194,16 @@ export default function AddressBookScreen() {
         await addAddress(newAddressItem);
       }
       setModalVisible(false);
-      setTimeout(() => {
-        dialog.alert(t('success') || 'Thành công', t('addressSavedSuccess') || 'Đã lưu địa chỉ thành công');
-      }, 350);
+      if (params.fromCheckout === '1') {
+        setSelectedAddress(newAddressItem);
+        setTimeout(() => {
+          if (router.canGoBack()) router.back();
+        }, 200);
+      } else {
+        setTimeout(() => {
+          dialog.alert(t('success') || 'Thành công', t('addressSavedSuccess') || 'Đã lưu địa chỉ thành công');
+        }, 350);
+      }
     } catch (err: any) {
       setTimeout(() => {
         dialog.alert(t('error') || 'Lỗi', err.message || 'Không thể lưu địa chỉ.');
@@ -219,8 +261,8 @@ export default function AddressBookScreen() {
       >
         {/* Banner giới thiệu */}
         <View style={themeStyles.headerBanner}>
-          <View style={themeStyles.headerBannerIcon}>
-            <Ionicons name="map-outline" size={24} color="#9C7156" />
+          <View style={[themeStyles.headerBannerIcon, { backgroundColor: isDark ? '#33281D' : '#F4E4CE' }]}>
+            <Ionicons name="map" size={22} color={isDark ? '#E8CCB2' : '#7C5332'} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={themeStyles.headerBannerTitle}>{t('addressBookTitle') || 'Sổ Địa Chỉ'}</Text>
@@ -233,8 +275,8 @@ export default function AddressBookScreen() {
         {/* Danh sách địa chỉ */}
         {addressList.length === 0 ? (
           <View style={themeStyles.emptyContainer}>
-            <View style={themeStyles.emptyIconWrap}>
-              <Ionicons name="location-outline" size={44} color="#9C7156" />
+            <View style={[themeStyles.emptyIconWrap, { backgroundColor: isDark ? '#2F2A26' : '#EDE5DC' }]}>
+              <Ionicons name="location" size={40} color={isDark ? '#DCD0C4' : '#66584A'} />
             </View>
             <Text style={themeStyles.emptyTitle}>{t('emptyAddressList') || 'Bạn chưa lưu địa chỉ nhận hàng nào'}</Text>
             <Text style={themeStyles.emptyDesc}>
@@ -341,7 +383,7 @@ export default function AddressBookScreen() {
       {/* Modal / BottomSheet: Thêm & Sửa Địa Chỉ */}
       <AnimatedBottomSheetModal
         visible={modalVisible}
-        onClose={() => !isSubmitting && setModalVisible(false)}
+        onClose={handleDismissFormModal}
         avoidKeyboard
       >
         <View style={themeStyles.modalHeader}>
@@ -349,15 +391,21 @@ export default function AddressBookScreen() {
             {editingIndex !== null ? (t('editAddress') || 'Chỉnh sửa địa chỉ') : (t('addNewAddress') || 'Thêm địa chỉ mới')}
           </Text>
             <TouchableOpacity
-              onPress={() => setModalVisible(false)}
+              onPress={handleDismissFormModal}
               disabled={isSubmitting}
               style={themeStyles.modalCloseBtn}
             >
-              <Ionicons name="close" size={20} color="#2B2928" />
+              <Ionicons name="close" size={20} color={Colors.textPrimary} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 460 }}>
+          <ScrollView
+            ref={formScrollRef}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={{ flexShrink: 1 }}
+            contentContainerStyle={{ paddingBottom: 12 }}
+          >
             <View style={themeStyles.formContainer}>
               {/* Họ và tên */}
               <View style={themeStyles.formGroup}>
@@ -418,6 +466,11 @@ export default function AddressBookScreen() {
                   onChangeText={setFormStreet}
                   multiline
                   numberOfLines={2}
+                  onFocus={() => {
+                    setTimeout(() => {
+                      formScrollRef.current?.scrollToEnd({ animated: true });
+                    }, 180);
+                  }}
                 />
               </View>
 

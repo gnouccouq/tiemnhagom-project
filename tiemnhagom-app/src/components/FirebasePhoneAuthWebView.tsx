@@ -94,13 +94,20 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
           const isVis = Boolean(data.visible);
           setChallengeVisible(isVis);
           onChallengeStateChange?.(isVis);
+        } else if (data.type === 'RECAPTCHA_SOLVED') {
+          setChallengeVisible(false);
+          onChallengeStateChange?.(false);
         } else if (data.type === 'OTP_SENT') {
+          setChallengeVisible(false);
+          onChallengeStateChange?.(false);
           if (sendOtpPromiseRef.current) {
             clearTimeout(sendOtpPromiseRef.current.timer);
             sendOtpPromiseRef.current.resolve({ success: true, verificationId: data.verificationId });
             sendOtpPromiseRef.current = null;
           }
         } else if (data.type === 'OTP_ERROR') {
+          setChallengeVisible(false);
+          onChallengeStateChange?.(false);
           if (sendOtpPromiseRef.current) {
             clearTimeout(sendOtpPromiseRef.current.timer);
             sendOtpPromiseRef.current.resolve({
@@ -171,10 +178,49 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
     }
     var recaptchaVerifier = null;
     var confirmationResult = null;
+    var isSendingOtp = false;
+    var lastChallengeState = false;
 
     function post(data) {
       if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
         window.ReactNativeWebView.postMessage(JSON.stringify(data));
+      }
+    }
+
+    function isElementTrulyVisible(el) {
+      var cur = el;
+      while (cur && cur.nodeType === 1) {
+        var style = window.getComputedStyle(cur);
+        if (
+          style.display === 'none' ||
+          style.visibility === 'hidden' ||
+          parseFloat(style.opacity || '1') < 0.1
+        ) {
+          return false;
+        }
+        cur = cur.parentElement;
+      }
+      var rect = el.getBoundingClientRect();
+      return rect.width > 160 && rect.height > 160 && rect.bottom > 0 && rect.right > 0 && rect.top > -100;
+    }
+
+    function checkChallengeVisibility() {
+      var isChallengeVisible = false;
+      if (isSendingOtp) {
+        var iframes = document.querySelectorAll('iframe');
+        for (var i = 0; i < iframes.length; i++) {
+          var frame = iframes[i];
+          var src = frame.src || '';
+          // Chỉ nhận diện khung thử thách thực sự (bframe), bỏ qua badge anchor ở góc dưới
+          if (src.indexOf('bframe') !== -1 && isElementTrulyVisible(frame)) {
+            isChallengeVisible = true;
+            break;
+          }
+        }
+      }
+      if (isChallengeVisible !== lastChallengeState) {
+        lastChallengeState = isChallengeVisible;
+        post({ type: 'CHALLENGE_STATE', visible: isChallengeVisible });
       }
     }
 
@@ -190,6 +236,8 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
         recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
           size: 'invisible',
           callback: function() {
+            isSendingOtp = false;
+            lastChallengeState = false;
             post({ type: 'RECAPTCHA_SOLVED' });
           },
           'expired-callback': function() {
@@ -206,23 +254,9 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
       }
     }
 
-    // Monitor for visible reCAPTCHA challenge modal
-    var observer = new MutationObserver(function() {
-      var iframes = document.querySelectorAll('iframe');
-      var isChallengeVisible = false;
-      for (var i = 0; i < iframes.length; i++) {
-        var frame = iframes[i];
-        if (frame.src && (frame.src.indexOf('bframe') !== -1 || frame.src.indexOf('recaptcha') !== -1)) {
-          var rect = frame.getBoundingClientRect();
-          if (rect.width > 120 && rect.height > 120) {
-            isChallengeVisible = true;
-            break;
-          }
-        }
-      }
-      post({ type: 'CHALLENGE_STATE', visible: isChallengeVisible });
-    });
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    // Monitor for visible reCAPTCHA challenge modal (chỉ khi đang gửi OTP và bframe thực sự hiện trên màn hình)
+    var observer = new MutationObserver(checkChallengeVisibility);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
 
     window.onload = function() {
       initRecaptcha();
@@ -232,12 +266,18 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
       if (!recaptchaVerifier) {
         initRecaptcha();
       }
+      isSendingOtp = true;
+      checkChallengeVisibility();
       firebase.auth().signInWithPhoneNumber(phoneNumber, recaptchaVerifier)
         .then(function(result) {
+          isSendingOtp = false;
+          lastChallengeState = false;
           confirmationResult = result;
           post({ type: 'OTP_SENT', verificationId: result.verificationId });
         })
         .catch(function(error) {
+          isSendingOtp = false;
+          lastChallengeState = false;
           post({ type: 'OTP_ERROR', error: error.message, code: error.code });
           initRecaptcha();
         });
@@ -288,6 +328,8 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
             style={challengeVisible ? styles.webViewChallenge : styles.webViewHidden}
             javaScriptEnabled={true}
             domStorageEnabled={true}
+            thirdPartyCookiesEnabled={true}
+            setSupportMultipleWindows={false}
             originWhitelist={['*']}
             mixedContentMode="always"
             allowsInlineMediaPlayback={true}

@@ -92,6 +92,12 @@
                         </div>
                         <p id="reg-pw-match-hint" class="auth-field-hint" style="display: none;"></p>
                     </div>
+                    <div class="form-group" style="margin-top: 0.75rem; margin-bottom: 1rem;">
+                        <label for="reg-agree-terms" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 0.84rem; line-height: 1.5; color: #52525b; font-weight: 400; margin: 0;">
+                            <input type="checkbox" id="reg-agree-terms" style="width: 17px; height: 17px; margin-top: 2px; flex-shrink: 0; accent-color: #9C7156; cursor: pointer;">
+                            <span>Tôi đã đọc và đồng ý với <a href="/chinh-sach/terms-of-service.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Điều khoản sử dụng</a> và <a href="/chinh-sach/privacy-policy.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Chính sách bảo mật</a> của Tiệm Nhà Gốm.</span>
+                        </label>
+                    </div>
                     <button type="submit" id="btn-submit-register" class="btn-dark" style="width: 100%;" disabled>Tạo tài khoản</button>
                     <button type="button" id="toggle-login" class="btn-minimal" style="width: 100%; margin-top: 1rem; border: none;">Đã có tài khoản? Đăng nhập</button>
                 </form>
@@ -129,10 +135,17 @@
                 <img src="../Asset/icons/logo-google.png" alt="Google Logo" width="18">
                 Tiếp tục với Google
             </button>
+            <p style="margin-top: 1.15rem; font-size: 0.78rem; line-height: 1.55; color: #71717a; text-align: center;">
+                Bằng việc tiếp tục, bạn đồng ý với
+                <a href="/chinh-sach/terms-of-service.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Điều khoản sử dụng</a>
+                và
+                <a href="/chinh-sach/privacy-policy.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Chính sách bảo mật</a>
+                của Tiệm Nhà Gốm.
+            </p>
         </div>
     </main>
 
     <div id="footer-placeholder"></div>
-    <script type="module" src="../js/login.js?v=3"></script>
+    <script type="module" src="../js/login.js?v=4"></script>
 </body>
 </html>

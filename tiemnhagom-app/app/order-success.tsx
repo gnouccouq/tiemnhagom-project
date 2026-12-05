@@ -1,5 +1,5 @@
 // app/order-success.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,8 @@ import {
   Clipboard,
   ActivityIndicator,
 } from 'react-native';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../src/config/firebase';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import * as Haptics from 'expo-haptics';
@@ -41,10 +43,102 @@ export default function OrderSuccessScreen() {
 
   const [savingQr, setSavingQr] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [isPaid, setIsPaid] = useState(false);
+  const [paidAmount, setPaidAmount] = useState<number | null>(null);
+  const [cancelMode, setCancelMode] = useState<'cancelled' | 'expired' | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [expiresAtMs, setExpiresAtMs] = useState<number>(() => Date.now() + 10 * 60 * 1000);
+  const [remainingSec, setRemainingSec] = useState<number>(600);
 
   const orderCode = params.orderCode || 'TNG-000000';
   const totalAmount = Number(params.totalAmount) || 0;
   const isBanking = params.paymentMethod === 'banking';
+
+  const triggerCancelUnpaid = async (reason: 'user_cancelled' | 'expired') => {
+    if (cancelling || isPaid || cancelMode) return;
+    setCancelling(true);
+    try {
+      const res = await fetch('https://tiemnhagom.vn/api/cancel-unpaid-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId: orderCode, reason }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data?.alreadyPaid) {
+        setIsPaid(true);
+        return;
+      }
+      setCancelMode(reason === 'expired' ? 'expired' : 'cancelled');
+    } catch (err) {
+      console.warn('[OrderSuccess] Cancel unpaid error:', err);
+      setCancelMode(reason === 'expired' ? 'expired' : 'cancelled');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleConfirmCancelPayment = () => {
+    Alert.alert(
+      'Hủy thanh toán',
+      'Bạn có chắc muốn hủy thanh toán và hủy đơn hàng này không?',
+      [
+        { text: 'Tiếp tục thanh toán', style: 'cancel' },
+        {
+          text: 'Hủy thanh toán',
+          style: 'destructive',
+          onPress: () => triggerCancelUnpaid('user_cancelled'),
+        },
+      ]
+    );
+  };
+
+  // Lắng nghe realtime trạng thái thanh toán từ Firestore (SePay Webhook)
+  useEffect(() => {
+    if (!isBanking || !orderCode || orderCode === 'TNG-000000') return;
+    const unsub = onSnapshot(
+      doc(db, 'orders', orderCode),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data() as any;
+        const createdMs = data?.orderDate?.toMillis
+          ? data.orderDate.toMillis()
+          : (data?.createdAt?.toMillis ? data.createdAt.toMillis() : null);
+        if (createdMs) {
+          setExpiresAtMs(createdMs + 10 * 60 * 1000);
+        }
+        const st = String(data?.status || '').toLowerCase();
+        if (data?.paymentStatus === 'paid' || data?.isPaid === true) {
+          setIsPaid(true);
+          setCancelMode(null);
+          setPaidAmount(Number(data?.paidAmount || data?.totalAmount || totalAmount));
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        } else if (st.includes('hủy') || st.includes('cancel') || data?.paymentStatus === 'expired' || data?.paymentStatus === 'cancelled') {
+          setCancelMode(data?.paymentStatus === 'expired' ? 'expired' : 'cancelled');
+        }
+      },
+      (err) => {
+        console.warn('[OrderSuccess] SePay realtime listener:', err);
+      }
+    );
+    return () => unsub();
+  }, [isBanking, orderCode, totalAmount]);
+
+  // Bộ đếm ngược 10 phút thanh toán
+  useEffect(() => {
+    if (!isBanking || isPaid || cancelMode) return;
+    const tick = () => {
+      const sec = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
+      setRemainingSec(sec);
+      if (sec <= 0) {
+        triggerCancelUnpaid('expired');
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [isBanking, isPaid, cancelMode, expiresAtMs]);
+
+  const countdownText = `${String(Math.floor(remainingSec / 60)).padStart(2, '0')}:${String(remainingSec % 60).padStart(2, '0')}`;
 
   // Thông tin chuyển khoản chuẩn của Tiệm Nhà Gốm (HỘ KINH DOANH TIỆM NHÀ GỐM)
   const BANK_ID = '970436'; // Vietcombank
@@ -129,7 +223,7 @@ export default function OrderSuccessScreen() {
 
   return (
     <View style={styles.safeArea}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -142,13 +236,41 @@ export default function OrderSuccessScreen() {
           },
         ]}
       >
-        {/* Success Icon chuẩn màu Nâu Đất Nung #9C7156 */}
+        {/* Icon trạng thái: Chờ thanh toán / Hủy / Thành công */}
         <View style={styles.iconCircle}>
-          <Ionicons name="checkmark-circle" size={72} color="#9C7156" />
+          <Ionicons
+            name={
+              isBanking && cancelMode
+                ? 'close-circle-outline'
+                : isBanking && !isPaid
+                  ? 'time-outline'
+                  : 'checkmark-circle'
+            }
+            size={72}
+            color={isBanking && cancelMode ? '#C0392B' : '#9C7156'}
+          />
         </View>
 
-        <Text style={styles.title}>{t('orderSuccessTitle')}</Text>
-        <Text style={styles.subtitle}>{t('orderSuccessDesc')}</Text>
+        <Text style={styles.title}>
+          {isBanking && cancelMode === 'expired'
+            ? 'Hết thời gian thanh toán'
+            : isBanking && cancelMode === 'cancelled'
+              ? 'Đã hủy thanh toán'
+              : isBanking && !isPaid
+                ? 'Đơn hàng đang chờ thanh toán'
+                : t('orderSuccessTitle')}
+        </Text>
+        <Text style={styles.subtitle}>
+          {isBanking && cancelMode === 'expired'
+            ? 'Đơn hàng đã tự động hủy sau 10 phút chưa nhận được chuyển khoản. Bạn có thể đặt lại đơn mới bất cứ lúc nào.'
+            : isBanking && cancelMode === 'cancelled'
+              ? 'Đơn hàng đã được hủy thanh toán theo yêu cầu của bạn.'
+              : isBanking && !isPaid
+                ? 'Vui lòng quét mã QR bên dưới trong vòng 10 phút để hoàn tất thanh toán. Đơn hàng sẽ tự động xác nhận đặt thành công ngay khi tiền về.'
+                : isBanking && isPaid
+                  ? 'Tiệm Nhà Gốm đã nhận được thanh toán và đang tiến hành đóng gói đơn hàng của bạn.'
+                  : t('orderSuccessDesc')}
+        </Text>
 
         {/* Order Details Card */}
         <View style={styles.card}>
@@ -171,8 +293,26 @@ export default function OrderSuccessScreen() {
         </View>
 
         {/* Bank Transfer QR section if banking */}
-        {isBanking && (
+        {isBanking && isPaid && (
+          <View style={[styles.bankingCard, { alignItems: 'center', paddingVertical: 24, borderColor: '#9C7156' }]}>
+            <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#9C7156', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+              <Ionicons name="checkmark" size={32} color="#FFFFFF" />
+            </View>
+            <Text style={[styles.bankingTitle, { marginBottom: 6 }]}>Đã nhận thanh toán</Text>
+            <Text style={[styles.bankingSubtitle, { marginBottom: 0 }]}>
+              Tiệm Nhà Gốm đã nhận {formatCurrency(paidAmount || totalAmount)} cho đơn {orderCode}. Đơn hàng của bạn đang được đóng gói cẩn thận!
+            </Text>
+          </View>
+        )}
+
+        {isBanking && !isPaid && !cancelMode && (
           <View style={styles.bankingCard}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 }}>
+              <ActivityIndicator size="small" color="#9C7156" />
+              <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#9C7156' }}>
+                Đang chờ thanh toán • Còn {countdownText}
+              </Text>
+            </View>
             <Text style={styles.bankingTitle}>{t('bankingInfoTitle')}</Text>
             <Text style={styles.bankingSubtitle}>{t('bankingInfoSubtitle')}</Text>
 
@@ -240,7 +380,7 @@ export default function OrderSuccessScreen() {
 
               <View style={styles.bankInfoRow}>
                 <Text style={styles.bankInfoText}>
-                  • {t('bankOwnerLabel')} <Text style={styles.bold}>HỘ KINH DOANH TIỆM NHÀ GỐM</Text>
+                  • {t('bankOwnerLabel')} <Text style={styles.bold}>{ACCOUNT_NAME}</Text>
                 </Text>
               </View>
 
@@ -264,6 +404,33 @@ export default function OrderSuccessScreen() {
                 </TouchableOpacity>
               </View>
             </View>
+
+            <TouchableOpacity
+              style={{
+                marginTop: 14,
+                height: 44,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(192, 57, 43, 0.45)' : '#E5C4B6',
+                backgroundColor: isDark ? 'rgba(192, 57, 43, 0.12)' : '#FFF9F7',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'row',
+                gap: 6,
+              }}
+              onPress={handleConfirmCancelPayment}
+              disabled={cancelling}
+              activeOpacity={0.8}
+            >
+              {cancelling ? (
+                <ActivityIndicator size="small" color="#C0392B" />
+              ) : (
+                <Ionicons name="close-circle-outline" size={16} color="#C0392B" />
+              )}
+              <Text style={{ fontSize: 13.5, fontWeight: '600', color: '#C0392B' }}>
+                {cancelling ? 'Đang hủy thanh toán...' : 'Hủy thanh toán'}
+              </Text>
+            </TouchableOpacity>
           </View>
         )}
 

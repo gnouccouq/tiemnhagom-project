@@ -909,7 +909,7 @@
             }
 
             try {
-                const functions = getFunctions(db.app);
+                const functions = getFunctions(db.app, 'asia-southeast1');
                 const cancelOrderSecure = httpsCallable(functions, 'cancelOrderSecure');
                 await cancelOrderSecure({ orderId });
                 showToast("Đơn hàng đã được hủy thành công!");

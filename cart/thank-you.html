@@ -10,23 +10,108 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <style>
+        main.cart-container {
+            max-width: 1360px !important;
+            width: 94% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+        }
+        .thankyou-section {
+            max-width: 1320px !important;
+            width: 100% !important;
+            margin: 0 auto;
+            padding: 3rem 2.5rem 4.5rem !important;
+            text-align: center;
+            box-sizing: border-box;
+        }
+        .thankyou-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2.25rem;
+            align-items: start;
+            max-width: 720px;
+            margin: 2rem auto 0;
+            text-align: left;
+        }
+        .thankyou-grid.has-qr {
+            max-width: 1240px;
+            grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+        }
+        .thankyou-copy-btn {
+            border: 1px solid #DECBB9;
+            background: #FFF9F3;
+            color: #8A6147;
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 3px 11px;
+            border-radius: 999px;
+            cursor: pointer;
+            margin-left: 8px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: all 0.18s ease;
+        }
+        .thankyou-copy-btn:hover {
+            background: #9C7156;
+            color: #fff;
+            border-color: #9C7156;
+        }
+        .thankyou-bank-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 9px 0;
+            border-bottom: 1px solid rgba(156, 113, 86, 0.14);
+            font-size: 0.88rem;
+        }
+        .thankyou-bank-row:last-child {
+            border-bottom: none;
+        }
+        .thankyou-bank-label {
+            color: #7A6759;
+            flex-shrink: 0;
+        }
+        .thankyou-bank-val {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            text-align: right;
+            font-weight: 600;
+            color: #231B15;
+            word-break: break-word;
+        }
+        @media (max-width: 880px) {
+            .thankyou-section {
+                padding: 2.25rem 1rem 4rem;
+            }
+            .thankyou-grid.has-qr {
+                grid-template-columns: 1fr;
+                max-width: 600px;
+            }
+        }
+    </style>
 </head>
 <body>
     <div id="header-placeholder"></div>
     <div id="toast-container" class="toast-container"></div>
 
     <main class="cart-container reveal-on-scroll is-visible">
-        <div class="checkout-section" style="text-align: center; padding: 5rem 2rem;">
-            <div style="font-size: 5rem; color: #27ae60; margin-bottom: 1.5rem; line-height: 1;"><i class="ti ti-check"></i></div>
-            <h1 class="page-title" style="margin-bottom: 1rem; border: none;">Cảm ơn bạn đã đặt hàng!</h1>
-            <p style="color: #666; margin-bottom: 2rem; font-size: 1.1rem;">
+        <div class="checkout-section thankyou-section">
+            <div style="font-size: 4.2rem; color: #9C7156; margin-bottom: 1rem; line-height: 1;"><i class="ti ti-check"></i></div>
+            <h1 class="page-title" style="margin-bottom: 0.75rem; border: none;">Cảm ơn bạn đã đặt hàng!</h1>
+            <p style="color: #666; margin-bottom: 1rem; font-size: 1.05rem;">
                 Mã đơn hàng của bạn là: <strong id="order-id-display" style="color: var(--text-black);">...</strong>
             </p>
-            <p style="max-width: 600px; margin: 0 auto 2rem; line-height: 1.8; color: #555;">
+            <p style="max-width: 680px; margin: 0 auto 1.5rem; line-height: 1.75; color: #555;">
                 Chúng tôi đã nhận được đơn hàng của bạn và đang tiến hành xử lý. 
                 Đội ngũ Tiệm Nhà Gốm sẽ sớm liên hệ với bạn qua số điện thoại đã cung cấp để xác nhận.
             </p>
-            <div class="cart-actions" style="display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 1rem; margin-top: 2rem;">
+            <div id="thankyou-grid" class="thankyou-grid"></div>
+            <div class="cart-actions" style="display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 1rem; margin-top: 2.25rem;">
                 <a href="../" class="btn-dark" style="margin: 0; height: 50px; min-width: 210px; padding: 0 2rem; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border: 1px solid #000; border-radius: 999px; line-height: 1; font-size: 0.95rem; font-weight: 600;">Tiếp tục mua sắm</a>
                 <a href="../profile/#orders" id="view-orders-btn" class="btn-outline" style="margin: 0; height: 50px; min-width: 210px; padding: 0 2rem; display: none; align-items: center; justify-content: center; box-sizing: border-box; border: 1px solid #222; border-radius: 999px; line-height: 1; font-size: 0.95rem; font-weight: 600;">Xem đơn hàng</a>
             </div>

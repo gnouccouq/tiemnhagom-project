@@ -61,11 +61,13 @@ export async function createOrder(orderData: Omit<Order, 'orderCode' | 'orderDat
       }
     }
 
+    const isBankingOrder = cleanOrderData.paymentMethod === 'banking' || cleanOrderData.paymentMethod === 'bank_transfer';
     const newOrder = {
       ...cleanOrderData,
       orderCode,
-      status: 'Đang xử lý',
-      paymentStatus: cleanOrderData.paymentMethod === 'cod' ? 'pending' : 'pending',
+      status: isBankingOrder ? 'Chờ thanh toán' : 'Đang xử lý',
+      paymentStatus: isBankingOrder ? 'unpaid' : 'pending',
+      isPaid: false,
       orderDate: serverTimestamp(),
       createdAt: serverTimestamp(),
     };
@@ -270,7 +272,7 @@ export async function createOrder(orderData: Omit<Order, 'orderCode' | 'orderDat
         transaction.update(couponDocRef, { usedCount: increment(1) });
       }
 
-      const newOrderRef = doc(collection(db, 'orders'));
+      const newOrderRef = doc(db, 'orders', orderCode);
       newOrderId = newOrderRef.id;
       transaction.set(newOrderRef, newOrder);
     });

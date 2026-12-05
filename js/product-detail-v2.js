@@ -4,7 +4,8 @@ import {
     fetchFlashSaleSettings, getProductCurrentPrice, getProductEffectiveSale, getProductFlashSaleInfo, COLOR_MAP, getColorHex,
     isUserInHCM, updateExpressDeliveryBadges, getExpressDeliveryStatus, toCategorySlug
 } from "./utils.js";
-import { doc, getDoc, collection, query, where, getDocs, setDoc, addDoc, updateDoc, serverTimestamp, orderBy, limit, increment } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+import { doc, getDoc, collection, query, where, getDocs, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, orderBy, limit, increment } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-storage.js";
 import { trackProductView, renderDecorMatchRecommendations } from "./ai-recommendations.js";
 
 // Global state
@@ -1308,28 +1309,8 @@ async function fetchProductDetailV2() {
             `;
         }
 
-        // Tab 4: Reviews
-        const reviewsContainer = document.getElementById('v2-reviews-container');
-        if (reviewsContainer) {
-            reviewsContainer.innerHTML = `
-                <div style="max-width: 800px;">
-                    <div style="display: flex; align-items: center; gap: 24px; padding: 24px; background: #fdfaf6; border-radius: 12px; border: 1px solid #ebe8e2; margin-bottom: 24px;">
-                        <div style="text-align: center; border-right: 1px solid #ddd; padding-right: 24px;">
-                            <div style="font-size: 3rem; font-weight: 700; color: #000000; line-height: 1;">5.0</div>
-                            <div style="color: #f59e0b; font-size: 1.2rem; margin: 4px 0;"><i class="ti ti-star-filled"></i><i class="ti ti-star-filled"></i><i class="ti ti-star-filled"></i><i class="ti ti-star-filled"></i><i class="ti ti-star-filled"></i></div>
-                            <div style="font-size: 0.8rem; color: #888;">Điểm đánh giá trung bình</div>
-                        </div>
-                        <div>
-                            <div style="font-weight: 600; font-size: 1.1rem; color: #222; margin-bottom: 4px;">Khách hàng yêu thích sản phẩm này!</div>
-                            <p style="font-size: 0.85rem; color: #666; margin: 0;">100% người mua hài lòng về chất lượng gốm, độ dày dặn và quy cách đóng gói an toàn của Tiệm.</p>
-                        </div>
-                    </div>
-                    <div style="text-align: center; padding: 20px; color: #888; font-size: 0.88rem;">
-                        Chưa có nhận xét bằng văn bản nào. Hãy là người đầu tiên sở hữu và chia sẻ trải nghiệm nhé!
-                    </div>
-                </div>
-            `;
-        }
+        // Tab 4: Reviews (Real Firestore Reviews tied to User Account)
+        initWebProductReviews(currentProductId, p);
 
         // 3. RENDER COUPONS IN MODAL
         const couponsListEl = document.getElementById('v2-coupons-list');
@@ -1556,3 +1537,533 @@ document.addEventListener('DOMContentLoaded', () => {
         fetchProductDetailV2();
     });
 });
+
+
+// =========================================================================
+// HỆ THỐNG ĐÁNH GIÁ SẢN PHẨM TRÊN WEB (MONOCHROME BLACK & WHITE STANDARD)
+// Đồng bộ 100% Firestore collection `reviews` với Mobile App & Admin Dashboard
+// =========================================================================
+const WEB_REVIEW_RATING_LABELS = {
+    1: 'Rất tệ',
+    2: 'Tệ',
+    3: 'Bình thường',
+    4: 'Tốt',
+    5: 'Tuyệt vời'
+};
+
+const WEB_REVIEW_CRITERIA_META = [
+    { key: 'ceramicQuality', label: 'Chất liệu & Hoàn thiện', map: { 1: 'Kém', 2: 'Tạm ổn', 3: 'Khá tốt', 4: 'Rất đẹp', 5: 'Xuất sắc' } },
+    { key: 'packaging', label: 'Đóng gói & Giao hàng', map: { 1: 'Sơ sài', 2: 'Bình thường', 3: 'Cẩn thận', 4: 'Chỉn chu', 5: 'Rất hài lòng' } },
+    { key: 'appearance', label: 'Xứng đáng với giá tiền', map: { 1: 'Chưa xứng', 2: 'Tạm ổn', 3: 'Hợp lý', 4: 'Rất đáng mua', 5: 'Quá hời' } }
+];
+
+function renderWebStarsHtml(score, size = 15) {
+    const rounded = Math.round(Number(score) || 0);
+    let html = '';
+    for (let i = 1; i <= 5; i++) {
+        html += `<i class="ti ${i <= rounded ? 'ti-star-filled' : 'ti-star'}" style="font-size:${size}px; color:${i <= rounded ? '#f59e0b' : '#d4d4d8'};"></i>`;
+    }
+    return html;
+}
+
+function formatWebReviewRelativeTime(tsMs) {
+    const diffSec = Math.max(1, Math.floor((Date.now() - (Number(tsMs) || Date.now())) / 1000));
+    if (diffSec < 60) return 'Vừa xong';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin} phút trước`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour} giờ trước`;
+    const diffDay = Math.floor(diffHour / 24);
+    if (diffDay < 30) return `${diffDay} ngày trước`;
+    const d = new Date(tsMs);
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+function injectWebReviewStylesOnce() {
+    if (document.getElementById('tng-web-reviews-style')) return;
+    const style = document.createElement('style');
+    style.id = 'tng-web-reviews-style';
+    style.textContent = `
+        .tng-rv-wrap { max-width: 980px; margin: 0 auto; font-family: var(--font-serif, inherit); color: #111; }
+        .tng-rv-summary { display: grid; grid-template-columns: 200px 1fr 270px; gap: 24px; padding: 24px; background: #fff; border: 1px solid #e4e4e7; border-radius: 16px; margin-bottom: 20px; align-items: center; }
+        .tng-rv-score-col { text-align: center; border-right: 1px solid #e4e4e7; padding-right: 20px; }
+        .tng-rv-score-big { font-size: 2.75rem; font-weight: 700; color: #000; line-height: 1; }
+        .tng-rv-score-big span { font-size: 1.1rem; color: #71717a; font-weight: 500; }
+        .tng-rv-write-btn { margin-top: 14px; background: #000; color: #fff; border: none; border-radius: 999px; padding: 10px 22px; font-size: 0.88rem; font-weight: 700; cursor: pointer; transition: opacity 0.2s; }
+        .tng-rv-write-btn:hover { opacity: 0.85; }
+        .tng-rv-bars { display: flex; flex-direction: column; gap: 7px; }
+        .tng-rv-bar-row { display: flex; align-items: center; gap: 10px; font-size: 0.84rem; color: #3f3f46; }
+        .tng-rv-bar-track { flex: 1; height: 7px; background: #f4f4f5; border-radius: 999px; overflow: hidden; }
+        .tng-rv-bar-fill { height: 100%; background: #111; border-radius: 999px; transition: width 0.3s; }
+        .tng-rv-exp-col { border-left: 1px solid #e4e4e7; padding-left: 20px; }
+        .tng-rv-exp-title { font-size: 0.92rem; font-weight: 700; color: #000; margin-bottom: 10px; }
+        .tng-rv-exp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 0.82rem; color: #3f3f46; }
+        .tng-rv-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+        .tng-rv-filter-pill { padding: 7px 15px; border-radius: 999px; border: 1px solid #d4d4d8; background: #fff; color: #18181b; font-size: 0.84rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+        .tng-rv-filter-pill.active { background: #000; color: #fff; border-color: #000; }
+        .tng-rv-list { display: flex; flex-direction: column; gap: 14px; }
+        .tng-rv-card { padding: 18px 20px; background: #fff; border: 1px solid #e4e4e7; border-radius: 14px; }
+        .tng-rv-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+        .tng-rv-user { display: flex; align-items: center; gap: 10px; }
+        .tng-rv-avatar { width: 38px; height: 38px; border-radius: 50%; background: #f4f4f5; color: #111; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; border: 1px solid #e4e4e7; }
+        .tng-rv-verified { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 600; color: #18181b; background: #f4f4f5; padding: 3px 10px; border-radius: 999px; margin: 6px 0 8px; }
+        .tng-rv-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .tng-rv-tag { font-size: 0.76rem; color: #52525b; background: #f7f6f2; border: 1px solid #e4e4e7; padding: 3px 10px; border-radius: 6px; }
+        .tng-rv-photos { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+        .tng-rv-photo { width: 74px; height: 74px; object-fit: cover; border-radius: 10px; border: 1px solid #e4e4e7; cursor: pointer; }
+        .tng-rv-modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 9999; display: none; align-items: center; justify-content: center; padding: 16px; }
+        .tng-rv-modal-backdrop.open { display: flex; }
+        .tng-rv-modal { background: #fff; border-radius: 18px; max-width: 560px; width: 100%; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.2); font-family: var(--font-serif, inherit); color: #111; }
+        .tng-rv-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px 14px; border-bottom: 1px solid #f4f4f5; flex-shrink: 0; }
+        .tng-rv-modal-body { flex: 1; overflow-y: auto; padding: 16px 24px 12px; }
+        .tng-rv-modal-foot { padding: 14px 24px 20px; border-top: 1px solid #f4f4f5; background: #fff; flex-shrink: 0; }
+        .tng-rv-modal button, .tng-rv-modal input, .tng-rv-modal textarea { font-family: var(--font-serif, inherit); }
+        .tng-rv-star-pick-row { display: flex; justify-content: space-between; gap: 6px; margin: 12px 0 18px; }
+        .tng-rv-star-pick { flex: 1; text-align: center; cursor: pointer; padding: 8px 4px; border-radius: 10px; border: 1px solid transparent; background: #fafafa; }
+        .tng-rv-star-pick.active { border-color: #111; background: #f4f4f5; }
+        .tng-rv-textarea { width: 100%; min-height: 104px; padding: 14px; border-radius: 14px; border: 1px solid #d4d4d8; background: #fafafa; font-family: var(--font-serif, inherit); font-size: 0.94rem; line-height: 1.55; color: #111; resize: vertical; outline: none; box-sizing: border-box; }
+        .tng-rv-textarea::placeholder { font-family: var(--font-serif, inherit); color: #8c8c94; }
+        .tng-rv-textarea:focus { border-color: #000; background: #fff; }
+        @media (max-width: 820px) {
+            .tng-rv-summary { grid-template-columns: 1fr; }
+            .tng-rv-score-col { border-right: none; border-bottom: 1px solid #e4e4e7; padding-right: 0; padding-bottom: 16px; }
+            .tng-rv-exp-col { border-left: none; border-top: 1px solid #e4e4e7; padding-left: 0; padding-top: 14px; }
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+async function initWebProductReviews(productId, productData) {
+    const container = document.getElementById('v2-reviews-container');
+    if (!container || !productId) return;
+    injectWebReviewStylesOnce();
+
+    let allReviews = [];
+    let currentFilter = 'all';
+
+    async function loadReviews() {
+        try {
+            const q = query(collection(db, 'reviews'), where('productId', '==', productId));
+            const snap = await getDocs(q);
+            const list = [];
+            snap.forEach((docSnap) => {
+                const d = docSnap.data() || {};
+                if (d.status === 'hidden') return;
+                const ts = Number(d.createdAtMs) || (d.createdAt?.toDate ? d.createdAt.toDate().getTime() : Date.now());
+                list.push({
+                    id: docSnap.id,
+                    ...d,
+                    rating: Math.min(5, Math.max(1, Number(d.rating || 5))),
+                    images: Array.isArray(d.images) ? d.images : [],
+                    createdAtMs: ts
+                });
+            });
+            list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+            allReviews = list;
+        } catch (err) {
+            console.warn('Lỗi tải đánh giá sản phẩm trên Web:', err);
+            allReviews = [];
+        }
+        const tabCountEl = document.getElementById('v2-tab-review-count');
+        if (tabCountEl) tabCountEl.innerText = String(allReviews.length);
+        renderReviewsUI();
+    }
+
+    function renderReviewsUI() {
+        const total = allReviews.length;
+        const counts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+        let sum = 0;
+        const critSums = { ceramicQuality: 0, packaging: 0, appearance: 0 };
+        let critCount = 0;
+
+        allReviews.forEach((r) => {
+            const star = Math.min(5, Math.max(1, Math.round(r.rating)));
+            counts[star]++;
+            sum += star;
+            if (r.criteria) {
+                critSums.ceramicQuality += Number(r.criteria.ceramicQuality || star);
+                critSums.packaging += Number(r.criteria.packaging || star);
+                critSums.appearance += Number(r.criteria.appearance || star);
+                critCount++;
+            }
+        });
+
+        const avg = total > 0 ? (sum / total).toFixed(1) : '5.0';
+        const filtered = allReviews.filter((r) => {
+            if (currentFilter === 'photos') return r.images.length > 0;
+            if (currentFilter === 'verified') return Boolean(r.verifiedPurchase);
+            if (['5', '4', '3', '2', '1'].includes(currentFilter)) return Math.round(r.rating) === Number(currentFilter);
+            return true;
+        });
+
+        const currentUid = sessionStorage.getItem('tng_effective_uid') || auth.currentUser?.uid || '';
+
+        const filtersDef = [
+            { id: 'all', label: 'Tất cả' },
+            { id: 'photos', label: 'Có hình ảnh' },
+            { id: 'verified', label: 'Đã mua hàng' },
+            { id: '5', label: '5 sao' },
+            { id: '4', label: '4 sao' },
+            { id: '3', label: '3 sao' },
+            { id: '2', label: '2 sao' },
+            { id: '1', label: '1 sao' }
+        ];
+
+        container.innerHTML = `
+            <div class="tng-rv-wrap">
+                <div class="tng-rv-summary">
+                    <div class="tng-rv-score-col">
+                        <div class="tng-rv-score-big">${avg}<span>/5</span></div>
+                        <div style="margin: 6px 0;">${renderWebStarsHtml(total > 0 ? Number(avg) : 5, 17)}</div>
+                        <div style="font-size: 0.84rem; color: #71717a;">${total} lượt đánh giá</div>
+                        <button type="button" id="tng-open-review-modal-btn" class="tng-rv-write-btn">Viết đánh giá</button>
+                    </div>
+                    <div class="tng-rv-bars">
+                        ${[5, 4, 3, 2, 1].map((star) => {
+                            const c = counts[star] || 0;
+                            const pct = total > 0 ? Math.round((c / total) * 100) : 0;
+                            return `
+                                <div class="tng-rv-bar-row">
+                                    <span style="width: 28px; font-weight: 600;">${star} ★</span>
+                                    <div class="tng-rv-bar-track"><div class="tng-rv-bar-fill" style="width:${pct}%"></div></div>
+                                    <span style="width: 72px; text-align: right; color: #71717a;">${c} đánh giá</span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    <div class="tng-rv-exp-col">
+                        <div class="tng-rv-exp-title">Đánh giá theo trải nghiệm</div>
+                        ${WEB_REVIEW_CRITERIA_META.map((m) => {
+                            const val = total > 0 ? ((critCount > 0 ? critSums[m.key] / critCount : sum / total)).toFixed(1) : '5.0';
+                            return `
+                                <div class="tng-rv-exp-row">
+                                    <span>${m.label}</span>
+                                    <span style="display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
+                                        ${renderWebStarsHtml(Number(val), 13)}
+                                        <strong style="color:#000;">${val}/5</strong>
+                                    </span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+
+                <div class="tng-rv-filters">
+                    <span style="font-weight: 700; font-size: 0.92rem; margin-right: 6px;">Lọc đánh giá theo</span>
+                    ${filtersDef.map((f) => `
+                        <button type="button" class="tng-rv-filter-pill ${currentFilter === f.id ? 'active' : ''}" data-rv-filter="${f.id}">
+                            ${f.label}
+                        </button>
+                    `).join('')}
+                </div>
+
+                <div class="tng-rv-list">
+                    ${filtered.length === 0 ? `
+                        <div style="text-align: center; padding: 36px 20px; background: #fff; border: 1px solid #e4e4e7; border-radius: 14px; color: #71717a;">
+                            Chưa có đánh giá nào phù hợp. Hãy là người đầu tiên chia sẻ trải nghiệm về sản phẩm này nhé!
+                        </div>
+                    ` : filtered.map((r) => {
+                        const initial = escapeHTML((r.userName || 'K').trim().charAt(0).toUpperCase());
+                        const canDelete = isAdmin || (auth.currentUser && (r.userId === auth.currentUser.uid || (currentUid && r.userId === currentUid)));
+                        return `
+                            <div class="tng-rv-card">
+                                <div class="tng-rv-card-head">
+                                    <div class="tng-rv-user">
+                                        <div class="tng-rv-avatar">${initial}</div>
+                                        <div>
+                                            <div style="font-weight: 700; font-size: 0.94rem; color: #000;">${escapeHTML(r.userName || 'Khách hàng')}</div>
+                                            <div style="display:flex; align-items:center; gap:8px; margin-top:2px;">
+                                                <span>${renderWebStarsHtml(r.rating, 14)}</span>
+                                                <strong style="font-size:0.82rem; color:#18181b;">${WEB_REVIEW_RATING_LABELS[Math.round(r.rating)] || 'Tuyệt vời'}</strong>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:10px;">
+                                        <span style="font-size: 0.78rem; color: #71717a;">${formatWebReviewRelativeTime(r.createdAtMs)}</span>
+                                        ${canDelete ? `<button type="button" data-delete-rv="${r.id}" style="border:1px solid #e4e4e7; background:#fff; color:#71717a; border-radius:999px; padding:4px 10px; font-size:0.75rem; cursor:pointer;">Xóa</button>` : ''}
+                                    </div>
+                                </div>
+                                ${r.verifiedPurchase ? `<div class="tng-rv-verified"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1.2 14.2L6.6 12l1.41-1.41 2.79 2.78 5.59-5.59L17.8 9.2l-7 7z"/></svg> Đã mua hàng tại Tiệm Nhà Gốm</div>` : ''}
+                                ${r.criteria ? `
+                                    <div class="tng-rv-tags">
+                                        ${WEB_REVIEW_CRITERIA_META.map((m) => {
+                                            const score = Number(r.criteria[m.key] || r.rating);
+                                            return `<span class="tng-rv-tag">${m.label}: <strong>${m.map[score] || `${score}★`}</strong></span>`;
+                                        }).join('')}
+                                    </div>
+                                ` : ''}
+                                <div style="font-size: 0.92rem; line-height: 1.6; color: #27272a; white-space: pre-wrap;">${escapeHTML(r.comment || '')}</div>
+                                ${r.images.length > 0 ? `
+                                    <div class="tng-rv-photos">
+                                        ${r.images.map((url) => `<img src="${escapeHTML(url)}" class="tng-rv-photo" alt="Ảnh đánh giá" onclick="window.open('${escapeHTML(url)}','_blank')">`).join('')}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+
+        container.querySelectorAll('[data-rv-filter]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                currentFilter = btn.getAttribute('data-rv-filter') || 'all';
+                renderReviewsUI();
+            });
+        });
+
+        container.querySelectorAll('[data-delete-rv]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const rvId = btn.getAttribute('data-delete-rv');
+                if (!rvId || !confirm('Bạn có chắc muốn xóa đánh giá này?')) return;
+                try {
+                    await deleteDoc(doc(db, 'reviews', rvId));
+                    allReviews = allReviews.filter((x) => x.id !== rvId);
+                    const tabCountEl = document.getElementById('v2-tab-review-count');
+                    if (tabCountEl) tabCountEl.innerText = String(allReviews.length);
+                    renderReviewsUI();
+                    showToast('Đã xóa đánh giá');
+                } catch (err) {
+                    showToast('Không thể xóa đánh giá này', 'error');
+                }
+            });
+        });
+
+        const openBtn = document.getElementById('tng-open-review-modal-btn');
+        if (openBtn) {
+            openBtn.addEventListener('click', () => {
+                if (!auth.currentUser) {
+                    showToast('Vui lòng đăng nhập để viết đánh giá sản phẩm!', 'error');
+                    setTimeout(() => { window.location.href = '../login/'; }, 700);
+                    return;
+                }
+                openWebReviewModal();
+            });
+        }
+    }
+
+    function openWebReviewModal() {
+        let backdrop = document.getElementById('tng-web-review-modal-backdrop');
+        if (backdrop) backdrop.remove();
+
+        let selectedRating = 5;
+        const selectedCriteria = { ceramicQuality: 5, packaging: 5, appearance: 5 };
+        let selectedFiles = [];
+
+        backdrop = document.createElement('div');
+        backdrop.id = 'tng-web-review-modal-backdrop';
+        backdrop.className = 'tng-rv-modal-backdrop open';
+        backdrop.innerHTML = `
+            <div class="tng-rv-modal">
+                <div class="tng-rv-modal-head">
+                    <h3 style="margin:0; font-size:1.15rem; font-weight:700; color:#000;">Đánh giá & nhận xét</h3>
+                    <button type="button" id="tng-rv-close-btn" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:#52525b;">&times;</button>
+                </div>
+                <div class="tng-rv-modal-body">
+                <div style="display:flex; align-items:center; gap:12px; padding:10px 12px; background:#f7f6f2; border-radius:12px; margin-bottom:16px;">
+                    <img src="${escapeHTML(productData?.imageUrl || '../Asset/icons/favicon.png')}" style="width:48px; height:48px; object-fit:cover; border-radius:8px;">
+                    <strong style="font-size:0.95rem; color:#000;">${escapeHTML(productData?.name || 'Sản phẩm')}</strong>
+                </div>
+
+                <div style="font-weight:700; font-size:0.9rem; color:#000;">Đánh giá chung</div>
+                <div class="tng-rv-star-pick-row" id="tng-rv-overall-stars">
+                    ${[1, 2, 3, 4, 5].map((n) => `
+                        <div class="tng-rv-star-pick ${n === 5 ? 'active' : ''}" data-overall-star="${n}">
+                            <i class="ti ti-star-filled" style="font-size:26px; color:#f59e0b;"></i>
+                            <div style="font-size:0.76rem; margin-top:4px; color:#3f3f46;">${WEB_REVIEW_RATING_LABELS[n]}</div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div style="font-weight:700; font-size:0.9rem; color:#000; margin-bottom:8px;">Theo trải nghiệm</div>
+                <div style="background:#fafafa; border:1px solid #e4e4e7; border-radius:12px; padding:12px 14px; margin-bottom:14px;">
+                    ${WEB_REVIEW_CRITERIA_META.map((m) => `
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0;">
+                            <span style="font-size:0.86rem; color:#18181b; font-weight:600;">${m.label}</span>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <div data-crit-row="${m.key}" style="display:inline-flex; gap:3px; cursor:pointer;">
+                                    ${[1, 2, 3, 4, 5].map((n) => `<i class="ti ti-star-filled" data-crit-star="${n}" style="font-size:18px; color:#f59e0b;"></i>`).join('')}
+                                </div>
+                                <span data-crit-label="${m.key}" style="font-size:0.78rem; color:#52525b; width:82px; text-align:right;">${m.map[5]}</span>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <textarea id="tng-rv-comment-input" class="tng-rv-textarea" maxlength="1000" placeholder="Xin mời chia sẻ cảm nhận về chất liệu, đóng gói và trải nghiệm sản phẩm... (nhập tối thiểu 15 ký tự)"></textarea>
+
+                <div style="display:flex; align-items:center; gap:10px; margin:12px 0 18px; flex-wrap:wrap;">
+                    <label style="display:inline-flex; flex-direction:column; align-items:center; justify-content:center; width:96px; height:72px; border:1px dashed #a1a1aa; border-radius:12px; cursor:pointer; font-size:0.78rem; color:#52525b; gap:5px; transition: border-color 0.15s, color 0.15s;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                            <circle cx="12" cy="13" r="4"></circle>
+                        </svg>
+                        <span>Thêm hình ảnh</span>
+                        <input type="file" id="tng-rv-photo-input" accept="image/*" multiple style="display:none;">
+                    </label>
+                    <div id="tng-rv-photo-previews" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+                </div>
+                </div>
+
+                <div class="tng-rv-modal-foot">
+                    <button type="button" id="tng-rv-submit-btn" style="width:100%; height:48px; border-radius:999px; background:#000; color:#fff; border:none; font-size:0.94rem; font-weight:700; cursor:pointer;">
+                        GỬI ĐÁNH GIÁ
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(backdrop);
+
+        const closeModal = () => backdrop.remove();
+        backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
+        backdrop.querySelector('#tng-rv-close-btn')?.addEventListener('click', closeModal);
+
+        // Overall star picker
+        const overallStars = backdrop.querySelectorAll('[data-overall-star]');
+        overallStars.forEach((el) => {
+            el.addEventListener('click', () => {
+                selectedRating = Number(el.getAttribute('data-overall-star') || 5);
+                overallStars.forEach((item) => {
+                    const n = Number(item.getAttribute('data-overall-star'));
+                    item.classList.toggle('active', n === selectedRating);
+                    const icon = item.querySelector('i');
+                    if (icon) icon.style.color = n <= selectedRating ? '#f59e0b' : '#d4d4d8';
+                });
+            });
+        });
+
+        // Criteria star pickers
+        WEB_REVIEW_CRITERIA_META.forEach((m) => {
+            const row = backdrop.querySelector(`[data-crit-row="${m.key}"]`);
+            const lbl = backdrop.querySelector(`[data-crit-label="${m.key}"]`);
+            if (!row) return;
+            row.querySelectorAll('[data-crit-star]').forEach((starEl) => {
+                starEl.addEventListener('click', () => {
+                    const val = Number(starEl.getAttribute('data-crit-star') || 5);
+                    selectedCriteria[m.key] = val;
+                    if (lbl) lbl.textContent = m.map[val] || `${val}★`;
+                    row.querySelectorAll('[data-crit-star]').forEach((s) => {
+                        const sn = Number(s.getAttribute('data-crit-star'));
+                        s.style.color = sn <= val ? '#f59e0b' : '#d4d4d8';
+                    });
+                });
+            });
+        });
+
+        // Photo picker
+        const photoInput = backdrop.querySelector('#tng-rv-photo-input');
+        const previewsEl = backdrop.querySelector('#tng-rv-photo-previews');
+        const renderPreviews = () => {
+            if (!previewsEl) return;
+            previewsEl.innerHTML = selectedFiles.map((f, idx) => `
+                <div style="position:relative;">
+                    <img src="${URL.createObjectURL(f)}" style="width:72px; height:72px; object-fit:cover; border-radius:10px; border:1px solid #e4e4e7;">
+                    <button type="button" data-rm-file="${idx}" style="position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; border:none; background:#000; color:#fff; font-size:12px; cursor:pointer;">&times;</button>
+                </div>
+            `).join('');
+            previewsEl.querySelectorAll('[data-rm-file]').forEach((b) => {
+                b.addEventListener('click', () => {
+                    selectedFiles.splice(Number(b.getAttribute('data-rm-file')), 1);
+                    renderPreviews();
+                });
+            });
+        };
+        photoInput?.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files || []);
+            selectedFiles = [...selectedFiles, ...files].slice(0, 3);
+            renderPreviews();
+        });
+
+        // Submit handler
+        const submitBtn = backdrop.querySelector('#tng-rv-submit-btn');
+        submitBtn?.addEventListener('click', async () => {
+            const commentText = (backdrop.querySelector('#tng-rv-comment-input')?.value || '').trim();
+            if (commentText.length < 15) {
+                showToast('Vui lòng nhập nhận xét tối thiểu 15 ký tự!', 'error');
+                return;
+            }
+            if (!auth.currentUser) {
+                showToast('Vui lòng đăng nhập để gửi đánh giá!', 'error');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'ĐANG GỬI...';
+
+            try {
+                const effUid = sessionStorage.getItem('tng_effective_uid') || auth.currentUser.uid;
+                let userName = auth.currentUser.displayName || 'Thành viên Tiệm Nhà Gốm';
+                let userEmail = auth.currentUser.email || '';
+                let userAvatar = auth.currentUser.photoURL || '';
+                try {
+                    const uSnap = await getDoc(doc(db, 'users', effUid));
+                    if (uSnap.exists()) {
+                        const ud = uSnap.data() || {};
+                        userName = ud.name || ud.displayName || userName;
+                        userEmail = ud.email || userEmail;
+                        userAvatar = ud.avatar || userAvatar;
+                    }
+                } catch {}
+
+                // Kiểm tra đã mua sản phẩm chưa
+                let verifiedPurchase = false;
+                try {
+                    const oSnap = await getDocs(query(collection(db, 'orders'), where('userId', '==', effUid)));
+                    oSnap.forEach((od) => {
+                        const o = od.data() || {};
+                        const st = String(o.status || '').toLowerCase();
+                        if (st.includes('hủy') || st.includes('cancel')) return;
+                        const items = Array.isArray(o.items) ? o.items : [];
+                        if (items.some((it) => String(it.id || it.productId || '') === String(productId))) {
+                            verifiedPurchase = true;
+                        }
+                    });
+                } catch {}
+
+                // Upload ảnh thực tế lên Storage (tối đa 3 ảnh)
+                const uploadedUrls = [];
+                const safeProd = String(productId).replace(/[^a-zA-Z0-9_-]/g, '_');
+                for (let i = 0; i < selectedFiles.length; i++) {
+                    try {
+                        const file = selectedFiles[i];
+                        const sRef = storageRef(storage, `reviews/${safeProd}/${effUid}_${Date.now()}_${i}.jpg`);
+                        await uploadBytes(sRef, file);
+                        uploadedUrls.push(await getDownloadURL(sRef));
+                    } catch (upErr) {
+                        console.warn('Upload ảnh đánh giá thất bại:', upErr);
+                    }
+                }
+
+                await addDoc(collection(db, 'reviews'), {
+                    productId,
+                    productName: productData?.name || '',
+                    productImage: productData?.imageUrl || '',
+                    userId: effUid,
+                    userName,
+                    userEmail,
+                    userAvatar,
+                    rating: selectedRating,
+                    criteria: { ...selectedCriteria },
+                    comment: commentText,
+                    images: uploadedUrls,
+                    verifiedPurchase,
+                    source: 'web',
+                    status: 'visible',
+                    createdAt: serverTimestamp(),
+                    createdAtMs: Date.now()
+                });
+
+                showToast('Cảm ơn bạn đã gửi đánh giá sản phẩm!');
+                closeModal();
+                await loadReviews();
+            } catch (err) {
+                console.error('Lỗi gửi đánh giá Web:', err);
+                showToast('Không thể gửi đánh giá lúc này. Vui lòng thử lại!', 'error');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'GỬI ĐÁNH GIÁ';
+            }
+        });
+    }
+
+    await loadReviews();
+}

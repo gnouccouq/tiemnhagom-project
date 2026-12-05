@@ -1,5 +1,5 @@
 // app/select-address.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -53,6 +53,12 @@ export default function SelectAddressScreen() {
 
   const [tempSelected, setTempSelected] = useState<UserAddress | null>(selectedAddress);
 
+  useEffect(() => {
+    if (selectedAddress) {
+      setTempSelected(selectedAddress);
+    }
+  }, [selectedAddress]);
+
   const handleSelectAddress = (addr: UserAddress) => {
     setTempSelected(addr);
   };
@@ -65,7 +71,19 @@ export default function SelectAddressScreen() {
   };
 
   const handleAddNew = () => {
-    router.push('/address-book');
+    router.push({ pathname: '/address-book', params: { mode: 'add', fromCheckout: '1' } } as any);
+  };
+
+  const handleEditAddress = (index: number) => {
+    const hasSavedList = Array.isArray(userProfile?.addresses) && userProfile.addresses.length > 0;
+    if (hasSavedList) {
+      router.push({
+        pathname: '/address-book',
+        params: { mode: 'edit', index: String(index), fromCheckout: '1' },
+      } as any);
+    } else {
+      router.push({ pathname: '/address-book', params: { mode: 'add', fromCheckout: '1' } } as any);
+    }
   };
 
   return (
@@ -115,11 +133,11 @@ export default function SelectAddressScreen() {
                 onPress={() => handleSelectAddress(addr)}
                 activeOpacity={0.85}
               >
-                <View style={[styles.iconBox, isSelected && styles.iconBoxSelected]}>
+                <View style={[styles.iconBox, { backgroundColor: isSelected ? (isDark ? '#33281D' : '#F4E4CE') : (isDark ? '#2F2A26' : '#EDE5DC') }]}>
                   <Ionicons
-                    name="location-sharp"
+                    name="location"
                     size={22}
-                    color={isSelected ? '#9C7156' : Colors.textMuted}
+                    color={isSelected ? (isDark ? '#E8CCB2' : '#7C5332') : (isDark ? '#DCD0C4' : '#66584A')}
                   />
                 </View>
 
@@ -137,6 +155,15 @@ export default function SelectAddressScreen() {
                     {addr.address}
                     {displayFullLoc ? `, ${displayFullLoc}` : ''}
                   </Text>
+                  <TouchableOpacity
+                    style={styles.cardEditBtn}
+                    onPress={() => handleEditAddress(index)}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 12 }}
+                  >
+                    <Ionicons name="create-outline" size={14} color="#9C7156" />
+                    <Text style={styles.cardEditBtnText}>{t('edit') || 'Chỉnh sửa'}</Text>
+                  </TouchableOpacity>
                 </View>
 
                 <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>
@@ -299,6 +326,22 @@ const getStyles = (Colors: any, isDark: boolean) =>
       fontSize: 13,
       color: Colors.textSecondary,
       lineHeight: 18,
+    },
+    cardEditBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 4,
+      marginTop: 8,
+      paddingVertical: 3,
+      paddingHorizontal: 9,
+      borderRadius: 10,
+      backgroundColor: isDark ? '#2B221A' : '#F6EFEB',
+    },
+    cardEditBtnText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: isDark ? '#E8CCB2' : '#9C7156',
     },
     radioOuter: {
       width: 22,

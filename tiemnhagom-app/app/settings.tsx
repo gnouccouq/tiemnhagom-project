@@ -19,7 +19,7 @@ import * as Notifications from 'expo-notifications';
 import * as FileSystem from 'expo-file-system';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
@@ -93,12 +93,11 @@ export default function SettingsScreen() {
 
   const dialog = useDialog();
 
-  // Google OAuth Hook
+  // Google OAuth Hook (không truyền androidClientId để tránh lỗi Google 400 Custom URI scheme trên Android)
   const [googleRequest, googleResponse, promptGoogleAsync] = Google.useIdTokenAuthRequest({
     clientId: GOOGLE_CLIENT_ID,
-    webClientId: '571834989973-nd7opseai7t3etcfnrpvth24pm9f9msb.apps.googleusercontent.com',
+    webClientId: GOOGLE_CLIENT_ID,
     iosClientId: '571834989973-vvcjphjo86n4uudkd5mcqpelrp67d7kj.apps.googleusercontent.com',
-    androidClientId: '571834989973-2hceq95tg0suavnlkit7fhs2ce6iaaua.apps.googleusercontent.com',
     selectAccount: true,
   });
 
@@ -514,7 +513,7 @@ export default function SettingsScreen() {
                 <Ionicons name="notifications" size={20} color={isDark ? '#EEA898' : '#A64430'} />
               </View>
               <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle} numberOfLines={1}>{t('notificationsTab') || 'Thông báo'}</Text>
+                <Text style={styles.rowTitle} numberOfLines={1}>{t('notifications') || 'Thông báo'}</Text>
               </View>
               <View style={styles.rowRightValue}>
                 <Text style={styles.rowValueText} numberOfLines={1}>{notifPermLabel}</Text>
@@ -527,7 +526,7 @@ export default function SettingsScreen() {
             {/* Phản hồi xúc giác */}
             <View style={styles.settingRow}>
               <View style={[styles.iconCircle, { backgroundColor: isDark ? '#2D2A27' : '#EAE4DC' }]}>
-                <Ionicons name="finger-print-outline" size={20} color={isDark ? '#D5CBC0' : '#5E554C'} />
+                <MaterialCommunityIcons name="vibrate" size={21} color={isDark ? '#D5CBC0' : '#5E554C'} />
               </View>
               <View style={styles.rowTextCol}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{t('hapticFeedbackFeature') || 'Phản hồi xúc giác'}</Text>
@@ -710,22 +709,33 @@ export default function SettingsScreen() {
                       onPress={async () => {
                         setLinkingGoogle(true);
                         try {
+                          let nativeIdToken: string | null = null;
                           if (NativeGoogleSignin) {
                             try {
-                              await NativeGoogleSignin.hasPlayServices();
+                              await NativeGoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+                              // Đăng xuất phiên Google SDK cũ (nếu có) để luôn hiện danh sách chọn tài khoản Google
+                              await NativeGoogleSignin.signOut().catch(() => {});
                               const response = await NativeGoogleSignin.signIn();
-                              const idToken = response.data?.idToken;
-                              if (idToken) {
-                                await linkGoogleAccount(idToken);
-                                dialog.alert(t('success'), t('linkGoogleSuccess'));
-                                return;
-                              }
+                              nativeIdToken = response?.data?.idToken || (response as any)?.idToken || null;
                             } catch (nativeErr: any) {
-                              if (nativeStatusCodes && nativeErr.code === nativeStatusCodes.SIGN_IN_CANCELLED) {
+                              if (
+                                nativeStatusCodes &&
+                                (nativeErr.code === nativeStatusCodes.SIGN_IN_CANCELLED ||
+                                  nativeErr.code === nativeStatusCodes.IN_PROGRESS)
+                              ) {
                                 return;
                               }
+                              console.warn('Native GoogleSignin link attempt error, fallback to browser OAuth:', nativeErr);
                             }
                           }
+
+                          // Xử lý liên kết Firebase bên ngoài catch của Native SDK để không nuốt lỗi thật (vd: email đã liên kết tài khoản khác)
+                          if (nativeIdToken) {
+                            await linkGoogleAccount(nativeIdToken);
+                            dialog.alert(t('success'), t('linkGoogleSuccess'));
+                            return;
+                          }
+
                           if (googleRequest) {
                             await promptGoogleAsync();
                           } else {
@@ -782,6 +792,99 @@ export default function SettingsScreen() {
             </View>
           );
         })()}
+
+        {/* ĐIỀU KHOẢN & CHÍNH SÁCH PHÁP LÝ */}
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionKicker}>{t('termsAndPolicies') || 'Điều khoản & Chính sách'}</Text>
+          <View style={styles.groupCard}>
+            <TouchableOpacity
+              style={styles.settingRow}
+              activeOpacity={0.7}
+              onPress={() => router.push('/feedback' as any)}
+            >
+              <View style={[styles.iconCircle, { backgroundColor: isDark ? '#362722' : '#F3DFD6' }]}>
+                <Ionicons name="megaphone" size={20} color={isDark ? '#E8B8A2' : '#9C5A3C'} />
+              </View>
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle} numberOfLines={1}>{t('feedbackTitle')}</Text>
+                <Text style={styles.rowSubtitle} numberOfLines={1}>{t('feedbackSub')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+
+            <View style={styles.rowDivider} />
+
+            <TouchableOpacity
+              style={styles.settingRow}
+              activeOpacity={0.7}
+              onPress={() =>
+                router.push({
+                  pathname: '/webview',
+                  params: {
+                    url: 'https://tiemnhagom.vn/chinh-sach/terms-of-service.html',
+                    title: t('authTermsLink') || 'Điều khoản sử dụng',
+                  },
+                } as any)
+              }
+            >
+              <View style={[styles.iconCircle, { backgroundColor: isDark ? '#33281D' : '#F4E4CE' }]}>
+                <Ionicons name="document-text-outline" size={20} color={isDark ? '#E8CCB2' : '#7C5332'} />
+              </View>
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle} numberOfLines={1}>{t('authTermsLink') || 'Điều khoản sử dụng'}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+
+            <View style={styles.rowDivider} />
+
+            <TouchableOpacity
+              style={styles.settingRow}
+              activeOpacity={0.7}
+              onPress={() =>
+                router.push({
+                  pathname: '/webview',
+                  params: {
+                    url: 'https://tiemnhagom.vn/chinh-sach/privacy-policy.html',
+                    title: t('authPrivacyLink') || 'Chính sách bảo mật',
+                  },
+                } as any)
+              }
+            >
+              <View style={[styles.iconCircle, { backgroundColor: isDark ? '#2B2724' : '#EFE7DD' }]}>
+                <Ionicons name="shield-checkmark-outline" size={20} color={isDark ? '#E8CCB2' : '#7C5332'} />
+              </View>
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle} numberOfLines={1}>{t('authPrivacyLink') || 'Chính sách bảo mật'}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+
+            <View style={styles.rowDivider} />
+
+            <TouchableOpacity
+              style={styles.settingRow}
+              activeOpacity={0.7}
+              onPress={() =>
+                router.push({
+                  pathname: '/webview',
+                  params: {
+                    url: 'https://tiemnhagom.vn/chinh-sach/return-refund-policy.html',
+                    title: t('returnPolicyLink') || 'Chính sách đổi trả',
+                  },
+                } as any)
+              }
+            >
+              <View style={[styles.iconCircle, { backgroundColor: isDark ? '#332520' : '#F5E6DF' }]}>
+                <Ionicons name="sync-outline" size={20} color={isDark ? '#E8CCB2' : '#7C5332'} />
+              </View>
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle} numberOfLines={1}>{t('returnPolicyLink') || 'Chính sách đổi trả'}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+          </View>
+        </View>
 
         <TouchableOpacity
           style={styles.versionContainer}

@@ -40,6 +40,7 @@ import { ProductCard } from '../../src/components/ProductCard';
 import { AnimatedBottomSheetModal } from '../../src/components/AnimatedBottomSheetModal';
 import { ProductDetailSkeleton } from '../../src/components/ShimmerSkeleton';
 import { RichDescription } from '../../src/components/RichDescription';
+import { ProductReviewsSection } from '../../src/components/ProductReviewsSection';
 import { useDialog } from '../../src/context/DialogContext';
 import { useSettings } from '../../src/context/SettingsContext';
 
@@ -508,88 +509,139 @@ export default function ProductDetailScreen() {
     <View style={styles.safeArea}>
       <StatusBarComp barStyle={isDark ? "light-content" : "dark-content"} backgroundColor="transparent" translucent />
 
-      {/* Thanh điều hướng với nút Back và 3 nút riêng biệt chuẩn Liquid Glass */}
-      <Stack.Screen
-        options={{
-          headerShown: false,
-        }}
-      />
-      <FadingHeaderBackdrop height={insets.top + 56 + 24} />
-
-      {/* Header nổi: 1 nút Back bên trái & 3 nút riêng biệt [Chia sẻ] [Yêu thích] [Giỏ hàng] bên phải chuẩn Liquid Glass */}
-      <View
-        style={[
-          styles.floatingHeader,
-          { top: insets.top + (Platform.OS === 'android' ? 8 : 4) },
-        ]}
-        pointerEvents="box-none"
-      >
-        <BlurButton
-          onPress={() => router.back()}
-          accessibilityLabel="Quay lại"
-        >
-          <SymbolView
-            name="chevron.left"
-            size={20}
-            tintColor={Colors.textPrimary}
-            fallback={<Ionicons name="chevron-back" size={22} color={Colors.textPrimary} style={{ marginLeft: -1 }} />}
+      {/* Thanh điều hướng: iOS dùng <Stack.Toolbar.Button separateBackground> gốc, Android dùng floatingHeader */}
+      {Platform.OS === 'ios' ? (
+        <>
+          <Stack.Screen
+            options={{
+              headerShown: true,
+              headerTransparent: true,
+              headerShadowVisible: false,
+              headerBackVisible: false,
+              headerTitle: '',
+            }}
           />
-        </BlurButton>
-
-        {/* Cụm 3 nút kính lỏng giao nhau: Chia sẻ + Yêu thích + Giỏ hàng (kéo dãn giọt nước) */}
-        <LiquidGlassContainerView spacing={20} style={styles.headerRightGroup} pointerEvents="box-none">
-          <BlurButton
-            onPress={handleShareProduct}
-            accessibilityLabel="Chia sẻ sản phẩm"
-          >
-            <SymbolView
-              name="square.and.arrow.up"
-              size={20}
-              tintColor={Colors.textPrimary}
-              fallback={<Ionicons name="share-social-outline" size={21} color={Colors.textPrimary} />}
+          <Stack.Toolbar placement="left">
+            <Stack.Toolbar.Button
+              separateBackground
+              icon="chevron.left"
+              accessibilityLabel="Quay lại"
+              onPress={() => router.back()}
             />
-          </BlurButton>
-
-          <BlurButton
-            onPress={() => toggleFavorite(product.id)}
-            accessibilityLabel="Yêu thích"
-          >
-            <SymbolView
-              name={favorite ? 'heart.fill' : 'heart'}
-              size={20}
-              tintColor={favorite ? Colors.badgeSale : Colors.textPrimary}
-              fallback={
-                <Ionicons
-                  name={favorite ? 'heart' : 'heart-outline'}
-                  size={21}
-                  color={favorite ? Colors.badgeSale : Colors.textPrimary}
-                />
-              }
+          </Stack.Toolbar>
+          <Stack.Toolbar placement="right">
+            <Stack.Toolbar.Button
+              separateBackground
+              icon="square.and.arrow.up"
+              accessibilityLabel="Chia sẻ sản phẩm"
+              onPress={handleShareProduct}
             />
-          </BlurButton>
+            <Stack.Toolbar.Button
+              separateBackground
+              icon={favorite ? 'heart.fill' : 'heart'}
+              tintColor={favorite ? Colors.badgeSale : undefined}
+              accessibilityLabel="Yêu thích"
+              onPress={() => toggleFavorite(product.id)}
+            />
+            <Stack.Toolbar.Button
+              separateBackground
+              accessibilityLabel="Giỏ hàng"
+              onPress={() => router.push('/cart')}
+            >
+              <Stack.Toolbar.Icon sf="bag" />
+              {cartCount > 0 && (
+                <Stack.Toolbar.Badge>
+                  {cartCount > 99 ? '99+' : String(cartCount)}
+                </Stack.Toolbar.Badge>
+              )}
+            </Stack.Toolbar.Button>
+          </Stack.Toolbar>
+          <FadingHeaderBackdrop height={insets.top + 56 + 24} />
+        </>
+      ) : (
+        <>
+          <Stack.Screen
+            options={{
+              headerShown: false,
+            }}
+          />
+          <FadingHeaderBackdrop height={insets.top + 56 + 24} />
 
-          <View ref={headerCartRef} collapsable={false}>
-            <RNAnimated.View style={{ transform: [{ scale: headerCartScale }] }}>
+          {/* Header nổi Android */}
+          <View
+            style={[
+              styles.floatingHeader,
+              { top: insets.top + 8 },
+            ]}
+            pointerEvents="box-none"
+          >
+            <BlurButton
+              onPress={() => router.back()}
+              accessibilityLabel="Quay lại"
+            >
+              <SymbolView
+                name="chevron.left"
+                size={20}
+                tintColor={Colors.textPrimary}
+                fallback={<Ionicons name="chevron-back" size={22} color={Colors.textPrimary} style={{ marginLeft: -1 }} />}
+              />
+            </BlurButton>
+
+            <LiquidGlassContainerView spacing={20} style={styles.headerRightGroup} pointerEvents="box-none">
               <BlurButton
-                onPress={() => router.push('/cart')}
-                accessibilityLabel="Giỏ hàng"
+                onPress={handleShareProduct}
+                accessibilityLabel="Chia sẻ sản phẩm"
               >
                 <SymbolView
-                  name="bag"
+                  name="square.and.arrow.up"
                   size={20}
                   tintColor={Colors.textPrimary}
-                  fallback={<Ionicons name="bag-handle-outline" size={21} color={Colors.textPrimary} />}
+                  fallback={<Ionicons name="share-social-outline" size={21} color={Colors.textPrimary} />}
                 />
-                {cartCount > 0 && (
-                  <View style={styles.cartBadge} pointerEvents="none">
-                    <Text style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text>
-                  </View>
-                )}
               </BlurButton>
-            </RNAnimated.View>
+
+              <BlurButton
+                onPress={() => toggleFavorite(product.id)}
+                accessibilityLabel="Yêu thích"
+              >
+                <SymbolView
+                  name={favorite ? 'heart.fill' : 'heart'}
+                  size={20}
+                  tintColor={favorite ? Colors.badgeSale : Colors.textPrimary}
+                  fallback={
+                    <Ionicons
+                      name={favorite ? 'heart' : 'heart-outline'}
+                      size={21}
+                      color={favorite ? Colors.badgeSale : Colors.textPrimary}
+                    />
+                  }
+                />
+              </BlurButton>
+
+              <View ref={headerCartRef} collapsable={false}>
+                <RNAnimated.View style={{ transform: [{ scale: headerCartScale }] }}>
+                  <BlurButton
+                    onPress={() => router.push('/cart')}
+                    accessibilityLabel="Giỏ hàng"
+                  >
+                    <SymbolView
+                      name="bag"
+                      size={20}
+                      tintColor={Colors.textPrimary}
+                      fallback={<Ionicons name="bag-handle-outline" size={21} color={Colors.textPrimary} />}
+                    />
+                    {cartCount > 0 && (
+                      <View style={styles.cartBadge} pointerEvents="none">
+                        <Text style={styles.cartBadgeText}>{cartCount > 99 ? '99+' : cartCount}</Text>
+                      </View>
+                    )}
+                  </BlurButton>
+                </RNAnimated.View>
+              </View>
+            </LiquidGlassContainerView>
           </View>
-        </LiquidGlassContainerView>
-      </View>
+        </>
+      )}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -762,24 +814,31 @@ export default function ProductDetailScreen() {
                   <Ionicons name="ticket-outline" size={18} color="#9C7156" />
                   <Text style={styles.voucherSectionTitle}>{t('availableVouchersTitle')}</Text>
                 </View>
-                <TouchableOpacity onPress={() => router.push('/deals')}>
+                <TouchableOpacity onPress={() => router.push('/vouchers' as any)}>
                   <Text style={styles.voucherSeeAll}>{t('viewAll')}</Text>
                 </TouchableOpacity>
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.voucherList}>
-                {availableCoupons.map((c, i) => {
+              <View style={styles.voucherList}>
+                {availableCoupons.slice(0, 3).map((c, i) => {
                   const isApplied = copiedCoupon === c.code;
                   return (
-                    <View key={i} style={styles.voucherCard}>
+                    <View key={c.code || i} style={styles.voucherCard}>
                       <View style={styles.voucherLeft}>
-                        <Text style={styles.voucherCode}>{c.code}</Text>
-                        <Text style={styles.voucherDesc} numberOfLines={1}>{c.name || 'Giảm giá đơn hàng'}</Text>
+                        <Text style={styles.voucherCode} numberOfLines={1} ellipsizeMode="tail">
+                          {c.code}
+                        </Text>
+                        <Text style={styles.voucherDesc} numberOfLines={1} ellipsizeMode="tail">
+                          {c.name || 'Giảm giá đơn hàng'}
+                        </Text>
                         {c.minOrder ? (
-                          <Text style={styles.voucherCondition}>Đơn từ {formatCurrency(c.minOrder)}</Text>
+                          <Text style={styles.voucherCondition} numberOfLines={1}>
+                            Đơn từ {formatCurrency(c.minOrder)}
+                          </Text>
                         ) : null}
                       </View>
                       <TouchableOpacity
                         style={[styles.voucherApplyBtn, isApplied && styles.voucherAppliedBtn]}
+                        activeOpacity={0.82}
                         onPress={() => {
                           applyCoupon(c.code);
                           setCopiedCoupon(c.code);
@@ -798,7 +857,7 @@ export default function ProductDetailScreen() {
                     </View>
                   );
                 })}
-              </ScrollView>
+              </View>
             </View>
           )}
 
@@ -831,8 +890,8 @@ export default function ProductDetailScreen() {
                 {/* 2. Đút lò / Lò nướng */}
                 {product.usage?.isOvenSafe === true && (
                   <View style={styles.safetyItem}>
-                    <View style={styles.safetyIconWrapper}>
-                      <Ionicons name="flame-outline" size={24} color="#9C7156" />
+                    <View style={[styles.safetyIconWrapper, { backgroundColor: isDark ? '#352B1E' : '#F5E4C4' }]}>
+                      <Ionicons name="flame" size={24} color={isDark ? '#F0D095' : '#96681B'} />
                     </View>
                     <Text style={styles.safetyItemTitle}>{t('safetyOven')}</Text>
                     <Text style={styles.safetyItemSub}>{t('safetyOvenSub')}</Text>
@@ -1022,12 +1081,12 @@ export default function ProductDetailScreen() {
                   onPress={handleAddBundleToCart}
                   activeOpacity={0.88}
                 >
-                  <Ionicons name="bag-add-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name="bag-add-outline" size={18} color="#FFFFFF" style={{ flexShrink: 0 }} />
                   <Text
                     style={styles.bundleAddBtnText}
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.82}
+                    minimumFontScale={0.75}
                   >
                     {`${t('addBundleToCartBtn').replace('{count}', String(bundleTotalCount))} • ${formatCurrency(bundleTotalPrice)}`}
                   </Text>
@@ -1056,6 +1115,13 @@ export default function ProductDetailScreen() {
               </View>
             </View>
           )}
+
+          {/* Đánh giá sản phẩm theo tài khoản người dùng */}
+          <ProductReviewsSection
+            productId={product.id}
+            productName={product.name}
+            productImage={product.imageUrl}
+          />
 
           {/* Lịch sử sản phẩm đã xem (Recently Viewed) */}
           {recentProducts.length > 0 && (
@@ -1516,17 +1582,15 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
   },
   cartBadge: {
     position: 'absolute',
-    top: -2,
-    right: -2,
+    top: -1,
+    right: -1,
     backgroundColor: '#9C7156',
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
+    borderRadius: 9,
+    minWidth: 18,
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
-    borderWidth: 1.5,
-    borderColor: isDark ? '#121212' : '#FAF8F5',
+    paddingHorizontal: 4,
     zIndex: 10,
   },
   cartBadgeText: {
@@ -1780,40 +1844,45 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: '700',
   },
   voucherList: {
-    gap: 10,
+    gap: 8,
   },
   voucherCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: isDark ? '#2C2C2C' : '#FAF8F5',
+    justifyContent: 'space-between',
+    backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5',
     borderRadius: 14,
     borderWidth: isDark ? 0 : 1,
     borderColor: isDark ? 'transparent' : '#E8CCB2',
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
     gap: 10,
   },
   voucherLeft: {
-    minWidth: 110,
+    flex: 1,
+    minWidth: 0,
   },
   voucherCode: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#9C7156',
+    letterSpacing: 0.3,
   },
   voucherDesc: {
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.textSecondary,
     marginTop: 2,
   },
   voucherCondition: {
-    fontSize: 9.5,
+    fontSize: 11,
     color: Colors.textMuted,
+    marginTop: 2,
   },
   voucherApplyBtn: {
+    flexShrink: 0,
     backgroundColor: '#9C7156',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: 18,
   },
   voucherAppliedBtn: {
@@ -2393,7 +2462,7 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.15,
@@ -2401,7 +2470,8 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
     elevation: 3,
   },
   bundleAddBtnText: {
-    fontSize: 14.5,
+    flexShrink: 1,
+    fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',
   },

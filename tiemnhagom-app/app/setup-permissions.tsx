@@ -52,16 +52,18 @@ export default function SetupPermissionsScreen() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor="#FAF8F5" />
       <View style={styles.container}>
-        <View style={{alignItems: 'center', marginBottom: 30, marginTop: 20}}>
-          <Ionicons name="shield-checkmark" size={60} color="#2D3B34" />
+        <View style={{alignItems: 'center', marginBottom: 24, marginTop: 20}}>
+          <View style={styles.heroIconCircle}>
+            <Ionicons name="shield-checkmark" size={44} color="#7C5332" />
+          </View>
         </View>
         <Text style={[styles.title, {textAlign: 'center'}]}>{t('allowPermissionsTitle')}</Text>
         <Text style={[styles.subtitle, {textAlign: 'center', marginBottom: 40}]}>{t('allowPermissionsSubtitle')}</Text>
         
         {/* Location Permission */}
         <View style={styles.permCard}>
-          <View style={styles.permIconWrap}>
-            <Ionicons name="location" size={24} color="#2D3B34" />
+          <View style={[styles.permIconWrap, { backgroundColor: '#EDE5DC' }]}>
+            <Ionicons name="location" size={22} color="#66584A" />
           </View>
           <View style={styles.permInfo}>
             <Text style={styles.permName}>{t('allowLocationTitle')}</Text>
@@ -80,8 +82,8 @@ export default function SetupPermissionsScreen() {
 
         {/* Notification Permission */}
         <View style={[styles.permCard, {marginTop: 16}]}>
-          <View style={styles.permIconWrap}>
-            <Ionicons name="notifications" size={24} color="#2D3B34" />
+          <View style={[styles.permIconWrap, { backgroundColor: '#F6DDD7' }]}>
+            <Ionicons name="notifications" size={22} color="#B5482B" />
           </View>
           <View style={styles.permInfo}>
             <Text style={styles.permName}>{t('allowNotificationTitle')}</Text>
@@ -119,15 +121,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 40,
   },
+  heroIconCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: '#F4E4CE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#2D3B34',
+    color: '#2B2928',
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 14,
-    color: '#7A827E',
+    color: '#6E665D',
     lineHeight: 20,
   },
   permCard: {
@@ -145,12 +155,10 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   permIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#F6F4EC',
-    borderWidth: 1,
-    borderColor: '#E8CCB2',
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#F4E4CE',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,
@@ -186,7 +194,7 @@ const styles = StyleSheet.create({
   permBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#2D3B34',
+    color: '#7C5332',
   },
   footer: {
     position: 'absolute',

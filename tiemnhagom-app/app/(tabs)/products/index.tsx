@@ -18,53 +18,69 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ScalePressable } from '../../src/components/ScalePressable';
-import { BlurButton } from '../../src/components/BlurButton';
-import { LiquidGlassContainerView } from '../../src/components/LiquidGlass';
+import { ScalePressable } from '../../../src/components/ScalePressable';
+import { BlurButton } from '../../../src/components/BlurButton';
+import { LiquidGlass, LiquidGlassContainerView } from '../../../src/components/LiquidGlass';
 import * as Haptics from 'expo-haptics';
-import { ProductCard } from '../../src/components/ProductCard';
-import { ProductCardSkeleton } from '../../src/components/ShimmerSkeleton';
-import { AnimatedBottomSheetModal } from '../../src/components/AnimatedBottomSheetModal';
-import { PriceRangeSlider, SLIDER_MAX_LIMIT } from '../../src/components/PriceRangeSlider';
-import { DEFAULT_CATEGORIES, getCategories, ProductCategoryItem, getProducts } from '../../src/services/productService';
-import { Product } from '../../src/types';
-import { formatCurrency, removeVietnameseTones, checkOutOfStock } from '../../src/utils/format';
-import { searchAndRankProducts } from '../../src/utils/searchHelper';
-import { useCart } from '../../src/context/CartContext';
-import { useNotificationBadge } from '../../src/context/NotificationBadgeContext';
-import { useWishlist } from '../../src/context/WishlistContext';
-import { useSettings } from '../../src/context/SettingsContext';
-import { useDialog } from '../../src/context/DialogContext';
-import { useRealtimeData } from '../../src/context/RealtimeDataContext';
-import { usePageAnimation } from '../../src/hooks/usePageAnimation';
+import { ProductCard } from '../../../src/components/ProductCard';
+import { ProductCardSkeleton } from '../../../src/components/ShimmerSkeleton';
+import { AnimatedBottomSheetModal } from '../../../src/components/AnimatedBottomSheetModal';
+import { PriceRangeSlider, SLIDER_MAX_LIMIT } from '../../../src/components/PriceRangeSlider';
+import { CeramicCategoryIcon, resolveCeramicCategoryKey } from '../../../src/components/CeramicCategoryIcon';
+import { DEFAULT_CATEGORIES, getCategories, ProductCategoryItem, getProducts } from '../../../src/services/productService';
+import { Product } from '../../../src/types';
+import { formatCurrency, removeVietnameseTones, checkOutOfStock } from '../../../src/utils/format';
+import { searchAndRankProducts } from '../../../src/utils/searchHelper';
+import { useCart } from '../../../src/context/CartContext';
+import { useNotificationBadge } from '../../../src/context/NotificationBadgeContext';
+import { useWishlist } from '../../../src/context/WishlistContext';
+import { useSettings } from '../../../src/context/SettingsContext';
+import { useDialog } from '../../../src/context/DialogContext';
+import { useRealtimeData } from '../../../src/context/RealtimeDataContext';
+import { usePageAnimation } from '../../../src/hooks/usePageAnimation';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const CARD_WIDTH = (SCREEN_WIDTH - 32 - 12) / 2;
+const M3_PRIMARY_WIDTH = Math.min(218, Math.round(SCREEN_WIDTH * 0.56));
+const M3_SUB_LEFT = 16 + M3_PRIMARY_WIDTH - 14;
+const M3_SUB_WIDTH = Math.max(150, Math.min(192, SCREEN_WIDTH - M3_SUB_LEFT - 12));
+const M3_ROW_HEIGHT = 48;
 
-// Icon → emoji mapping
-const CATEGORY_EMOJI: Record<string, string> = {
-  'all': '🏷️',
-  'Dining Decor': '🍜',
-  'Teatime & Drinks': '🍵',
-  'Home Decor': '🌸',
-  'Kitchenware': '🔥',
-  'Lifestyle': '✨',
-  'Value Packs': '🎁',
+// Ionicons đặc (filled) & bảng màu pastel men gốm đồng bộ với Profile / Home
+const CATEGORY_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
+  'all': 'grid',
+  'Dining Decor': 'restaurant',
+  'Teatime & Drinks': 'cafe',
+  'Home Decor': 'flower',
+  'Kitchenware': 'flame',
+  'Lifestyle': 'sparkles',
+  'Value Packs': 'gift',
+  'Bàn ăn': 'restaurant',
+  'Trà & Cà phê': 'cafe',
+  'Trang trí': 'flower',
+  'Dụng cụ': 'flame',
+  'Phong cách': 'sparkles',
+  'Combo': 'gift',
 };
 
-// Màu nền gốm men mộc chuẩn Brand Guidelines Tiệm Nhà Gốm
-const CATEGORY_BG: Record<string, string> = {
-  'all': '#F3ECE3',
-  'Dining Decor': '#F7EFE6',
-  'Teatime & Drinks': '#F4EAE0',
-  'Home Decor': '#FBF6F0',
-  'Kitchenware': '#EFE4D8',
-  'Lifestyle': '#F5ECE3',
-  'Value Packs': '#EEDECF',
+const CATEGORY_THEME: Record<string, { lightBg: string; darkBg: string; lightColor: string; darkColor: string }> = {
+  'all': { lightBg: '#F2E2D5', darkBg: '#33281D', lightColor: '#8A5A2B', darkColor: '#E8CCB2' },
+  'Dining Decor': { lightBg: '#F4E4CE', darkBg: '#33281D', lightColor: '#7C5332', darkColor: '#E8CCB2' },
+  'Teatime & Drinks': { lightBg: '#F5E4C4', darkBg: '#352B1E', lightColor: '#96681B', darkColor: '#F0D095' },
+  'Home Decor': { lightBg: '#F3DFD6', darkBg: '#362722', lightColor: '#A64430', darkColor: '#E8B8A2' },
+  'Kitchenware': { lightBg: '#EAE4DC', darkBg: '#2D2A27', lightColor: '#5E554C', darkColor: '#D5CBC0' },
+  'Lifestyle': { lightBg: '#EDE5DC', darkBg: '#2F2A26', lightColor: '#66584A', darkColor: '#DCD0C4' },
+  'Value Packs': { lightBg: '#F6DDD7', darkBg: '#382522', lightColor: '#B5482B', darkColor: '#EEA898' },
+  'Bàn ăn': { lightBg: '#F4E4CE', darkBg: '#33281D', lightColor: '#7C5332', darkColor: '#E8CCB2' },
+  'Trà & Cà phê': { lightBg: '#F5E4C4', darkBg: '#352B1E', lightColor: '#96681B', darkColor: '#F0D095' },
+  'Trang trí': { lightBg: '#F3DFD6', darkBg: '#362722', lightColor: '#A64430', darkColor: '#E8B8A2' },
+  'Dụng cụ': { lightBg: '#EAE4DC', darkBg: '#2D2A27', lightColor: '#5E554C', darkColor: '#D5CBC0' },
+  'Phong cách': { lightBg: '#EDE5DC', darkBg: '#2F2A26', lightColor: '#66584A', darkColor: '#DCD0C4' },
+  'Combo': { lightBg: '#F6DDD7', darkBg: '#382522', lightColor: '#B5482B', darkColor: '#EEA898' },
 };
 
 const SORT_OPTIONS = [
@@ -139,7 +155,7 @@ export function getProductPrice(p: Product): number {
   return p.price || 0;
 }
 
-import { useThemeColor } from '../../src/constants/theme';
+import { useThemeColor } from '../../../src/constants/theme';
 
 // ─── Category Bubble ─────────────────────────────────────────────────────────
 function CategoryBubble({
@@ -153,8 +169,11 @@ function CategoryBubble({
   onPress: () => void;
   isDark: boolean;
 }) {
-  const emoji = CATEGORY_EMOJI[cat.id] || '📦';
-  const bg = CATEGORY_BG[cat.id] || '#F3ECE3';
+  const iconName = (CATEGORY_ICON[cat.id] || CATEGORY_ICON[cat.name] || 'grid') as keyof typeof Ionicons.glyphMap;
+  const catTheme = CATEGORY_THEME[cat.id] || CATEGORY_THEME[cat.name] || CATEGORY_THEME['all'];
+  const bg = isDark ? catTheme.darkBg : catTheme.lightBg;
+  const iconColor = isDark ? catTheme.darkColor : catTheme.lightColor;
+  const ceramicKey = resolveCeramicCategoryKey(cat.id) || resolveCeramicCategoryKey(cat.name);
 
   return (
     <ScalePressable style={bubbleStyles.wrap} onPress={onPress} activeScale={0.92}>
@@ -165,10 +184,12 @@ function CategoryBubble({
           isSelected ? bubbleStyles.circleActive : (isDark ? bubbleStyles.circleInactiveDark : bubbleStyles.circleInactive),
         ]}
       >
-        {cat.imageUrl ? (
+        {ceramicKey ? (
+          <CeramicCategoryIcon categoryKey={ceramicKey} size={28} color={iconColor} />
+        ) : cat.imageUrl ? (
           <Image source={{ uri: cat.imageUrl }} style={bubbleStyles.image} contentFit="cover" />
         ) : (
-          <Text style={bubbleStyles.emoji}>{emoji}</Text>
+          <Ionicons name={iconName} size={24} color={iconColor} />
         )}
       </View>
       <Text
@@ -294,73 +315,93 @@ export default function ProductsScreen() {
   const [tempSortBy, setTempSortBy] = useState<'newest' | 'price-asc' | 'price-desc' | 'popular'>('newest');
 
   const [modalVisible, setModalVisible] = useState(false);
+  const [expandedParentCat, setExpandedParentCat] = useState<ProductCategoryItem | null>(null);
+  const [expandedRowIndex, setExpandedRowIndex] = useState<number>(0);
+  const [primaryScrollY, setPrimaryScrollY] = useState<number>(0);
   const backdropAnim = useRef(new Animated.Value(0)).current;
-  const sheetTranslateY = useRef(new Animated.Value(340)).current;
-  const sheetScale = useRef(new Animated.Value(0.96)).current;
-  const itemsAnim = useRef(new Animated.Value(0)).current;
+  const sheetScale = useRef(new Animated.Value(0.92)).current;
+  const subMenuAnim = useRef(new Animated.Value(0)).current;
 
   const openCategoryModal = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setExpandedParentCat(null);
+    setExpandedRowIndex(0);
+    setPrimaryScrollY(0);
+    subMenuAnim.setValue(0);
     setModalVisible(true);
     backdropAnim.setValue(0);
-    sheetTranslateY.setValue(340);
-    sheetScale.setValue(0.96);
-    itemsAnim.setValue(0);
+    sheetScale.setValue(0.92);
 
     Animated.parallel([
       Animated.timing(backdropAnim, {
         toValue: 1,
-        duration: 220,
-        useNativeDriver: true,
-      }),
-      Animated.spring(sheetTranslateY, {
-        toValue: 0,
-        damping: 22,
-        stiffness: 260,
-        mass: 0.85,
+        duration: 140,
         useNativeDriver: true,
       }),
       Animated.spring(sheetScale, {
         toValue: 1,
-        damping: 22,
-        stiffness: 260,
-        useNativeDriver: true,
-      }),
-      Animated.timing(itemsAnim, {
-        toValue: 1,
-        duration: 280,
-        delay: 50,
+        damping: 26,
+        stiffness: 400,
+        mass: 0.7,
         useNativeDriver: true,
       }),
     ]).start();
-  }, [backdropAnim, sheetTranslateY, sheetScale, itemsAnim]);
+  }, [backdropAnim, sheetScale, subMenuAnim]);
 
   const closeCategoryModal = useCallback((callback?: () => void) => {
     Animated.parallel([
       Animated.timing(backdropAnim, {
         toValue: 0,
-        duration: 160,
-        useNativeDriver: true,
-      }),
-      Animated.timing(sheetTranslateY, {
-        toValue: 340,
-        duration: 180,
+        duration: 130,
         useNativeDriver: true,
       }),
       Animated.timing(sheetScale, {
-        toValue: 0.96,
-        duration: 180,
-        useNativeDriver: true,
-      }),
-      Animated.timing(itemsAnim, {
-        toValue: 0,
-        duration: 140,
+        toValue: 0.92,
+        duration: 130,
         useNativeDriver: true,
       }),
     ]).start(() => {
       setModalVisible(false);
+      setExpandedParentCat(null);
       if (callback) callback();
     });
-  }, [backdropAnim, sheetTranslateY, sheetScale, itemsAnim]);
+  }, [backdropAnim, sheetScale]);
+
+  const openSubMenu = useCallback((cat: ProductCategoryItem, rowIdx: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (expandedParentCat?.id === cat.id) {
+      // Bấm lại đúng danh mục đang mở → đóng submenu
+      Animated.timing(subMenuAnim, {
+        toValue: 0,
+        duration: 120,
+        useNativeDriver: true,
+      }).start(() => {
+        setExpandedParentCat(null);
+      });
+      return;
+    }
+    setExpandedParentCat(cat);
+    setExpandedRowIndex(rowIdx);
+    subMenuAnim.setValue(0);
+    Animated.spring(subMenuAnim, {
+      toValue: 1,
+      damping: 24,
+      stiffness: 340,
+      mass: 0.7,
+      useNativeDriver: true,
+    }).start();
+  }, [expandedParentCat, subMenuAnim]);
+
+  const closeSubMenu = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    Animated.timing(subMenuAnim, {
+      toValue: 0,
+      duration: 140,
+      useNativeDriver: true,
+    }).start(() => {
+      setExpandedParentCat(null);
+    });
+  }, [subMenuAnim]);
 
   const [searchVisible, setSearchVisible] = useState(false);
   const { cartCount } = useCart();
@@ -675,12 +716,134 @@ export default function ProductsScreen() {
   const blurProgress = Math.min(1, Math.max(0, scrollY / 30));
   const { pageStyle } = usePageAnimation();
 
+  const activeParentCat = categories.find((c) => c.id === selectedCategory);
+  const activeMenuLabel =
+    selectedSubCategory ||
+    (selectedCategory && selectedCategory !== 'all' && activeParentCat?.name) ||
+    t('categories');
+
   return (
     <View style={styles.safeArea}>
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
-      {/* ── Header ── */}
-      <View style={[styles.header, { paddingTop: insets.top + (Platform.OS === 'android' ? 8 : 4), height: insets.top + 56 }]}>
+      {/* ── iOS 26 NATIVE SYSTEM UIMenu (Stack.Toolbar.Menu Liquid Glass gốc của Apple) ── */}
+      {Platform.OS === 'ios' && (
+        <>
+          <Stack.Toolbar placement="left">
+            <Stack.Toolbar.Menu title={activeMenuLabel}>
+              <Stack.Toolbar.Label>{`${activeMenuLabel} ▾`}</Stack.Toolbar.Label>
+              {allCatsWithAll.map((cat) => {
+                const hasSubs = Boolean(cat.id !== 'all' && cat.subs && cat.subs.length > 0);
+                if (!hasSubs) {
+                  return (
+                    <Stack.Toolbar.MenuAction
+                      key={cat.id}
+                      isOn={selectedCategory === cat.id && !selectedSubCategory}
+                      onPress={() => {
+                        setSelectedCategory(cat.id);
+                        setSelectedSubCategory('');
+                      }}
+                    >
+                      {cat.name}
+                    </Stack.Toolbar.MenuAction>
+                  );
+                }
+
+                return (
+                  <Stack.Toolbar.Menu key={cat.id} title={cat.name}>
+                    <Stack.Toolbar.MenuAction
+                      isOn={selectedCategory === cat.id && !selectedSubCategory}
+                      onPress={() => {
+                        setSelectedCategory(cat.id);
+                        setSelectedSubCategory('');
+                      }}
+                    >
+                      {`${t('all') || 'Tất cả'} ${cat.name}`}
+                    </Stack.Toolbar.MenuAction>
+                    {(cat.subs || []).map((sub) => (
+                      <Stack.Toolbar.MenuAction
+                        key={sub}
+                        isOn={selectedCategory === cat.id && selectedSubCategory === sub}
+                        onPress={() => {
+                          setSelectedCategory(cat.id);
+                          setSelectedSubCategory(sub);
+                        }}
+                      >
+                        {sub}
+                      </Stack.Toolbar.MenuAction>
+                    ))}
+                  </Stack.Toolbar.Menu>
+                );
+              })}
+            </Stack.Toolbar.Menu>
+          </Stack.Toolbar>
+
+          <Stack.Toolbar placement="right">
+            <Stack.Toolbar.Button
+              separateBackground
+              icon="magnifyingglass"
+              accessibilityLabel="Tìm kiếm"
+              onPress={() => router.push('/search' as any)}
+            />
+            <Stack.Toolbar.Button
+              separateBackground
+              accessibilityLabel="Yêu thích"
+              onPress={() => router.push('/favorites' as any)}
+            >
+              <Stack.Toolbar.Icon sf="heart" />
+              {favoriteCount > 0 && (
+                <Stack.Toolbar.Badge>
+                  {favoriteCount > 99 ? '99+' : String(favoriteCount)}
+                </Stack.Toolbar.Badge>
+              )}
+            </Stack.Toolbar.Button>
+            <Stack.Toolbar.Button
+              separateBackground
+              accessibilityLabel={t('cartTab') || 'Giỏ hàng'}
+              onPress={() => router.push('/cart' as any)}
+            >
+              <Stack.Toolbar.Icon sf="cart" />
+              {cartCount > 0 && (
+                <Stack.Toolbar.Badge>
+                  {cartCount > 99 ? '99+' : String(cartCount)}
+                </Stack.Toolbar.Badge>
+              )}
+            </Stack.Toolbar.Button>
+          </Stack.Toolbar>
+        </>
+      )}
+
+      {/* ── Lớp nền mờ dần đầu trang (iOS & Android) ── */}
+      {Platform.OS === 'ios' ? (
+        <View
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 56 + 24, zIndex: 40 }}
+          pointerEvents="none"
+        >
+          <LinearGradient
+            colors={
+              isDark
+                ? [
+                    'rgba(0,0,0,0.85)',
+                    'rgba(0,0,0,0.72)',
+                    'rgba(0,0,0,0.45)',
+                    'rgba(0,0,0,0.15)',
+                    'rgba(0,0,0,0)',
+                  ]
+                : [
+                    'rgba(250,248,245,0.88)',
+                    'rgba(250,248,245,0.75)',
+                    'rgba(250,248,245,0.45)',
+                    'rgba(250,248,245,0.15)',
+                    'rgba(250,248,245,0)',
+                  ]
+            }
+            locations={[0, 0.40, 0.70, 0.88, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        </View>
+      ) : (
+      /* ── Header cho Android ── */
+      <View style={[styles.header, { paddingTop: insets.top + 8, height: insets.top + 56 }]}>
         <View style={[StyleSheet.absoluteFill, { height: insets.top + 56 + 24 }]} pointerEvents="none">
           <LinearGradient
             colors={
@@ -704,16 +867,33 @@ export default function ProductsScreen() {
             style={StyleSheet.absoluteFill}
           />
         </View>
-        <TouchableOpacity style={styles.headerTitle} onPress={openCategoryModal} activeOpacity={0.7}>
-          <View style={styles.headerDots}>
-            <View style={[styles.dot, { backgroundColor: '#E8A87C' }]} />
-            <View style={[styles.dot, { backgroundColor: '#9A7B4F' }]} />
-            <View style={[styles.dot, { backgroundColor: '#E8A87C' }]} />
-            <View style={[styles.dot, { backgroundColor: '#9A7B4F' }]} />
-          </View>
-          <Text style={styles.headerTitleText}>{t('categories')}</Text>
-          <Ionicons name="chevron-down" size={16} color={Colors.textPrimary} style={{ marginLeft: 4 }} />
-        </TouchableOpacity>
+        {/* Cụm tiêu đề Danh mục dạng Pill nổi chuẩn Material 3 trên Android — giữ hiển thị khi mở menu */}
+        {(() => {
+          const activeParent = categories.find((c) => c.id === selectedCategory);
+          const triggerLabel =
+            selectedSubCategory ||
+            (selectedCategory && selectedCategory !== 'all' && activeParent?.name) ||
+            t('categories');
+          return (
+            <ScalePressable
+              onPress={modalVisible ? () => closeCategoryModal() : openCategoryModal}
+              activeScale={0.95}
+              style={{ maxWidth: SCREEN_WIDTH - 188 }}
+            >
+              <View style={styles.categoryGlassPill}>
+                <Text style={styles.headerTitleText} numberOfLines={1} ellipsizeMode="tail">
+                  {triggerLabel}
+                </Text>
+                <Ionicons
+                  name={modalVisible ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color={Colors.textPrimary}
+                  style={{ marginLeft: 6 }}
+                />
+              </View>
+            </ScalePressable>
+          );
+        })()}
 
         <LiquidGlassContainerView spacing={20} style={styles.headerActions}>
           <BlurButton
@@ -756,6 +936,7 @@ export default function ProductsScreen() {
           </BlurButton>
         </LiquidGlassContainerView>
       </View>
+      )}
 
       {/* ── Product FlatList dạng lưới 2 cột card dọc chuẩn trang chủ ── */}
       <FlatList
@@ -929,12 +1110,13 @@ export default function ProductsScreen() {
         }
       />
 
-      {/* ── Modal: Toàn bộ danh mục dạng Bottom Sheet có Animation UX mượt mà ── */}
+      {/* ── Android Material 3 Cascading Dropdown Menu: Danh mục cha & Submenu xếp tầng bên phải ── */}
       <Modal
         visible={modalVisible}
         transparent
+        statusBarTranslucent
         animationType="none"
-        onRequestClose={() => closeCategoryModal()}
+        onRequestClose={() => (expandedParentCat ? closeSubMenu() : closeCategoryModal())}
       >
         <Animated.View style={[modalStyles.backdrop, { opacity: backdropAnim }]}>
           <TouchableOpacity
@@ -942,100 +1124,207 @@ export default function ProductsScreen() {
             activeOpacity={1}
             onPress={() => closeCategoryModal()}
           />
-          <Animated.View
-            style={[
-              modalStyles.sheet,
-              {
-                paddingBottom: Math.max(insets.bottom, 16) + 12,
-                transform: [{ translateY: sheetTranslateY }, { scale: sheetScale }],
-              },
-            ]}
-          >
-            {/* Thanh kéo nhỏ (Handle bar) */}
-            <View style={modalStyles.handle} />
 
-            <View style={modalStyles.header}>
-              <Text style={modalStyles.title}>{t('categories')}</Text>
-              <ScalePressable
-                onPress={() => closeCategoryModal()}
-                style={modalStyles.closeBtn}
-                activeScale={0.9}
-              >
-                <Ionicons name="close" size={18} color="#2B2928" />
-              </ScalePressable>
-            </View>
+          {(() => {
+            const dropdownTop = insets.top + 56 + 6;
+            const maxPrimaryHeight = Math.min(440, SCREEN_HEIGHT - dropdownTop - insets.bottom - 108);
+            const subItemCount = expandedParentCat ? (expandedParentCat.subs?.length || 0) + 1 : 0;
+            const estimatedSubHeight = Math.min(280, subItemCount * M3_ROW_HEIGHT + 16);
+            const rawSubTop = dropdownTop + 8 + expandedRowIndex * M3_ROW_HEIGHT - primaryScrollY;
+            const minSubTop = dropdownTop + 4;
+            const maxSubTop = Math.max(
+              minSubTop,
+              SCREEN_HEIGHT - insets.bottom - 102 - estimatedSubHeight
+            );
+            const subMenuTop = Math.max(minSubTop, Math.min(rawSubTop, maxSubTop));
 
-            <View style={modalStyles.grid}>
-              {allCatsWithAll.map(cat => {
-                const emoji = CATEGORY_EMOJI[cat.id] || '📦';
-                const bg = CATEGORY_BG[cat.id] || '#F3ECE3';
-                const isSelected = selectedCategory === cat.id;
-                return (
+            return (
+              <>
+                {/* Menu cấp 1 — thả ngay dưới nút Pill */}
+                <Animated.View
+                  style={[
+                    modalStyles.popoverAnchor,
+                    {
+                      top: dropdownTop,
+                      opacity: backdropAnim,
+                      transformOrigin: 'top left',
+                      transform: [{ scale: sheetScale }],
+                    },
+                  ]}
+                >
+                  <View style={modalStyles.popoverCard}>
+                    <ScrollView
+                      showsVerticalScrollIndicator={false}
+                      bounces={false}
+                      style={[modalStyles.popoverScroll, { maxHeight: maxPrimaryHeight }]}
+                      onScroll={(e) => setPrimaryScrollY(e.nativeEvent.contentOffset.y)}
+                      scrollEventThrottle={16}
+                    >
+                      {allCatsWithAll.map((cat, idx) => {
+                        const hasSubs = Boolean(cat.id !== 'all' && cat.subs && cat.subs.length > 0);
+                        const isSelected = selectedCategory === cat.id;
+                        const isExpanded = expandedParentCat?.id === cat.id;
+
+                        return (
+                          <React.Fragment key={cat.id}>
+                            <TouchableOpacity
+                              style={[
+                                modalStyles.menuRow,
+                                isExpanded && modalStyles.menuRowExpanded,
+                              ]}
+                              activeOpacity={0.7}
+                              onPress={() => {
+                                if (hasSubs) {
+                                  openSubMenu(cat, idx);
+                                } else {
+                                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                                  closeCategoryModal(() => {
+                                    setSelectedCategory(cat.id);
+                                    setSelectedSubCategory('');
+                                  });
+                                }
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  modalStyles.menuRowText,
+                                  (isSelected || isExpanded) && modalStyles.menuRowTextActive,
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {cat.name}
+                              </Text>
+                              {isSelected && !hasSubs && (
+                                <Ionicons name="checkmark" size={17} color="#9C7156" />
+                              )}
+                              {hasSubs && (
+                                <View style={modalStyles.menuRightGroup}>
+                                  {isSelected && !isExpanded && (
+                                    <Ionicons name="checkmark" size={15} color="#9C7156" style={{ marginRight: 4 }} />
+                                  )}
+                                  <Ionicons
+                                    name="chevron-forward"
+                                    size={15}
+                                    color={
+                                      isExpanded
+                                        ? Colors.textPrimary
+                                        : isDark
+                                        ? 'rgba(255,255,255,0.55)'
+                                        : 'rgba(43,41,40,0.5)'
+                                    }
+                                  />
+                                </View>
+                              )}
+                            </TouchableOpacity>
+                            {idx === 0 && <View style={modalStyles.menuDivider} />}
+                          </React.Fragment>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                </Animated.View>
+
+                {/* Menu cấp 2 — xếp tầng nổi bên phải, căn ngang hàng danh mục cha đang chọn */}
+                {expandedParentCat && (
                   <Animated.View
-                    key={cat.id}
                     style={[
-                      modalStyles.item,
+                      modalStyles.subMenuAnchor,
                       {
-                        opacity: itemsAnim,
+                        top: subMenuTop,
+                        opacity: subMenuAnim,
+                        transformOrigin: 'top left',
                         transform: [
                           {
-                            translateY: itemsAnim.interpolate({
+                            scale: subMenuAnim.interpolate({
                               inputRange: [0, 1],
-                              outputRange: [16, 0],
+                              outputRange: [0.92, 1],
                             }),
                           },
                           {
-                            scale: itemsAnim.interpolate({
+                            translateX: subMenuAnim.interpolate({
                               inputRange: [0, 1],
-                              outputRange: [0.92, 1],
+                              outputRange: [-8, 0],
                             }),
                           },
                         ],
                       },
                     ]}
                   >
-                    <ScalePressable
-                      style={{ alignItems: 'center' }}
-                      onPress={() => {
-                        closeCategoryModal(() => {
-                          setSelectedCategory(cat.id);
-                          setSelectedSubCategory('');
-                        });
-                      }}
-                      activeScale={0.92}
-                    >
-                      <View
-                        style={[
-                          modalStyles.circle,
-                          { backgroundColor: bg },
-                          isSelected ? modalStyles.circleActive : modalStyles.circleInactive,
-                        ]}
+                    <View style={modalStyles.subMenuCard}>
+                      <ScrollView
+                        showsVerticalScrollIndicator={false}
+                        bounces={false}
+                        style={modalStyles.subMenuScroll}
                       >
-                        {cat.imageUrl ? (
-                          <Image source={{ uri: cat.imageUrl }} style={modalStyles.circleImg} contentFit="cover" />
-                        ) : (
-                          <Text style={{ fontSize: 24 }}>{emoji}</Text>
-                        )}
-                      </View>
-                      <Text
-                        style={[
-                          modalStyles.label,
-                          {
-                            color: isSelected ? '#9C7156' : '#6E665D',
-                            fontWeight: isSelected ? '700' : '500',
-                          },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {cat.name}
-                      </Text>
-                      {isSelected && <View style={modalStyles.activeIndicator} />}
-                    </ScalePressable>
+                        {/* Mục chọn tất cả trong danh mục cha */}
+                        <TouchableOpacity
+                          style={modalStyles.subRow}
+                          activeOpacity={0.7}
+                          onPress={() => {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                            const parentId = expandedParentCat.id;
+                            closeCategoryModal(() => {
+                              setSelectedCategory(parentId);
+                              setSelectedSubCategory('');
+                            });
+                          }}
+                        >
+                          <Text
+                            style={[
+                              modalStyles.subRowText,
+                              selectedCategory === expandedParentCat.id &&
+                                !selectedSubCategory &&
+                                modalStyles.menuRowTextActive,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {t('all') || 'Tất cả'} {expandedParentCat.name}
+                          </Text>
+                          {selectedCategory === expandedParentCat.id && !selectedSubCategory && (
+                            <Ionicons name="checkmark" size={16} color="#9C7156" />
+                          )}
+                        </TouchableOpacity>
+
+                        {/* Danh sách các danh mục con */}
+                        {(expandedParentCat.subs || []).map((sub) => {
+                          const isSubActive =
+                            selectedCategory === expandedParentCat.id && selectedSubCategory === sub;
+                          return (
+                            <TouchableOpacity
+                              key={sub}
+                              style={modalStyles.subRow}
+                              activeOpacity={0.7}
+                              onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                                const parentId = expandedParentCat.id;
+                                closeCategoryModal(() => {
+                                  setSelectedCategory(parentId);
+                                  setSelectedSubCategory(sub);
+                                });
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  modalStyles.subRowText,
+                                  isSubActive && modalStyles.menuRowTextActive,
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {sub}
+                              </Text>
+                              {isSubActive && (
+                                <Ionicons name="checkmark" size={16} color="#9C7156" />
+                              )}
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                    </View>
                   </Animated.View>
-                );
-              })}
-            </View>
-          </Animated.View>
+                )}
+              </>
+            );
+          })()}
         </Animated.View>
       </Modal>
 
@@ -1085,7 +1374,7 @@ export default function ProductsScreen() {
             {/* 1. Khoảng giá với thanh Progress Range Slider */}
             <View style={filterModalStyles.section}>
               <View style={filterModalStyles.sectionHeader}>
-                <Ionicons name="pricetag-outline" size={15} color="#9C7156" />
+                <Ionicons name="pricetag" size={15} color="#9C7156" />
                 <Text style={filterModalStyles.sectionTitle}>{t('priceRangeSection')}</Text>
               </View>
               <PriceRangeSlider
@@ -1104,7 +1393,7 @@ export default function ProductsScreen() {
             {/* 2. Ưu đãi & Kiểu loại */}
             <View style={filterModalStyles.section}>
               <View style={filterModalStyles.sectionHeader}>
-                <Ionicons name="sparkles-outline" size={15} color="#9C7156" />
+                <Ionicons name="ticket" size={15} color="#9C7156" />
                 <Text style={filterModalStyles.sectionTitle}>{t('filterOffersSection')}</Text>
               </View>
               <View style={filterModalStyles.chipsGrid}>
@@ -1120,13 +1409,18 @@ export default function ProductsScreen() {
                   ]}
                 >
                   {tempSaleOnly && <View style={filterModalStyles.pillActiveDot} />}
+                  <Ionicons
+                    name="pricetag"
+                    size={14}
+                    color={tempSaleOnly ? '#9C7156' : isDark ? '#E8CCB2' : '#7C5332'}
+                  />
                   <Text
                     style={[
                       filterModalStyles.filterPillText,
                       tempSaleOnly && filterModalStyles.filterPillTextActive,
                     ]}
                   >
-                    🏷️ {t('filterSaleOnly')}
+                    {t('filterSaleOnly')}
                   </Text>
                 </TouchableOpacity>
 
@@ -1142,13 +1436,18 @@ export default function ProductsScreen() {
                   ]}
                 >
                   {tempComboOnly && <View style={filterModalStyles.pillActiveDot} />}
+                  <Ionicons
+                    name="gift"
+                    size={14}
+                    color={tempComboOnly ? '#9C7156' : isDark ? '#E8CCB2' : '#7C5332'}
+                  />
                   <Text
                     style={[
                       filterModalStyles.filterPillText,
                       tempComboOnly && filterModalStyles.filterPillTextActive,
                     ]}
                   >
-                    🎁 {t('filterComboOnly')}
+                    {t('filterComboOnly')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1157,7 +1456,7 @@ export default function ProductsScreen() {
             {/* 3. Tình trạng hàng */}
             <View style={filterModalStyles.section}>
               <View style={filterModalStyles.sectionHeader}>
-                <Ionicons name="cube-outline" size={15} color="#9C7156" />
+                <Ionicons name="cube" size={15} color="#9C7156" />
                 <Text style={filterModalStyles.sectionTitle}>{t('stockSection')}</Text>
               </View>
               <View style={filterModalStyles.chipsGrid}>
@@ -1195,13 +1494,18 @@ export default function ProductsScreen() {
                   ]}
                 >
                   {tempInStockOnly && <View style={filterModalStyles.pillActiveDot} />}
+                  <Ionicons
+                    name="cube"
+                    size={14}
+                    color={tempInStockOnly ? '#9C7156' : isDark ? '#E8CCB2' : '#7C5332'}
+                  />
                   <Text
                     style={[
                       filterModalStyles.filterPillText,
                       tempInStockOnly && filterModalStyles.filterPillTextActive,
                     ]}
                   >
-                    📦 {t('filterInStockOnly')}
+                    {t('filterInStockOnly')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1210,7 +1514,7 @@ export default function ProductsScreen() {
             {/* 4. Sắp xếp hiển thị */}
             <View style={filterModalStyles.section}>
               <View style={filterModalStyles.sectionHeader}>
-                <Ionicons name="swap-vertical-outline" size={15} color="#9C7156" />
+                <Ionicons name="swap-vertical" size={15} color="#9C7156" />
                 <Text style={filterModalStyles.sectionTitle}>{t('sortSection')}</Text>
               </View>
               <View style={filterModalStyles.chipsGrid}>
@@ -1285,30 +1589,26 @@ const getStyles = (Colors: any, isDark: boolean) =>
       paddingBottom: Platform.OS === 'android' ? 8 : 4,
       backgroundColor: 'transparent',
     },
-    headerTitle: {
+    categoryGlassPill: {
       flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    headerDots: {
-      width: 22,
-      height: 22,
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 3,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    dot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
+      height: 44,
+      paddingHorizontal: 18,
+      borderRadius: 22,
+      backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: isDark ? 0.35 : 0.08,
+      shadowRadius: 8,
+      elevation: 4,
     },
     headerTitleText: {
-      fontSize: 24,
-      fontWeight: '800',
+      fontSize: 17,
+      fontWeight: '700',
       color: Colors.textPrimary,
-      letterSpacing: -0.3,
+      letterSpacing: -0.2,
+      flexShrink: 1,
     },
     headerActions: {
       flexDirection: 'row',
@@ -1316,9 +1616,9 @@ const getStyles = (Colors: any, isDark: boolean) =>
       gap: 12,
     },
     iconBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       alignItems: 'center',
       justifyContent: 'center',
       position: 'relative',
@@ -1328,30 +1628,26 @@ const getStyles = (Colors: any, isDark: boolean) =>
     },
     notificationBadge: {
       position: 'absolute',
-      top: 0,
-      right: 0,
+      top: -1,
+      right: -1,
       backgroundColor: '#9C7156',
-      minWidth: 16,
-      height: 16,
-      borderRadius: 8,
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 3,
-      borderWidth: 1.5,
-      borderColor: isDark ? '#121212' : '#FAF8F5',
+      paddingHorizontal: 4,
       zIndex: 99,
     },
     notificationBadgeText: {
       color: '#FFFFFF',
-      fontSize: 10,
-      fontWeight: '800',
+      fontSize: 10.5,
+      fontWeight: '700',
     },
     badge: {
       backgroundColor: '#9C7156',
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1.5,
-      borderColor: '#FFFFFF',
     },
 
     // Bubbles
@@ -1586,111 +1882,93 @@ const getModalStyles = (Colors: any, isDark: boolean) =>
   StyleSheet.create({
     backdrop: {
       flex: 1,
-      backgroundColor: 'rgba(0, 0, 0, 0.6)',
-      justifyContent: 'flex-end',
+      backgroundColor: 'transparent',
     },
-    sheet: {
-      backgroundColor: isDark ? (Colors.cardBackground || '#1E1E1E') : '#FAF8F5',
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      paddingTop: 10,
+    popoverAnchor: {
+      position: 'absolute',
+      left: 16,
+      width: M3_PRIMARY_WIDTH,
+      zIndex: 10,
+    },
+    popoverCard: {
+      borderRadius: 12,
+      backgroundColor: isDark ? '#1C1B1A' : '#F2EFEA',
       shadowColor: '#000000',
-      shadowOffset: { width: 0, height: -4 },
-      shadowOpacity: isDark ? 0 : 0.1,
-      shadowRadius: 10,
-      elevation: isDark ? 0 : 10,
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: isDark ? 0.5 : 0.16,
+      shadowRadius: 18,
+      elevation: 10,
+      overflow: 'hidden',
     },
-    handle: {
-      width: 36,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: isDark ? '#3A3A3A' : '#D8CFBF',
-      alignSelf: 'center',
-      marginBottom: 8,
+    popoverScroll: {
+      paddingVertical: 8,
     },
-    header: {
+    menuRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: 20,
-      paddingVertical: 10,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: isDark ? '#2A2A2A' : '#E8E1D8',
+      height: M3_ROW_HEIGHT,
+      paddingHorizontal: 16,
+      marginHorizontal: 6,
+      borderRadius: 8,
     },
-    title: {
-      fontSize: 17,
-      fontWeight: '700',
+    menuRowExpanded: {
+      backgroundColor: isDark ? '#2E2B28' : '#E2DDD5',
+    },
+    menuRowText: {
+      flex: 1,
+      fontSize: 15.5,
+      fontWeight: '500',
       color: Colors.textPrimary,
+      marginRight: 8,
     },
-    closeBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: isDark ? '#2C2C2C' : '#FFFFFF',
-      borderWidth: isDark ? 0 : 1,
-      borderColor: isDark ? 'transparent' : '#E8E1D8',
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#000000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: isDark ? 0 : 0.04,
-      shadowRadius: 2,
-      elevation: isDark ? 0 : 1,
+    menuRowTextActive: {
+      fontWeight: '600',
+      color: isDark ? '#E8CCB2' : '#2B2928',
     },
-    grid: {
+    menuRightGroup: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      paddingHorizontal: 12,
-      paddingTop: 16,
-      paddingBottom: 4,
-    },
-    item: {
-      width: (SCREEN_WIDTH - 24) / 4,
       alignItems: 'center',
-      marginBottom: 14,
     },
-    circle: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      alignItems: 'center',
-      justifyContent: 'center',
+    menuDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(43, 41, 40, 0.10)',
+      marginHorizontal: 12,
+      marginVertical: 4,
+    },
+    subMenuAnchor: {
+      position: 'absolute',
+      left: M3_SUB_LEFT,
+      width: M3_SUB_WIDTH,
+      zIndex: 20,
+    },
+    subMenuCard: {
+      borderRadius: 12,
+      backgroundColor: isDark ? '#242220' : '#F7F5F0',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: isDark ? 0.55 : 0.18,
+      shadowRadius: 20,
+      elevation: 16,
       overflow: 'hidden',
     },
-    circleInactive: {
-      borderWidth: 1.5,
-      borderColor: '#E8E1D8',
-      backgroundColor: '#FAF8F5',
+    subMenuScroll: {
+      maxHeight: 280,
+      paddingVertical: 8,
     },
-    circleActive: {
-      borderWidth: 2,
-      borderColor: '#9C7156',
-      backgroundColor: '#FFFFFF',
-      shadowColor: '#9C7156',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.22,
-      shadowRadius: 5,
-      elevation: 3,
+    subRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      height: M3_ROW_HEIGHT,
+      paddingHorizontal: 16,
     },
-    circleImg: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
-    },
-    label: {
-      fontSize: 11,
-      color: isDark ? '#B0B0B0' : '#6E665D',
-      textAlign: 'center',
-      marginTop: 5,
-      lineHeight: 14,
-      paddingHorizontal: 4,
-    },
-    activeIndicator: {
-      width: 12,
-      height: 2,
-      borderRadius: 1,
-      backgroundColor: '#9C7156',
-      marginTop: 2,
+    subRowText: {
+      flex: 1,
+      fontSize: 15.5,
+      fontWeight: '500',
+      color: Colors.textPrimary,
+      marginRight: 8,
     },
   });
 

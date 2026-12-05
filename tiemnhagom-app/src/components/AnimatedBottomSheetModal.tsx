@@ -9,6 +9,8 @@ import {
   StyleProp,
   ViewStyle,
   KeyboardAvoidingView,
+  Keyboard,
+  Dimensions,
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,9 +44,35 @@ export const AnimatedBottomSheetModal: React.FC<AnimatedBottomSheetModalProps> =
   const isDark = Colors.cardBackground !== '#FFFFFF';
   const styles = getStyles(Colors, isDark);
   const [isRendered, setIsRendered] = useState(visible);
+  const [androidKeyboardHeight, setAndroidKeyboardHeight] = useState(0);
   const backdropAnim = useRef(new Animated.Value(0)).current;
   const sheetTranslateY = useRef(new Animated.Value(360)).current;
   const sheetScale = useRef(new Animated.Value(0.96)).current;
+
+  // Trên Android (edge-to-edge / Modal statusBarTranslucent), KeyboardAvoidingView
+  // thường không tự đẩy sheet lên → lắng nghe chiều cao bàn phím trực tiếp để đẩy sheet lên trên bàn phím
+  useEffect(() => {
+    if (!avoidKeyboard || Platform.OS !== 'android') return;
+
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      const h = e?.endCoordinates?.height || 0;
+      setAndroidKeyboardHeight(h);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setAndroidKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [avoidKeyboard]);
+
+  useEffect(() => {
+    if (!visible) {
+      setAndroidKeyboardHeight(0);
+    }
+  }, [visible]);
 
   useEffect(() => {
     if (visible) {
@@ -122,13 +150,26 @@ export const AnimatedBottomSheetModal: React.FC<AnimatedBottomSheetModalProps> =
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             keyboardVerticalOffset={0}
-            style={{ width: '100%', justifyContent: 'flex-end' }}
+            style={{
+              width: '100%',
+              justifyContent: 'flex-end',
+              paddingBottom: Platform.OS === 'android' ? androidKeyboardHeight : 0,
+            }}
           >
             <Animated.View
               style={[
                 styles.sheet,
                 {
-                  paddingBottom: insets.bottom > 0 ? insets.bottom : 12,
+                  maxHeight:
+                    Platform.OS === 'android' && androidKeyboardHeight > 0
+                      ? Dimensions.get('window').height - androidKeyboardHeight - insets.top - 16
+                      : Dimensions.get('window').height - insets.top - 24,
+                  paddingBottom:
+                    Platform.OS === 'android' && androidKeyboardHeight > 0
+                      ? 12
+                      : insets.bottom > 0
+                      ? insets.bottom
+                      : 12,
                   transform: [{ translateY: sheetTranslateY }, { scale: sheetScale }],
                 },
                 contentStyle,

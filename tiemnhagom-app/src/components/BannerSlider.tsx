@@ -2,17 +2,22 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
+  Text,
   ScrollView,
   StyleSheet,
   Dimensions,
+  useWindowDimensions,
   TouchableOpacity,
   Animated,
+  Easing,
   NativeSyntheticEvent,
   NativeScrollEvent,
   AppState,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useFocusEffect, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,20 +28,97 @@ import { LiquidGlass } from './LiquidGlass';
 import { ScalePressable } from './ScalePressable';
 import { BlurButton } from './BlurButton';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { width: INITIAL_WIDTH, height: INITIAL_HEIGHT } = Dimensions.get('window');
 
-// Chiều cao banner full màn hình chuẩn theo giao diện mobile web (chiếm trọn khung nhìn)
-export const HERO_BANNER_HEIGHT = Math.min(SCREEN_HEIGHT * 0.82, 680);
+// Phần bù 24px trùng với marginTop: -24 của mainContentSheet để banner/video phủ kín 100% toàn màn hình (cả tỷ lệ iPhone & 9:16)
+export const HERO_BANNER_OVERLAP = 24;
+export const HERO_BANNER_HEIGHT = INITIAL_HEIGHT + HERO_BANNER_OVERLAP;
 
 const localFallbackVideo = require('../../assets/videos/video_banner_xmas.mp4');
 
+// Dot chuyển trạng thái mượt bằng spring animation độc lập (không ảnh hưởng native scrollX 60-120fps)
+const BannerDot = React.memo(({ isActive, onPress }: { isActive: boolean; onPress: () => void }) => {
+  const anim = useRef(new Animated.Value(isActive ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.spring(anim, {
+      toValue: isActive ? 1 : 0,
+      stiffness: 260,
+      damping: 24,
+      mass: 0.75,
+      useNativeDriver: false,
+    }).start();
+  }, [isActive, anim]);
+
+  const width = anim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [7, 24],
+  });
+
+  const opacity = anim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.45, 1],
+  });
+
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.7}
+      hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+    >
+      <Animated.View style={[styles.dotBase, { width, opacity }]} />
+    </TouchableOpacity>
+  );
+});
+
 interface BannerSliderProps {
   onBannerPress?: (slide: BannerSlide) => void;
+  onExplorePress?: () => void;
   scrollY?: number;
+  containerHeight?: number;
 }
 
-export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrollY }) => {
+export const BannerSlider: React.FC<BannerSliderProps> = ({
+  onBannerPress,
+  onExplorePress,
+  scrollY,
+  containerHeight,
+}) => {
+  const { width: SCREEN_WIDTH, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // Dùng containerHeight đo thực tế từ viewport (khớp 100% cả Android 9:16 và iPhone)
+  const bannerHeight = containerHeight || (windowHeight + HERO_BANNER_OVERLAP);
+  // Đặt cụm nút điều khiển & nút Khám phá sát gọn phía trên thanh Bottom Tab Bar
+  // Android: viewport kết thúc ngay trên Bottom Tab Bar -> chỉ cần bù HERO_BANNER_OVERLAP + 14px
+  // iOS: NativeTabs nổi phía trên viewport -> cộng insets.bottom + 64px
+  const controlsBottom =
+    Platform.OS === 'android'
+      ? HERO_BANNER_OVERLAP + 14
+      : HERO_BANNER_OVERLAP + Math.max(insets.bottom, 16) + 64;
   const { t } = useSettings();
+
+  // Hiệu ứng nhấp nhô nhẹ cho mũi tên "Khám phá" (100% Native Driver)
+  const exploreBounce = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loopAnim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(exploreBounce, {
+          toValue: 3.5,
+          duration: 800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(exploreBounce, {
+          toValue: 0,
+          duration: 800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loopAnim.start();
+    return () => loopAnim.stop();
+  }, [exploreBounce]);
   const pathname = usePathname();
   const [slides, setSlides] = useState<BannerSlide[]>([]);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
@@ -67,8 +149,16 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
     }
   });
 
-  // Animated value theo dõi vị trí cuộn x (cho animation mượt mà theo cử chỉ ngón tay)
-  const scrollX = useRef(new Animated.Value(0)).current;
+  // Animated value chạy 100% Native Driver (60-120fps trên UI/GPU thread) cho hiệu ứng mờ dần (crossfade)
+  const scrollX = useRef(new Animated.Value(INITIAL_WIDTH)).current;
+  const isDraggingRef = useRef(false);
+  const loopResetTimer = useRef<any>(null);
+
+  // Mảng lặp vô tận: [ảnh cuối, ...slides, ảnh đầu] khi có từ 2 ảnh trở lên
+  const isLooping = slides.length > 1;
+  const loopSlides: BannerSlide[] = isLooping
+    ? [slides[slides.length - 1], ...slides, slides[0]]
+    : slides;
 
   // Nạp cấu hình Banner và Video trực tiếp từ Firestore (settings/banners)
   useEffect(() => {
@@ -129,19 +219,58 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
       clearInterval(autoPlayTimer.current);
       autoPlayTimer.current = null;
     }
+    if (loopResetTimer.current) {
+      clearTimeout(loopResetTimer.current);
+      loopResetTimer.current = null;
+    }
   };
+
+  const snapToLoopIndex = useCallback(
+    (realIndex: number) => {
+      const targetX = (realIndex + 1) * SCREEN_WIDTH;
+      scrollViewRef.current?.scrollTo({ x: targetX, animated: false });
+      scrollX.setValue(targetX);
+      currentIndexRef.current = realIndex;
+      setActiveIndex(realIndex);
+    },
+    [SCREEN_WIDTH, scrollX]
+  );
 
   const startAutoPlay = () => {
     stopAutoPlay();
     if (slides.length > 1 && bannerMode === 'image') {
       autoPlayTimer.current = setInterval(() => {
-        const next = (currentIndexRef.current + 1) % slides.length;
-        currentIndexRef.current = next;
-        setActiveIndex(next);
-        scrollViewRef.current?.scrollTo({ x: next * SCREEN_WIDTH, animated: true });
+        const currentReal = currentIndexRef.current;
+        const nextReal = (currentReal + 1) % slides.length;
+        const targetLoopIdx = currentReal === slides.length - 1 ? slides.length + 1 : nextReal + 1;
+        currentIndexRef.current = nextReal;
+        setActiveIndex(nextReal);
+        scrollViewRef.current?.scrollTo({ x: targetLoopIdx * SCREEN_WIDTH, animated: true });
+
+        // Nếu vừa trượt từ ảnh cuối sang bản sao ảnh đầu -> âm thầm đưa về vị trí thật (index 1)
+        if (targetLoopIdx === slides.length + 1) {
+          loopResetTimer.current = setTimeout(() => {
+            scrollViewRef.current?.scrollTo({ x: SCREEN_WIDTH, animated: false });
+            scrollX.setValue(SCREEN_WIDTH);
+          }, 420);
+        }
       }, 4500);
     }
   };
+
+  // Đặt vị trí ban đầu ở slide thật đầu tiên (loop index 1) khi nạp ảnh hoặc chuyển sang chế độ Ảnh
+  useEffect(() => {
+    if (bannerMode === 'image' && slides.length > 1) {
+      const targetX = (currentIndexRef.current + 1) * SCREEN_WIDTH;
+      scrollX.setValue(targetX);
+      const raf = requestAnimationFrame(() => {
+        scrollViewRef.current?.scrollTo({ x: targetX, animated: false });
+      });
+      return () => cancelAnimationFrame(raf);
+    } else if (bannerMode === 'image' && slides.length === 1) {
+      scrollX.setValue(0);
+    }
+  }, [bannerMode, slides.length, SCREEN_WIDTH, scrollX]);
 
   // Tự động chuyển slide khi ở chế độ 'image'
   useEffect(() => {
@@ -299,10 +428,24 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
   };
 
   const onMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
-    if (idx >= 0 && idx < slides.length) {
-      setActiveIndex(idx);
-      currentIndexRef.current = idx;
+    isDraggingRef.current = false;
+    const loopIdx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+
+    if (isLooping) {
+      if (loopIdx <= 0) {
+        // Đã lướt qua bên trái ảnh đầu -> quay vòng mượt về ảnh cuối
+        snapToLoopIndex(slides.length - 1);
+      } else if (loopIdx >= slides.length + 1) {
+        // Đã lướt hết ảnh cuối -> quay vòng mượt về ảnh đầu tiên
+        snapToLoopIndex(0);
+      } else {
+        const realIdx = loopIdx - 1;
+        setActiveIndex(realIdx);
+        currentIndexRef.current = realIdx;
+      }
+    } else if (loopIdx >= 0 && loopIdx < slides.length) {
+      setActiveIndex(loopIdx);
+      currentIndexRef.current = loopIdx;
     }
     startAutoPlay();
   };
@@ -310,12 +453,13 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
   const handleDotPress = (index: number) => {
     setActiveIndex(index);
     currentIndexRef.current = index;
-    scrollViewRef.current?.scrollTo({ x: index * SCREEN_WIDTH, animated: true });
+    const targetLoopIdx = isLooping ? index + 1 : index;
+    scrollViewRef.current?.scrollTo({ x: targetLoopIdx * SCREEN_WIDTH, animated: true });
     startAutoPlay();
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { width: SCREEN_WIDTH, height: bannerHeight }]}>
       {/* ================= 0. LỚP VIDEO BANNER CHẠY LOOP (MẶC ĐỊNH) ================= */}
       {bannerMode === 'video' && (
         <View
@@ -344,7 +488,7 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
         </View>
       )}
 
-      {/* ================= 1. LỚP ẢNH XẾP CHỒNG CROSSFADE LAYER ================= */}
+      {/* ================= 1. LỚP ẢNH CROSSFADE MỜ DẦN (CHẠY 100% NATIVE DRIVER 60-120FPS) ================= */}
       {bannerMode === 'image' && (
         <View
           style={[
@@ -355,68 +499,73 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
           ]}
           pointerEvents="none"
         >
-        {slides.map((item, index) => {
-          const bannerSource =
-            item.mobileImageUrl && item.mobileImageUrl.trim() !== ''
-              ? item.mobileImageUrl
-              : item.imageUrl;
+          {slides.map((item, index) => {
+            const bannerSource =
+              item.mobileImageUrl && item.mobileImageUrl.trim() !== ''
+                ? item.mobileImageUrl
+                : item.imageUrl;
 
-          let opacity: Animated.AnimatedInterpolation<number>;
-          if (slides.length <= 1) {
-            opacity = new Animated.Value(1) as any;
-          } else if (index === 0) {
-            opacity = scrollX.interpolate({
-              inputRange: [0, SCREEN_WIDTH, SCREEN_WIDTH * 1.01],
-              outputRange: [1, 1, 0],
-              extrapolate: 'clamp',
-            });
-          } else if (index === slides.length - 1) {
-            opacity = scrollX.interpolate({
-              inputRange: [(index - 1) * SCREEN_WIDTH, index * SCREEN_WIDTH],
-              outputRange: [0, 1],
-              extrapolate: 'clamp',
-            });
-          } else {
-            opacity = scrollX.interpolate({
-              inputRange: [
-                (index - 1) * SCREEN_WIDTH,
-                index * SCREEN_WIDTH,
-                (index + 1) * SCREEN_WIDTH,
-                (index + 1.01) * SCREEN_WIDTH,
-              ],
-              outputRange: [0, 1, 1, 0],
-              extrapolate: 'clamp',
-            });
-          }
+            const n = slides.length;
+            let opacity: Animated.AnimatedInterpolation<number> | number = 1;
 
-          return (
-            <Animated.View
-              key={item.id || String(index)}
-              style={[
-                StyleSheet.absoluteFill,
-                {
-                  opacity,
-                  zIndex: index,
-                },
-              ]}
-            >
-              <Image
-                source={{ uri: bannerSource }}
-                style={styles.bannerImage}
-                contentFit="cover"
-                priority={index === 0 ? 'high' : 'normal'}
-                cachePolicy="memory-disk"
-                recyclingKey={bannerSource}
-                allowDownscaling={true}
-                decodeFormat={Platform.OS === 'android' ? 'rgb' : 'argb'}
-              />
-            </Animated.View>
-          );
-        })}
+            if (n === 2) {
+              opacity = scrollX.interpolate({
+                inputRange: [0, SCREEN_WIDTH, 2 * SCREEN_WIDTH, 3 * SCREEN_WIDTH],
+                outputRange: index === 0 ? [0, 1, 0, 1] : [1, 0, 1, 0],
+                extrapolate: 'clamp',
+              });
+            } else if (n >= 3) {
+              if (index === 0) {
+                opacity = scrollX.interpolate({
+                  inputRange: [0, SCREEN_WIDTH, 2 * SCREEN_WIDTH, n * SCREEN_WIDTH, (n + 1) * SCREEN_WIDTH],
+                  outputRange: [0, 1, 0, 0, 1],
+                  extrapolate: 'clamp',
+                });
+              } else if (index === n - 1) {
+                opacity = scrollX.interpolate({
+                  inputRange: [0, SCREEN_WIDTH, (n - 1) * SCREEN_WIDTH, n * SCREEN_WIDTH, (n + 1) * SCREEN_WIDTH],
+                  outputRange: [1, 0, 0, 1, 0],
+                  extrapolate: 'clamp',
+                });
+              } else {
+                opacity = scrollX.interpolate({
+                  inputRange: [index * SCREEN_WIDTH, (index + 1) * SCREEN_WIDTH, (index + 2) * SCREEN_WIDTH],
+                  outputRange: [0, 1, 0],
+                  extrapolate: 'clamp',
+                });
+              }
+            }
+
+            return (
+              <Animated.View
+                key={item.id || String(index)}
+                renderToHardwareTextureAndroid={true}
+                style={[
+                  StyleSheet.absoluteFill,
+                  {
+                    opacity,
+                    zIndex: index,
+                  },
+                ]}
+              >
+                <Image
+                  source={{ uri: bannerSource }}
+                  style={styles.bannerImage}
+                  contentFit="cover"
+                  transition={0}
+                  priority={index === 0 ? 'high' : 'normal'}
+                  cachePolicy="memory-disk"
+                  recyclingKey={bannerSource}
+                  allowDownscaling={true}
+                  decodeFormat={Platform.OS === 'android' ? 'rgb' : 'argb'}
+                />
+              </Animated.View>
+            );
+          })}
         </View>
       )}
 
-      {/* ================= 2. LỚP ĐIỀU KHIỂN CỬ CHỈ LƯỚT TAY KHI Ở CHẾ ĐỘ ẢNH ================= */}
+      {/* ================= 2. LỚP CỬ CHỈ LƯỚT TAY NATIVE PAGING (useNativeDriver: true, LẶP VÔ TẬN) ================= */}
       {bannerMode === 'image' && (
         <Animated.ScrollView
           ref={scrollViewRef}
@@ -424,38 +573,54 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
           pagingEnabled
           nestedScrollEnabled={true}
           directionalLockEnabled={true}
-          snapToInterval={SCREEN_WIDTH}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          disableIntervalMomentum={true}
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
           bounces={false}
           overScrollMode="never"
-          onScrollBeginDrag={stopAutoPlay}
+          contentOffset={{ x: isLooping ? SCREEN_WIDTH : 0, y: 0 }}
+          onScrollBeginDrag={() => {
+            isDraggingRef.current = true;
+            stopAutoPlay();
+          }}
           onScrollEndDrag={(e) => {
-            const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
-            if (idx >= 0 && idx < slides.length) {
-              setActiveIndex(idx);
-              currentIndexRef.current = idx;
+            const offsetX = e.nativeEvent.contentOffset.x;
+            const velocityX = e.nativeEvent.velocity?.x ?? 0;
+            const nearestIdx = Math.round(offsetX / SCREEN_WIDTH);
+            // Chỉ xử lý khi ngón tay đã dừng hẳn đúng mép trang (không có quán tính)
+            if (Math.abs(velocityX) < 0.05 && Math.abs(offsetX - nearestIdx * SCREEN_WIDTH) < 2) {
+              if (isLooping) {
+                if (nearestIdx <= 0) snapToLoopIndex(slides.length - 1);
+                else if (nearestIdx >= slides.length + 1) snapToLoopIndex(0);
+                else {
+                  setActiveIndex(nearestIdx - 1);
+                  currentIndexRef.current = nearestIdx - 1;
+                }
+              }
+              setTimeout(() => {
+                isDraggingRef.current = false;
+              }, 80);
+              startAutoPlay();
             }
-            startAutoPlay();
           }}
           onMomentumScrollEnd={onMomentumScrollEnd}
           onScroll={Animated.event(
             [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-            { useNativeDriver: false }
+            { useNativeDriver: true }
           )}
           style={[StyleSheet.absoluteFill, { zIndex: 6 }]}
-          contentContainerStyle={{ width: SCREEN_WIDTH * Math.max(slides.length, 1), height: HERO_BANNER_HEIGHT }}
+          contentContainerStyle={{ width: SCREEN_WIDTH * Math.max(loopSlides.length, 1), height: bannerHeight }}
         >
-          {slides.map((item, index) => (
+          {loopSlides.map((item, loopIdx) => (
             <TouchableOpacity
-              key={item.id || String(index)}
-              style={styles.touchSlide}
-              activeOpacity={0.96}
-              delayPressIn={50}
-              onPress={() => onBannerPress?.(item)}
+              key={`touch_${item.id || 's'}_${loopIdx}`}
+              style={[styles.touchSlide, { width: SCREEN_WIDTH, height: bannerHeight }]}
+              activeOpacity={1}
+              delayPressIn={60}
+              onPress={() => {
+                if (!isDraggingRef.current) {
+                  onBannerPress?.(item);
+                }
+              }}
             />
           ))}
         </Animated.ScrollView>
@@ -465,7 +630,7 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
       {bannerMode === 'video' && (
         <BlurButton
           style={styles.circleBtnInner}
-          containerStyle={styles.circleBtnWrapLeft}
+          containerStyle={[styles.circleBtnWrapLeft, { bottom: controlsBottom }]}
           onPress={toggleMute}
           hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
           accessibilityLabel={isMuted ? (t('unmuteVideo') || 'Bật âm thanh') : (t('muteVideo') || 'Tắt âm thanh')}
@@ -478,57 +643,53 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
         </BlurButton>
       )}
 
-      {/* ================= 4. DẤU CHẤM CHUYỂN SLIDE (Ở GIỮA - KHI Ở CHẾ ĐỘ ẢNH) ================= */}
+      {/* ================= 3B. LỚP PHỦ MỜ ĐÁY NHẸ GIÚP DOT & NÚT KHÁM PHÁ NỔI BẬT ================= */}
+      <LinearGradient
+        colors={['transparent', 'rgba(0,0,0,0.22)', 'rgba(0,0,0,0.52)']}
+        locations={[0, 0.55, 1]}
+        style={[styles.bottomVignette, { height: controlsBottom + 90 }]}
+        pointerEvents="none"
+      />
+
+      {/* ================= 4. DẤU CHẤM CHUYỂN SLIDE (Ở GIỮA - TRÊN NÚT KHÁM PHÁ) ================= */}
       {bannerMode === 'image' && slides.length > 1 && (
-        <View style={styles.dotsWrap}>
-          {slides.map((_, i) => {
-            const width = scrollX.interpolate({
-              inputRange: [
-                (i - 1) * SCREEN_WIDTH,
-                i * SCREEN_WIDTH,
-                (i + 1) * SCREEN_WIDTH,
-              ],
-              outputRange: [7, 24, 7],
-              extrapolate: 'clamp',
-            });
-
-            const opacity = scrollX.interpolate({
-              inputRange: [
-                (i - 1) * SCREEN_WIDTH,
-                i * SCREEN_WIDTH,
-                (i + 1) * SCREEN_WIDTH,
-              ],
-              outputRange: [0.45, 1, 0.45],
-              extrapolate: 'clamp',
-            });
-
-            return (
-              <TouchableOpacity
-                key={i}
-                onPress={() => handleDotPress(i)}
-                activeOpacity={0.7}
-                hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
-              >
-                <Animated.View
-                  style={[
-                    styles.dotBase,
-                    {
-                      width,
-                      opacity,
-                    },
-                  ]}
-                />
-              </TouchableOpacity>
-            );
-          })}
+        <View style={[styles.dotsWrap, { bottom: controlsBottom + 40 }]}>
+          {slides.map((_, i) => (
+            <BannerDot
+              key={i}
+              isActive={i === activeIndex}
+              onPress={() => handleDotPress(i)}
+            />
+          ))}
         </View>
       )}
+
+      {/* ================= 4B. CHỮ "KHÁM PHÁ" Ở TRÊN, MŨI TÊN BÊN DƯỚI (TỐI GIẢN KHÔNG KHUNG) ================= */}
+      <View
+        style={[styles.exploreWrap, { bottom: controlsBottom - 2 }]}
+        pointerEvents="box-none"
+      >
+        <TouchableOpacity
+          style={styles.explorePillBtn}
+          activeOpacity={0.75}
+          onPress={onExplorePress}
+          hitSlop={{ top: 8, bottom: 10, left: 24, right: 24 }}
+          accessibilityLabel={t('exploreHint') || 'Khám phá'}
+        >
+          <Text style={styles.exploreText}>
+            {(t('exploreHint') || 'Khám phá').toUpperCase()}
+          </Text>
+          <Animated.View style={{ transform: [{ translateY: exploreBounce }] }}>
+            <Ionicons name="chevron-down" size={16} color="#FFFFFF" />
+          </Animated.View>
+        </TouchableOpacity>
+      </View>
 
       {/* ================= 5. NÚT TRÒN TẠM DỪNG / TIẾP TỤC (Ở TRÊN NÚT ĐỔI ẢNH/VIDEO) ================= */}
       {bannerMode === 'video' && (
         <BlurButton
           style={styles.circleBtnInner}
-          containerStyle={styles.circleBtnWrapRightTop}
+          containerStyle={[styles.circleBtnWrapRightTop, { bottom: controlsBottom + 50 }]}
           onPress={togglePlayPause}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           accessibilityLabel={
@@ -550,7 +711,7 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
       {hasValidVideo && (
         <BlurButton
           style={styles.circleBtnInner}
-          containerStyle={styles.circleBtnWrapRight}
+          containerStyle={[styles.circleBtnWrapRight, { bottom: controlsBottom }]}
           onPress={handleToggleMode}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           accessibilityLabel={
@@ -572,14 +733,14 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({ onBannerPress, scrol
 
 const styles = StyleSheet.create({
   container: {
-    width: SCREEN_WIDTH,
+    width: INITIAL_WIDTH,
     height: HERO_BANNER_HEIGHT,
     position: 'relative',
     backgroundColor: '#000000',
     overflow: 'hidden',
   },
   touchSlide: {
-    width: SCREEN_WIDTH,
+    width: INITIAL_WIDTH,
     height: HERO_BANNER_HEIGHT,
   },
   bannerImage: {
@@ -618,6 +779,38 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.5,
     shadowRadius: 3,
     elevation: 4,
+  },
+  bottomVignette: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 15,
+  },
+  exploreWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 22,
+  },
+  explorePillBtn: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 2,
+  },
+  exploreText: {
+    color: '#FFFFFF',
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 1.4,
+    textShadowColor: 'rgba(0, 0, 0, 0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
   // Nút tròn âm thanh bên trái (Liquid Glass 40x40 tròn)
   circleBtnWrapLeft: {

@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { CeramicPointIcon } from '../src/components/CeramicPointIcon';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -223,7 +224,7 @@ export default function SendGiftPointsScreen() {
           <Text style={styles.headerTierText}>Hạng {currentTierName}</Text>
           <View style={styles.headerPointsRow}>
             <Text style={styles.headerPointsNum}>{availablePoints}</Text>
-            <Ionicons name="water" size={17} color="#9C7156" style={{ marginLeft: 3 }} />
+            <CeramicPointIcon size={17} color="#9C7156" style={{ marginLeft: 3 }} />
           </View>
         </LiquidGlass>
       </View>
@@ -264,7 +265,7 @@ export default function SendGiftPointsScreen() {
               selectTextOnFocus
               returnKeyType="done"
             />
-            <Ionicons name="water" size={32} color="#9C7156" style={{ marginLeft: 4 }} />
+            <CeramicPointIcon size={30} color="#9C7156" style={{ marginLeft: 4 }} />
           </View>
           <View style={styles.bigPointsUnderline} />
           <Text

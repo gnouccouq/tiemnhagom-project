@@ -153,7 +153,7 @@ window.cancelOrder = async (orderId) => {
     }
 
     try {
-        const functions = getFunctions(db.app);
+        const functions = getFunctions(db.app, 'asia-southeast1');
         const cancelOrderSecure = httpsCallable(functions, 'cancelOrderSecure');
         await cancelOrderSecure({ orderId: orderId });
         
@@ -1938,7 +1938,7 @@ window.repayVNPay = async (orderId, amount) => {
         btn.innerHTML = 'Đang tạo link...';
     }
     try {
-        const functions = getFunctions(db.app);
+        const functions = getFunctions(db.app, 'asia-southeast1');
         const createVNPayUrl = httpsCallable(functions, 'createVNPayUrl');
         const result = await createVNPayUrl({
             orderId: orderId,

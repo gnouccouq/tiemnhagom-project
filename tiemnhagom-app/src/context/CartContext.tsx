@@ -321,8 +321,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [currentUid]);
 
+  // Tham chiếu đồng bộ tức thì giỏ hàng mới nhất để các lệnh addToCart liên tiếp (như Phối bộ gốm) không bị ghi đè state cũ
+  const cartItemsRef = useRef<CartItem[]>([]);
+  cartItemsRef.current = cart;
+
   // Hàm trung gian cập nhật State, lưu AsyncStorage và đẩy Realtime lên Firestore
   const saveCartState = async (nextCart: CartItem[]) => {
+    cartItemsRef.current = nextCart;
     setCart(nextCart);
     try {
       if (currentUid) {
@@ -381,11 +386,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       effectivePrice = product.price;
     }
 
-    const existingIndex = cart.findIndex((item) => item.id === itemId);
+    const currentCart = cartItemsRef.current;
+    const existingIndex = currentCart.findIndex((item) => item.id === itemId);
     let nextCart: CartItem[];
 
     if (existingIndex > -1) {
-      nextCart = [...cart];
+      nextCart = [...currentCart];
       const maxAllowed = nextCart[existingIndex].maxStock > 0 ? nextCart[existingIndex].maxStock : effectiveStock;
       const newQty = Math.min(
         nextCart[existingIndex].quantity + quantity,
@@ -414,7 +420,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           : undefined,
         maxStock: effectiveStock,
       };
-      nextCart = [...cart, newItem];
+      nextCart = [...currentCart, newItem];
     }
 
     saveCartState(nextCart);
@@ -422,7 +428,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const removeFromCart = (itemId: string) => {
-    const nextCart = cart.filter((item) => item.id !== itemId);
+    const nextCart = cartItemsRef.current.filter((item) => item.id !== itemId);
     saveCartState(nextCart);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
   };

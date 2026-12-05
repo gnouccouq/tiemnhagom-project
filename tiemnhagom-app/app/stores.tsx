@@ -228,8 +228,8 @@ export default function StoresScreen() {
                 activeOpacity={0.7}
                 onPress={() => handleOpenMap(branch.mapUrl)}
               >
-                <View style={styles.iconCircle}>
-                  <Ionicons name="location" size={18} color="#9C7156" />
+                <View style={[styles.iconCircle, { backgroundColor: isDark ? '#2F2A26' : '#EDE5DC' }]}>
+                  <Ionicons name="location" size={18} color={isDark ? '#DCD0C4' : '#66584A'} />
                 </View>
                 <View style={styles.infoTextCol}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
@@ -248,8 +248,8 @@ export default function StoresScreen() {
 
               {/* Hàng Giờ mở cửa */}
               <View style={styles.infoRow}>
-                <View style={styles.iconCircle}>
-                  <Ionicons name="time" size={18} color="#D89E3A" />
+                <View style={[styles.iconCircle, { backgroundColor: isDark ? '#352B1E' : '#F5E4C4' }]}>
+                  <Ionicons name="time" size={18} color={isDark ? '#F0D095' : '#96681B'} />
                 </View>
                 <View style={styles.infoTextCol}>
                   <Text style={styles.infoLabel}>
@@ -267,8 +267,8 @@ export default function StoresScreen() {
                 activeOpacity={0.7}
                 onPress={() => handleCall(branch.phone)}
               >
-                <View style={styles.iconCircle}>
-                  <Ionicons name="call" size={18} color="#C86432" />
+                <View style={[styles.iconCircle, { backgroundColor: isDark ? '#382522' : '#F6DDD7' }]}>
+                  <Ionicons name="call" size={18} color={isDark ? '#EEA898' : '#B5482B'} />
                 </View>
                 <View style={styles.infoTextCol}>
                   <Text style={styles.infoLabel}>

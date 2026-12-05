@@ -133,7 +133,7 @@ export default function CartScreen() {
             <EmptyState
               icon="bag-handle-outline"
               title={t('emptyCartTitle') || 'Giỏ hàng trống'}
-              message={t('emptyCartMsg') || 'Bạn chưa có sản phẩm gốm nào trong giỏ. Hãy dạo quanh cửa hàng và chọn những món ưng ý nhé!'}
+              message={t('emptyCartMsg') || 'Bạn chưa có sản phẩm gốm nào trong giỏ. Hãy dạo quanh cửa hàng và chọn những sản phẩm ưng ý nhé!'}
               buttonText={t('exploreCeramics') || 'Khám phá đồ gốm ngay'}
               onButtonPress={() => router.push('/(tabs)/products')}
             />
@@ -277,7 +277,7 @@ export default function CartScreen() {
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Text style={styles.editActionText}>+ {t('addMoreItems') || 'Thêm món nữa'}</Text>
+              <Text style={styles.editActionText}>+ {t('addMoreItems') || 'Thêm sản phẩm'}</Text>
             </TouchableOpacity>
           </View>
 
@@ -354,7 +354,7 @@ export default function CartScreen() {
         {suggestedProducts.length > 0 && (
           <View style={styles.crossSellSection}>
             <Text style={styles.crossSellSectionTitle}>
-              {t('mustTrySection') || 'Món xịn phải thử'}
+              {t('mustTrySection') || 'Sản phẩm nổi bật'}
             </Text>
 
             <ScrollView
@@ -406,8 +406,8 @@ export default function CartScreen() {
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.cardHeaderLeft}>
-              <View style={styles.headerIconCircle}>
-                <Ionicons name="gift-outline" size={18} color="#9C7156" />
+              <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#382522' : '#F6DDD7' }]}>
+                <Ionicons name="gift" size={17} color={isDark ? '#EEA898' : '#B5482B'} />
               </View>
               <Text style={styles.cardHeaderTitle} numberOfLines={1} ellipsizeMode="tail">
                 {t('cartVoucherHeader') || 'Mã giảm giá / Ưu đãi'}
@@ -426,8 +426,8 @@ export default function CartScreen() {
             activeOpacity={0.85}
           >
             <View style={styles.voucherActionLeft}>
-              <View style={styles.voucherIconCircle}>
-                <Ionicons name="pricetag-outline" size={18} color="#9C7156" />
+              <View style={[styles.voucherIconCircle, { backgroundColor: isDark ? '#352B1E' : '#F5E4C4' }]}>
+                <Ionicons name="pricetag" size={18} color={isDark ? '#F0D095' : '#96681B'} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.voucherActionTitle} numberOfLines={1} ellipsizeMode="tail">

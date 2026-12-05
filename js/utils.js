@@ -967,7 +967,7 @@ export function generateOrderId() {
     const timeStr = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}${pad(now.getMilliseconds(), 3)}`;
     // Sử dụng chuỗi ngẫu nhiên alphanumeric để tăng entropy (độ hỗn loạn), tránh trùng lặp
     const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-    return `TNG${dateStr}${timeStr}-${randomSuffix}`;
+    return `TNG-${dateStr}${timeStr}-${randomSuffix}`;
 }
 
 // 2. Logic UI: Thông báo Toast Cao cấp (Boutique Ceramic Style)

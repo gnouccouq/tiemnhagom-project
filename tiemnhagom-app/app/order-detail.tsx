@@ -779,7 +779,7 @@ export default function OrderDetailScreen() {
 
         {/* ================= 5. THẺ 4: DANH SÁCH MÓN ĐÃ ĐẶT ================= */}
         <View style={styles.sectionBlock}>
-          <Text style={styles.sectionHeaderTitleNoIcon}>{t('itemsSectionTitle') || 'Món'}</Text>
+          <Text style={styles.sectionHeaderTitleNoIcon}>{t('itemsSectionTitle') || 'Sản phẩm'}</Text>
 
           <View style={styles.itemsListContainer}>
             {order.items?.map((item: any, idx: number) => {
@@ -839,20 +839,20 @@ export default function OrderDetailScreen() {
           <Text style={styles.sectionHeaderTitleNoIcon}>{t('paymentMethodSectionTitle') || 'Phương thức thanh toán'}</Text>
 
           <View style={styles.paymentMethodCard}>
-            {/* Icon logo MoMo hoặc ví/thẻ */}
-            <View style={styles.paymentIconWrap}>
+            {/* Icon phương thức thanh toán dạng vòng tròn pastel men gốm */}
+            <View style={[styles.paymentIconWrap, { backgroundColor: isDark ? '#33281D' : '#F4E4CE' }]}>
               <Ionicons
                 name={
                   String(order.paymentMethod || '').toLowerCase().includes('momo')
-                    ? 'wallet-outline'
+                    ? 'wallet'
                     : ['banking', 'bank', 'transfer', 'chuyển khoản', 'vnpay'].some((k) =>
                         String(order.paymentMethod || '').toLowerCase().includes(k)
                       )
-                    ? 'qr-code-outline'
-                    : 'cash-outline'
+                    ? 'qr-code'
+                    : 'cash'
                 }
-                size={22}
-                color={BRAND.textPrimary}
+                size={20}
+                color={isDark ? '#E8CCB2' : '#7C5332'}
               />
             </View>
             <Text style={styles.paymentMethodText}>
@@ -1528,7 +1528,12 @@ const getStyles = (Colors: any, isDark: boolean) =>
       elevation: isDark ? 0 : 1,
     },
     paymentIconWrap: {
-      marginRight: 10,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
     },
     paymentMethodText: {
       fontSize: 14.5,

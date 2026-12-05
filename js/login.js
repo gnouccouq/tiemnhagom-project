@@ -89,6 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const regPwInput = document.getElementById('reg-password');
     const regConfirmPwInput = document.getElementById('reg-confirm-password');
     const regMatchHint = document.getElementById('reg-pw-match-hint');
+    const regAgreeCheckbox = document.getElementById('reg-agree-terms');
     const btnSubmitReg = document.getElementById('btn-submit-register');
 
     const updateRuleItem = (id, isValid) => {
@@ -149,12 +150,14 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
+        const agreedTerms = regAgreeCheckbox ? regAgreeCheckbox.checked : true;
+
         if (btnSubmitReg) {
-            btnSubmitReg.disabled = !(emailValid && allPwRulesPassed && isMatched);
+            btnSubmitReg.disabled = !(emailValid && allPwRulesPassed && isMatched && agreedTerms);
         }
     };
 
-    [regEmailInput, regPwInput, regConfirmPwInput].forEach(el => {
+    [regEmailInput, regPwInput, regConfirmPwInput, regAgreeCheckbox].forEach(el => {
         if (el) {
             el.addEventListener('input', evaluateRegisterFormState);
             el.addEventListener('change', evaluateRegisterFormState);
@@ -228,6 +231,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (pass !== confirmPass) {
             showToast("Mật khẩu xác nhận không khớp!", "error");
+            return;
+        }
+
+        if (regAgreeCheckbox && !regAgreeCheckbox.checked) {
+            showToast("Vui lòng đồng ý với Điều khoản sử dụng và Chính sách bảo mật trước khi tạo tài khoản!", "error");
             return;
         }
 

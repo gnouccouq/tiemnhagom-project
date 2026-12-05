@@ -12,24 +12,28 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
   Dimensions,
+  useWindowDimensions,
   Linking,
   Modal,
   Animated,
   Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Header } from '../../src/components/Header';
-import { BannerSlider, HERO_BANNER_HEIGHT } from '../../src/components/BannerSlider';
-import { ProductCard } from '../../src/components/ProductCard';
-import { FlashSaleCard } from '../../src/components/FlashSaleCard';
-import { fetchFlashSaleData, FlashSaleData } from '../../src/services/flashSaleService';
-import { ProductCardSkeleton } from '../../src/components/ShimmerSkeleton';
-import { CategoryChip } from '../../src/components/CategoryChip';
-import { AnimatedCenterModal } from '../../src/components/AnimatedCenterModal';
-import { ScalePressable } from '../../src/components/ScalePressable';
-import { LiquidGlass } from '../../src/components/LiquidGlass';
+import { Header } from '../../../src/components/Header';
+import { BannerSlider, HERO_BANNER_HEIGHT, HERO_BANNER_OVERLAP } from '../../../src/components/BannerSlider';
+import { ProductCard } from '../../../src/components/ProductCard';
+import { FlashSaleCard } from '../../../src/components/FlashSaleCard';
+import { fetchFlashSaleData, FlashSaleData } from '../../../src/services/flashSaleService';
+import { ProductCardSkeleton } from '../../../src/components/ShimmerSkeleton';
+import { CategoryChip } from '../../../src/components/CategoryChip';
+import { CeramicCategoryIcon, resolveCeramicCategoryKey } from '../../../src/components/CeramicCategoryIcon';
+import { AnimatedCenterModal } from '../../../src/components/AnimatedCenterModal';
+import { ScalePressable } from '../../../src/components/ScalePressable';
+import { LiquidGlass } from '../../../src/components/LiquidGlass';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   DEFAULT_CATEGORIES,
@@ -42,16 +46,17 @@ import {
   getNewsArticles,
   CollectionItem,
   NewsArticle,
-} from '../../src/services/productService';
-import { getUserOrders } from '../../src/services/orderService';
-import { syncUserLoyaltyAndVouchers } from '../../src/services/loyaltyService';
-import { Product } from '../../src/types';
-import { useThemeColor, Colors } from '../../src/constants/theme';
-import { useAuth } from '../../src/context/AuthContext';
-import { useSettings } from '../../src/context/SettingsContext';
-import { useRealtimeData } from '../../src/context/RealtimeDataContext';
-import { auth } from '../../src/config/firebase';
-import { trimImageMemory } from '../../src/utils/memoryManager';
+} from '../../../src/services/productService';
+import { getUserOrders } from '../../../src/services/orderService';
+import { syncUserLoyaltyAndVouchers, calculateCeramicPoints } from '../../../src/services/loyaltyService';
+import { Product } from '../../../src/types';
+import { useThemeColor, Colors } from '../../../src/constants/theme';
+import { useAuth } from '../../../src/context/AuthContext';
+import { useCart } from '../../../src/context/CartContext';
+import { useSettings } from '../../../src/context/SettingsContext';
+import { useRealtimeData } from '../../../src/context/RealtimeDataContext';
+import { auth } from '../../../src/config/firebase';
+import { trimImageMemory } from '../../../src/utils/memoryManager';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -73,20 +78,36 @@ function parseCreatedTimeMs(p: any): number {
   return 0;
 }
 
-// Ionicons cho 6 danh mục cha
+// Ionicons đặc (filled) cho 6 danh mục cha — đồng bộ thiết kế vòng tròn pastel men gốm
 const CATEGORY_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
-  'Dining Decor': 'restaurant-outline',
-  'Teatime & Drinks': 'cafe-outline',
-  'Home Decor': 'flower-outline',
-  'Kitchenware': 'flame-outline',
-  'Lifestyle': 'sparkles-outline',
-  'Value Packs': 'gift-outline',
-  'Bàn ăn': 'restaurant-outline',
-  'Trà & Cà phê': 'cafe-outline',
-  'Trang trí': 'flower-outline',
-  'Dụng cụ': 'flame-outline',
-  'Phong cách': 'sparkles-outline',
-  'Combo': 'gift-outline',
+  'Dining Decor': 'restaurant',
+  'Teatime & Drinks': 'cafe',
+  'Home Decor': 'flower',
+  'Kitchenware': 'flame',
+  'Lifestyle': 'sparkles',
+  'Value Packs': 'gift',
+  'Bàn ăn': 'restaurant',
+  'Trà & Cà phê': 'cafe',
+  'Trang trí': 'flower',
+  'Dụng cụ': 'flame',
+  'Phong cách': 'sparkles',
+  'Combo': 'gift',
+};
+
+// Bảng màu pastel men gốm đồng bộ với Profile / Settings (Light & Dark)
+const CATEGORY_THEME: Record<string, { lightBg: string; darkBg: string; lightColor: string; darkColor: string }> = {
+  'Dining Decor': { lightBg: '#F4E4CE', darkBg: '#33281D', lightColor: '#7C5332', darkColor: '#E8CCB2' },
+  'Teatime & Drinks': { lightBg: '#F5E4C4', darkBg: '#352B1E', lightColor: '#96681B', darkColor: '#F0D095' },
+  'Home Decor': { lightBg: '#F3DFD6', darkBg: '#362722', lightColor: '#A64430', darkColor: '#E8B8A2' },
+  'Kitchenware': { lightBg: '#EAE4DC', darkBg: '#2D2A27', lightColor: '#5E554C', darkColor: '#D5CBC0' },
+  'Lifestyle': { lightBg: '#EDE5DC', darkBg: '#2F2A26', lightColor: '#66584A', darkColor: '#DCD0C4' },
+  'Value Packs': { lightBg: '#F6DDD7', darkBg: '#382522', lightColor: '#B5482B', darkColor: '#EEA898' },
+  'Bàn ăn': { lightBg: '#F4E4CE', darkBg: '#33281D', lightColor: '#7C5332', darkColor: '#E8CCB2' },
+  'Trà & Cà phê': { lightBg: '#F5E4C4', darkBg: '#352B1E', lightColor: '#96681B', darkColor: '#F0D095' },
+  'Trang trí': { lightBg: '#F3DFD6', darkBg: '#362722', lightColor: '#A64430', darkColor: '#E8B8A2' },
+  'Dụng cụ': { lightBg: '#EAE4DC', darkBg: '#2D2A27', lightColor: '#5E554C', darkColor: '#D5CBC0' },
+  'Phong cách': { lightBg: '#EDE5DC', darkBg: '#2F2A26', lightColor: '#66584A', darkColor: '#DCD0C4' },
+  'Combo': { lightBg: '#F6DDD7', darkBg: '#382522', lightColor: '#B5482B', darkColor: '#EEA898' },
 };
 
 // Icon → emoji mapping đồng bộ từ tab danh mục
@@ -137,6 +158,7 @@ export default function HomeScreen() {
   const styles = useMemo(() => getStyles(Colors, isDark), [Colors, isDark]);
   const router = useRouter();
   const { user, userProfile } = useAuth();
+  const { cartCount } = useCart();
   const { t } = useSettings();
 
   const [loading, setLoading] = useState(true);
@@ -236,11 +258,8 @@ export default function HomeScreen() {
     else if (t.includes('new') || t.includes('nung')) currentTier = MEMBERSHIP_TIERS[1];
   }
 
-  // Cứ 10.000đ = 1 điểm, trừ điểm đã dùng, bỏ thưởng chào mừng 50 điểm cũ
-  const earnedPoints = Math.floor(totalSpent / 10000);
-  const rawProfilePoints = userProfile?.points !== undefined && userProfile?.points !== null ? Number(userProfile.points) : 0;
-  const cleanProfilePoints = (rawProfilePoints === 50 && totalSpent < 500000) ? 0 : rawProfilePoints;
-  const points = Math.max(0, Math.max(earnedPoints, cleanProfilePoints) - redeemedPoints);
+  // Cứ 10.000đ = 1 điểm + điểm danh 7 ngày + quà tặng điểm, trừ điểm đã dùng
+  const points = calculateCeramicPoints(totalSpent, userProfile, redeemedPoints);
 
   const displayName =
     userProfile?.displayName ||
@@ -333,9 +352,41 @@ export default function HomeScreen() {
     loadData();
   };
 
-  // Chiều cao banner full màn hình & Hiệu ứng Stretchy Parallax Hero (giống voucher-detail.tsx)
-  const HERO_HEIGHT = HERO_BANNER_HEIGHT;
+  // Chiều cao banner full 100% viewport thực tế (khớp chuẩn cả màn hình 9:16 Android lẫn iPhone 19.5:9)
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [viewportHeight, setViewportHeight] = useState<number>(windowHeight);
+  const effectiveHeight = viewportHeight > 0 ? viewportHeight : windowHeight;
+  const HERO_HEIGHT = effectiveHeight + HERO_BANNER_OVERLAP;
+  const SNAP_Y = Math.max(0, effectiveHeight - (insets.top + 58));
+
+  const mainScrollRef = useRef<any>(null);
+  const dragStartYRef = useRef(0);
   const scrollY = useRef(new Animated.Value(0)).current;
+
+  const snapToContent = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    mainScrollRef.current?.scrollTo({ y: SNAP_Y, animated: true });
+  }, [SNAP_Y]);
+
+  const handleDragEndSnap = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const currentY = e.nativeEvent.contentOffset.y;
+      if (currentY <= 4 || currentY >= SNAP_Y - 4) return;
+
+      const velocityY = e.nativeEvent.velocity?.y ?? 0;
+      // Chỉ can thiệp khi người dùng kéo chậm chưa đủ quán tính cho native snapToOffsets
+      if (Math.abs(velocityY) < 0.35) {
+        const startY = dragStartYRef.current;
+        if (startY < 60 && currentY > 45) {
+          mainScrollRef.current?.scrollTo({ y: SNAP_Y, animated: true });
+        } else if (startY >= SNAP_Y - 80 && currentY < SNAP_Y - 45) {
+          mainScrollRef.current?.scrollTo({ y: 0, animated: true });
+        }
+      }
+    },
+    [SNAP_Y]
+  );
   // Tối ưu hiệu năng 60fps trên Android: Chỉ trigger re-render khi vượt qua các ngưỡng chuyển trạng thái,
   // tuyệt đối không gọi setState trên từng khung hình 16ms!
   const isHeaderScrolledRef = useRef(false);
@@ -389,7 +440,7 @@ export default function HomeScreen() {
           isHeaderScrolledRef.current = headerScrolled;
           setIsHeaderScrolled(headerScrolled);
         }
-        const bannerPast = currentY > 160;
+        const bannerPast = currentY > HERO_HEIGHT * 0.45;
         if (bannerPast !== isBannerPastRef.current) {
           isBannerPastRef.current = bannerPast;
           setIsBannerPast(bannerPast);
@@ -419,29 +470,108 @@ export default function HomeScreen() {
   const StatusBarComp = StatusBar as any;
 
   return (
-    <View style={styles.safeArea}>
+    <View
+      style={styles.safeArea}
+      onLayout={(e) => {
+        const h = Math.round(e.nativeEvent.layout.height);
+        if (h > 200 && Math.abs(h - viewportHeight) > 2) {
+          setViewportHeight(h);
+        }
+      }}
+    >
       <StatusBarComp
-        barStyle={isDark ? 'light-content' : 'dark-content'}
+        barStyle={isDark || !isBannerPast ? 'light-content' : 'dark-content'}
         translucent
         backgroundColor="transparent"
       />
-      <Animated.View style={[styles.topGradientWrap, { opacity: topGradientOpacity }]} pointerEvents="none">
-        <LinearGradient
-          colors={
-            isDark
-              ? ['rgba(0,0,0,0.35)', 'transparent']
-              : ['rgba(255,255,255,0.45)', 'transparent']
-          }
-          style={StyleSheet.absoluteFill}
-        />
-      </Animated.View>
-      <Header transparent isScrolled={isHeaderScrolled} />
+
+      {/* Lớp nền fade-in mờ dần mượt đồng bộ với trang Thành viên (Profile) & Sản phẩm:
+          - Trên video banner tối: mờ đen dịu dần xuống trong suốt, không viền cắt cứng
+          - Khi cuộn xuống phần nội dung: chuyển mượt sang lớp mờ men gốm #FAF8F5 / #000000 */}
+      {(() => {
+        const fadeStart = Math.max(0, SNAP_Y - 140);
+        const fadeEnd = Math.max(fadeStart + 1, SNAP_Y - 20);
+        const heroFadeOpacity = scrollY.interpolate({
+          inputRange: [fadeStart, fadeEnd],
+          outputRange: [1, 0],
+          extrapolate: 'clamp',
+        });
+        const contentFadeOpacity = scrollY.interpolate({
+          inputRange: [fadeStart, fadeEnd],
+          outputRange: [0, 1],
+          extrapolate: 'clamp',
+        });
+        return (
+          <View
+            collapsable={false}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              height: insets.top + 56 + 24,
+              zIndex: 40,
+            }}
+            pointerEvents="none"
+          >
+            <Animated.View style={[StyleSheet.absoluteFill, { opacity: heroFadeOpacity }]}>
+              <LinearGradient
+                colors={[
+                  'rgba(0,0,0,0.58)',
+                  'rgba(0,0,0,0.40)',
+                  'rgba(0,0,0,0.20)',
+                  'rgba(0,0,0,0.06)',
+                  'rgba(0,0,0,0)',
+                ]}
+                locations={[0, 0.40, 0.70, 0.88, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+            </Animated.View>
+
+            <Animated.View style={[StyleSheet.absoluteFill, { opacity: contentFadeOpacity }]}>
+              <LinearGradient
+                colors={
+                  isDark
+                    ? [
+                        'rgba(0,0,0,0.85)',
+                        'rgba(0,0,0,0.72)',
+                        'rgba(0,0,0,0.45)',
+                        'rgba(0,0,0,0.15)',
+                        'rgba(0,0,0,0)',
+                      ]
+                    : [
+                        'rgba(250,248,245,0.88)',
+                        'rgba(250,248,245,0.75)',
+                        'rgba(250,248,245,0.45)',
+                        'rgba(250,248,245,0.15)',
+                        'rgba(250,248,245,0)',
+                      ]
+                }
+                locations={[0, 0.40, 0.70, 0.88, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+            </Animated.View>
+          </View>
+        );
+      })()}
+
+      {/* Header nổi trong suốt 100% (headerShown: false -> không dính dải trắng đục của UINavigationBar iOS 26),
+          2 nút Tìm kiếm & Giỏ hàng dùng expo-glass-effect GlassView Liquid Glass native của Apple */}
+      <Header transparent isScrolled={isBannerPast} disableBlur />
 
       <Animated.ScrollView
+        ref={mainScrollRef}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={styles.scrollContent}
         onScroll={handleScroll}
+        onScrollBeginDrag={(e) => {
+          dragStartYRef.current = e.nativeEvent.contentOffset.y;
+        }}
+        onScrollEndDrag={handleDragEndSnap}
+        snapToOffsets={[0, SNAP_Y]}
+        snapToEnd={false}
+        decelerationRate="fast"
         scrollEventThrottle={16}
         nestedScrollEnabled={true}
         removeClippedSubviews={false}
@@ -460,6 +590,7 @@ export default function HomeScreen() {
           style={[
             styles.heroBannerWrap,
             {
+              width: windowWidth,
               height: HERO_HEIGHT,
               opacity: heroOpacity,
               transform: [{ translateY: heroTranslateY }, { scale: heroScale }],
@@ -468,6 +599,8 @@ export default function HomeScreen() {
         >
           <BannerSlider
             scrollY={isBannerPast ? 200 : 0}
+            containerHeight={HERO_HEIGHT}
+            onExplorePress={snapToContent}
             onBannerPress={(slide) => {
               if (slide.link) {
                 const match = slide.link.match(/id=([^&]+)/);
@@ -783,9 +916,17 @@ export default function HomeScreen() {
                 .slice(0, 6)
                 .map((cat) => {
                   const isSelected = selectedCategory === cat.id;
-                  const iconName = (CATEGORY_ICON[cat.id] || (cat.icon as any) || 'grid-outline') as keyof typeof Ionicons.glyphMap;
-                  const bg = isDark ? Colors.cardBackground : (CATEGORY_BG[cat.id] || '#F3ECE3');
+                  const iconName = (CATEGORY_ICON[cat.id] || CATEGORY_ICON[cat.name] || (cat.icon as any) || 'grid') as keyof typeof Ionicons.glyphMap;
+                  const catTheme = CATEGORY_THEME[cat.id] || CATEGORY_THEME[cat.name] || {
+                    lightBg: '#F4E4CE',
+                    darkBg: '#33281D',
+                    lightColor: '#7C5332',
+                    darkColor: '#E8CCB2',
+                  };
+                  const bg = isDark ? catTheme.darkBg : catTheme.lightBg;
+                  const iconColor = isDark ? catTheme.darkColor : catTheme.lightColor;
                   const displayName = getCategoryDisplayName(cat.name);
+                  const ceramicKey = resolveCeramicCategoryKey(cat.id) || resolveCeramicCategoryKey(cat.name);
 
                   return (
                     <ScalePressable
@@ -801,7 +942,11 @@ export default function HomeScreen() {
                           isSelected ? styles.curatedIconCircleActive : styles.curatedIconCircleInactive,
                         ]}
                       >
-                        <Ionicons name={iconName} size={26} color="#9C7156" />
+                        {ceramicKey ? (
+                          <CeramicCategoryIcon categoryKey={ceramicKey} size={32} color={iconColor} />
+                        ) : (
+                          <Ionicons name={iconName} size={26} color={iconColor} />
+                        )}
                       </View>
                       <Text
                         style={[
@@ -823,7 +968,7 @@ export default function HomeScreen() {
         <View style={styles.editorialCard}>
           <View style={styles.editorialImageWrap}>
             <Image
-              source={require('../../assets/images/hoa-nha-gom.webp')}
+              source={require('../../../assets/images/hoa-nha-gom.webp')}
               style={styles.editorialImage}
               contentFit="cover"
               cachePolicy="memory-disk"
@@ -860,7 +1005,7 @@ export default function HomeScreen() {
               onPress={() => router.push('/hoa-nha-gom' as any)}
             >
               <Text style={styles.primaryDarkBtnText}>{t('exploreFlowerService')}</Text>
-              <Ionicons name="arrow-forward" size={15} color={Colors.textInverse} />
+              <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>
@@ -869,7 +1014,7 @@ export default function HomeScreen() {
         <View style={styles.editorialCard}>
           <View style={styles.editorialImageWrap}>
             <Image
-              source={require('../../assets/images/decor-su-kien.jpg')}
+              source={require('../../../assets/images/decor-su-kien.jpg')}
               style={styles.editorialImage}
               contentFit="cover"
               cachePolicy="memory-disk"
@@ -906,7 +1051,7 @@ export default function HomeScreen() {
               onPress={() => router.push('/event-decor' as any)}
             >
               <Text style={styles.primaryDarkBtnText}>{t('viewDecorService')}</Text>
-              <Ionicons name="color-palette-outline" size={15} color={Colors.textInverse} />
+              <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>
@@ -915,7 +1060,7 @@ export default function HomeScreen() {
         <View style={styles.editorialCard}>
           <View style={styles.editorialImageWrap}>
             <Image
-              source={require('../../assets/images/about-story.jpg')}
+              source={require('../../../assets/images/about-story.jpg')}
               style={styles.editorialImage}
               contentFit="cover"
               cachePolicy="memory-disk"
@@ -937,7 +1082,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={styles.secondaryOutlineBtn}
               activeOpacity={0.88}
-              onPress={() => setServiceModal({ visible: true, type: 'about' })}
+              onPress={() => router.push('/about' as any)}
             >
               <Text style={styles.secondaryOutlineBtnText}>{t('learnMoreAboutUs')}</Text>
               <Ionicons name="chevron-forward" size={15} color={Colors.textPrimary} />
@@ -1010,23 +1155,6 @@ export default function HomeScreen() {
             </ScrollView>
           </View>
         )}
-
-        {/* 10. FOOTER TIỆM */}
-        <View style={styles.footerWrap}>
-          <Image
-            source={
-              isDark
-                ? require('../../assets/images/LOGO_WHITE.png')
-                : require('../../assets/images/LOGO_2_PNG.png')
-            }
-            style={styles.footerLogo}
-            contentFit="contain"
-          />
-          <Text style={styles.footerInfo}>{t('footerAddress')}</Text>
-          <Text style={styles.footerInfo}>{t('footerHotline')}</Text>
-          <Text style={styles.footerInfo}>{t('footerWebsite')}</Text>
-          <Text style={styles.footerCopyright}>{t('footerCopyright')}</Text>
-        </View>
         </View>
       </Animated.ScrollView>
 
@@ -1161,7 +1289,7 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
   heroBannerWrap: {
     width: SCREEN_WIDTH,
     height: HERO_BANNER_HEIGHT,
-    backgroundColor: '#FAF8F5',
+    backgroundColor: '#000000',
     zIndex: 1,
     overflow: Platform.OS === 'android' ? 'hidden' : 'visible',
   },
@@ -1399,8 +1527,7 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
     elevation: isDark ? 0 : 2,
   },
   curatedIconCircleInactive: {
-    borderWidth: 1.2,
-    borderColor: isDark ? 'rgba(232, 204, 178, 0.22)' : '#E8E1D8',
+    borderWidth: 0,
   },
   curatedIconCircleActive: {
     borderWidth: 2.5,

@@ -164,17 +164,37 @@ function SwipeableNotificationCard({
           activeOpacity={0.88}
           onPress={onPress}
         >
-          {/* Cột trái: Icon phân loại */}
+          {/* Cột trái: Icon phân loại dạng vòng tròn pastel men gốm */}
           <View
             style={[
               styles.iconCircle,
-              { backgroundColor: isDark ? '#1E1E1E' : item.iconBg || '#FAF7F2' },
+              {
+                backgroundColor: isDark
+                  ? item.type === 'promo'
+                    ? '#382522'
+                    : item.type === 'order'
+                    ? '#2D2A27'
+                    : item.type === 'news'
+                    ? '#352B1E'
+                    : '#33281D'
+                  : item.iconBg || '#F4E4CE',
+              },
             ]}
           >
             <Ionicons
-              name={item.icon || 'notifications-outline'}
+              name={((item.icon || 'notifications').replace(/-outline$/, '') as keyof typeof Ionicons.glyphMap)}
               size={20}
-              color={isDark ? '#E8CCB2' : item.iconColor || '#9C7156'}
+              color={
+                isDark
+                  ? item.type === 'promo'
+                    ? '#EEA898'
+                    : item.type === 'order'
+                    ? '#D5CBC0'
+                    : item.type === 'news'
+                    ? '#F0D095'
+                    : '#E8CCB2'
+                  : item.iconColor || '#7C5332'
+              }
             />
           </View>
 

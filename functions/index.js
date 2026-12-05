@@ -42,13 +42,13 @@ function generateServerOrderId() {
     const timeStr = `${pad(vnTime.getUTCHours())}${pad(vnTime.getUTCMinutes())}${pad(vnTime.getUTCSeconds())}${pad(vnTime.getUTCMilliseconds(), 3)}`;
     // Random 4 ký tự (chữ + số): 36^4 = ~1.6 triệu khả năng trong mỗi mili giây
     const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
-    return `TNG${dateStr}${timeStr}-${randomSuffix}`;
+    return `TNG-${dateStr}${timeStr}-${randomSuffix}`;
 }
 
 /**
  * Automatically deletes product images from Firebase Storage when a product document is deleted.
  */
-exports.deleteProductImages = functions.firestore
+exports.deleteProductImages = functions.region('asia-southeast1').firestore
     .document('products/{productId}')
     .onDelete(async (snap, context) => {
         const data = snap.data();
@@ -67,7 +67,7 @@ exports.deleteProductImages = functions.firestore
 /**
  * Automatically deletes old product images from Firebase Storage when a product document is updated.
  */
-exports.updateProductImages = functions.firestore
+exports.updateProductImages = functions.region('asia-southeast1').firestore
     .document('products/{productId}')
     .onUpdate(async (change, context) => {
         const beforeData = change.before.data();
@@ -100,7 +100,7 @@ exports.updateProductImages = functions.firestore
 /**
  * Automatically deletes review images from Firebase Storage when a review document is deleted.
  */
-exports.deleteReviewImages = functions.firestore
+exports.deleteReviewImages = functions.region('asia-southeast1').firestore
     .document('reviews/{reviewId}')
     .onDelete(async (snap, context) => {
         const data = snap.data();
@@ -150,7 +150,7 @@ async function deleteFilesFromStorage(urls, contextName) {
  * This function is callable from the client-side.
  */
 // Tách logic dọn dẹp nhật ký kho thành hàm riêng (Chạy 1 giờ sáng mỗi ngày)
-exports.cleanupOldInventoryLogs = functions.pubsub
+exports.cleanupOldInventoryLogs = functions.region('asia-southeast1').pubsub
     .schedule('0 1 * * *')
     .timeZone('Asia/Ho_Chi_Minh')
     .onRun(async (context) => {
@@ -180,7 +180,7 @@ exports.cleanupOldInventoryLogs = functions.pubsub
     });
 
 // Khai báo lại createOrderSecure bằng v2 để hỗ trợ cấu hình CORS dễ dàng
-exports.createOrderSecure = onCall({ cors: true }, async (request) => {
+exports.createOrderSecure = onCall({ cors: true, region: 'asia-southeast1' }, async (request) => {
     // 1. Kiểm tra xác thực (Tùy chọn nếu bạn cho phép khách vãng lai)
     const uid = request.auth ? request.auth.uid : 'guest';
     const data = request.data;
@@ -454,7 +454,7 @@ exports.createOrderSecure = onCall({ cors: true }, async (request) => {
 });
 
 // Hàm hỗ trợ đồng bộ toàn bộ sản phẩm lên KiotViet (gọi dễ dàng qua trình duyệt)
-exports.syncAllProductsToKV = onRequest({ cors: true, timeoutSeconds: 540 }, async (req, res) => {
+exports.syncAllProductsToKV = onRequest({ cors: true, timeoutSeconds: 540, region: 'asia-southeast1' }, async (req, res) => {
     try {
         const productsSnap = await db.collection('products').get();
         let successCount = 0;
@@ -484,12 +484,20 @@ exports.syncAllProductsToKV = onRequest({ cors: true, timeoutSeconds: 540 }, asy
 /**
  * Automatically send a Telegram message when a new order is created.
  */
-exports.sendTelegramOnNewOrder = functions.firestore
-    .document('orders/{orderId}')
-    .onCreate(async (snap, context) => {
-        const orderData = snap.data();
-        const orderId = context.params.orderId;
-        
+/**
+ * Helper kiểm tra đơn hàng đang chờ thanh toán online (chưa trả tiền)
+ */
+function isAwaitingPaymentOrder(orderData) {
+    if (!orderData) return false;
+    if (orderData.isPaid === true || orderData.paymentStatus === 'paid') return false;
+    const st = String(orderData.status || '').toLowerCase();
+    return st === 'chờ thanh toán' || st === 'pending_payment' || st === 'đợi thanh toán';
+}
+
+/**
+ * Helper gửi thông báo đơn hàng mới về Telegram (dùng chung cho COD onCreate và Banking sau khi SePay xác nhận đã thanh toán)
+ */
+async function sendTelegramOrderAlert(orderId, orderData, isPaidConfirmed = false) {
         const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
         const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
@@ -625,7 +633,7 @@ ${itemsList}
 - Ưu đãi TV: ${membershipDiscount > 0 ? '-' + new Intl.NumberFormat('vi-VN').format(membershipDiscount) + 'đ' : '0đ'}
 - <b>Tổng cộng: ${new Intl.NumberFormat('vi-VN').format(totalAmount)}đ</b>
 
-💵 <b>Hình thức:</b> ${orderData.paymentMethod || 'COD'}
+💵 <b>Hình thức:</b> ${orderData.paymentMethod || 'COD'}${isPaidConfirmed ? `\n✅ <b>Thanh toán:</b> ĐÃ NHẬN TIỀN (${orderData.sepayGateway || 'SePay'})` : ''}
             `.trim();
         }
 
@@ -642,9 +650,24 @@ ${itemsList}
         }
         
         return null;
+}
+
+exports.sendTelegramOnNewOrder = functions.region('asia-southeast1').firestore
+    .document('orders/{orderId}')
+    .onCreate(async (snap, context) => {
+        const orderData = snap.data();
+        const orderId = context.params.orderId;
+
+        // Đơn chuyển khoản / VNPay chưa thanh toán -> chưa gửi Telegram, đợi thanh toán xong mới gửi
+        if (isAwaitingPaymentOrder(orderData)) {
+            functions.logger.info(`Đơn ${orderId} đang Chờ thanh toán -> tạm hoãn gửi Telegram cho đến khi nhận được tiền.`);
+            return null;
+        }
+
+        return sendTelegramOrderAlert(orderId, orderData, false);
     });
 
-exports.shareRedirect = onRequest(async (req, res) => {
+exports.shareRedirect = onRequest({ region: 'asia-southeast1' }, async (req, res) => {
     const type = req.query.type;
     const id = req.query.id;
 
@@ -1052,7 +1075,7 @@ const CATEGORY_SEARCH_ALIASES = {
 /**
  * Cloud Function phục vụ Dynamic Open Graph & Schema.org JSON-LD cho chi tiết sản phẩm và các biến thể
  */
-exports.productDetail = onRequest(async (req, res) => {
+exports.productDetail = onRequest({ region: 'asia-southeast1' }, async (req, res) => {
     const productId = req.query.id;
     const color = req.query.color;
     const pattern = req.query.pattern;
@@ -1340,7 +1363,7 @@ exports.productDetail = onRequest(async (req, res) => {
 /**
  * Cloud Function phục vụ Dynamic SEO cho trang Tất cả sản phẩm & Danh mục cha / Danh mục con
  */
-exports.productsList = onRequest(async (req, res) => {
+exports.productsList = onRequest({ region: 'asia-southeast1' }, async (req, res) => {
     let templateHtml = '';
     try {
         templateHtml = fs.readFileSync(path.join(__dirname, 'templates/products.html'), 'utf8');
@@ -1506,7 +1529,7 @@ exports.productsList = onRequest(async (req, res) => {
  * Cloud Function cung cấp Dynamic XML Sitemap cho toàn bộ sản phẩm trên Firestore
  * Tự động cập nhật tức thời khi có sản phẩm mới hoặc thay đổi
  */
-exports.sitemapProducts = onRequest(async (req, res) => {
+exports.sitemapProducts = onRequest({ region: 'asia-southeast1' }, async (req, res) => {
     const escapeXml = (str) => String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -1568,7 +1591,7 @@ exports.sitemapProducts = onRequest(async (req, res) => {
 /**
  * Cloud Function phục vụ SSR SEO cho trang chi tiết bài viết Blog (/blog/<slug> hoặc /blog/article.html?id=...)
  */
-exports.articleDetail = onRequest(async (req, res) => {
+exports.articleDetail = onRequest({ region: 'asia-southeast1' }, async (req, res) => {
     let templateHtml = '';
     try {
         templateHtml = fs.readFileSync(path.join(__dirname, 'templates/article.html'), 'utf8');
@@ -1846,7 +1869,7 @@ exports.articleDetail = onRequest(async (req, res) => {
 /**
  * Cloud Function cung cấp Dynamic XML Sitemap cho toàn bộ bài viết Blog đã xuất bản
  */
-exports.sitemapArticles = onRequest(async (req, res) => {
+exports.sitemapArticles = onRequest({ region: 'asia-southeast1' }, async (req, res) => {
     const escapeXml = (str) => String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -1942,7 +1965,7 @@ function sortObject(obj) {
     return sorted;
 }
 
-exports.createVNPayUrl = onCall({ cors: true }, async (request) => {
+exports.createVNPayUrl = onCall({ cors: true, region: 'asia-southeast1' }, async (request) => {
     const data = request.data;
     const { orderId, amount, orderInfo } = data || {};
 
@@ -2000,7 +2023,7 @@ exports.createVNPayUrl = onCall({ cors: true }, async (request) => {
     }
 });
 
-exports.vnpayIpn = onRequest(async (req, res) => {
+exports.vnpayIpn = onRequest({ region: 'asia-southeast1' }, async (req, res) => {
     try {
         let vnp_Params = req.query;
         const secureHash = vnp_Params['vnp_SecureHash'];
@@ -2157,7 +2180,7 @@ exports.vnpayIpn = onRequest(async (req, res) => {
 });
 
 // --- CANCEL ORDER SECURE ---
-exports.cancelOrderSecure = onCall({ cors: true }, async (request) => {
+exports.cancelOrderSecure = onCall({ cors: true, region: 'asia-southeast1' }, async (request) => {
     const data = request.data;
     const { orderId } = data || {};
     const uid = request.auth ? request.auth.uid : null;
@@ -2350,19 +2373,41 @@ async function sendExpoPushNotification(token, title, body, dataPayload = {}) {
 
 /**
  * Tìm token thông báo của khách hàng từ userId hoặc số điện thoại
+ * (Hỗ trợ tài khoản gộp mergedTo, cả trường phone & phoneNumber, và bỏ qua ghost account không có token)
  */
 async function findUserPushToken(userId, phone) {
+    const extractTokenFromDoc = async (docSnap) => {
+        if (!docSnap || !docSnap.exists) return null;
+        const uData = docSnap.data() || {};
+        if (typeof uData.expoPushToken === 'string' && uData.expoPushToken.trim()) {
+            return uData.expoPushToken.trim();
+        }
+        if (uData.mergedTo && uData.mergedTo !== docSnap.id) {
+            try {
+                const parentSnap = await db.collection('users').doc(uData.mergedTo).get();
+                if (parentSnap.exists) {
+                    const parentToken = parentSnap.data()?.expoPushToken;
+                    if (typeof parentToken === 'string' && parentToken.trim()) {
+                        return parentToken.trim();
+                    }
+                }
+            } catch {}
+        }
+        return null;
+    };
+
     if (userId && userId !== 'guest') {
         try {
             const uSnap = await db.collection('users').doc(userId).get();
-            if (uSnap.exists) {
-                const uData = uSnap.data();
-                if (uData.expoPushToken) return uData.expoPushToken;
-                if (uData.mergedTo && uData.mergedTo !== userId) {
-                    const parentSnap = await db.collection('users').doc(uData.mergedTo).get();
-                    if (parentSnap.exists && parentSnap.data().expoPushToken) {
-                        return parentSnap.data().expoPushToken;
-                    }
+            const token = await extractTokenFromDoc(uSnap);
+            if (token) return token;
+
+            // Nếu userId là tài khoản chính nhưng token lại nằm ở tài khoản phụ trỏ mergedTo về nó
+            const mergedChildren = await db.collection('users').where('mergedTo', '==', userId).limit(5).get();
+            for (const childSnap of mergedChildren.docs) {
+                const childToken = childSnap.data()?.expoPushToken;
+                if (typeof childToken === 'string' && childToken.trim()) {
+                    return childToken.trim();
                 }
             }
         } catch (e) {
@@ -2372,19 +2417,22 @@ async function findUserPushToken(userId, phone) {
 
     if (phone) {
         try {
-            const cleanPhone = phone.replace(/\D/g, '');
-            const phoneVariants = [
+            const cleanPhone = String(phone).replace(/\D/g, '');
+            const phoneVariants = Array.from(new Set([
+                String(phone).trim(),
                 cleanPhone,
                 cleanPhone.startsWith('84') ? '0' + cleanPhone.slice(2) : cleanPhone,
                 cleanPhone.startsWith('0') ? '84' + cleanPhone.slice(1) : '+84' + cleanPhone,
                 cleanPhone.startsWith('0') ? '+84' + cleanPhone.slice(1) : cleanPhone,
-            ];
+            ].filter(Boolean)));
 
-            for (const p of phoneVariants) {
-                const querySnap = await db.collection('users').where('phone', '==', p).limit(1).get();
-                if (!querySnap.empty) {
-                    const token = querySnap.docs[0].data().expoPushToken;
-                    if (token) return token;
+            for (const field of ['phone', 'phoneNumber']) {
+                for (const p of phoneVariants) {
+                    const querySnap = await db.collection('users').where(field, '==', p).limit(5).get();
+                    for (const docSnap of querySnap.docs) {
+                        const token = await extractTokenFromDoc(docSnap);
+                        if (token) return token;
+                    }
                 }
             }
         } catch (e) {
@@ -2399,7 +2447,7 @@ async function findUserPushToken(userId, phone) {
  * 1. Tự động gửi Push Notification khi Đơn hàng thay đổi trạng thái
  * (Admin duyệt, Shipper đang giao, Đã giao thành công, Đã hủy, v.v.)
  */
-exports.onOrderStatusPushNotification = functions.firestore
+exports.onOrderStatusPushNotification = functions.region('asia-southeast1').firestore
     .document('orders/{orderId}')
     .onUpdate(async (change, context) => {
         const orderId = context.params.orderId;
@@ -2457,11 +2505,16 @@ exports.onOrderStatusPushNotification = functions.firestore
 /**
  * 2. Tự động gửi Push Notification khi khách hàng đặt hàng thành công
  */
-exports.onOrderCreatedPushNotification = functions.firestore
+exports.onOrderCreatedPushNotification = functions.region('asia-southeast1').firestore
     .document('orders/{orderId}')
     .onCreate(async (snap, context) => {
         const orderId = context.params.orderId;
         const orderData = snap.data();
+
+        // Đơn chờ thanh toán online -> chưa gửi thông báo đặt hàng thành công, đợi thanh toán xong mới gửi
+        if (isAwaitingPaymentOrder(orderData)) {
+            return null;
+        }
 
         const token = await findUserPushToken(
             orderData.userId || orderData.customerId,
@@ -2482,32 +2535,159 @@ exports.onOrderCreatedPushNotification = functions.firestore
     });
 
 /**
- * 3. Tự động gửi Push Notification khi có bạn bè gửi quà tặng Điểm Gốm
+ * 3. Tự động gửi Push Notification ra ngoài thiết bị khi có bạn bè gửi quà tặng Điểm Gốm
  */
-exports.onPointGiftCreatedPushNotification = functions.firestore
+exports.onPointGiftCreatedPushNotification = functions.region('asia-southeast1').firestore
     .document('points_gifts/{giftCode}')
     .onCreate(async (snap, context) => {
         const giftCode = context.params.giftCode;
-        const giftData = snap.data();
+        const giftData = snap.data() || {};
 
-        if (!giftData.recipientPhone) return null;
+        if (!giftData.recipientUid && !giftData.recipientPhone) return null;
 
-        const token = await findUserPushToken(null, giftData.recipientPhone);
+        const token = await findUserPushToken(giftData.recipientUid || null, giftData.recipientPhone || null);
         if (!token) {
-            functions.logger.info(`Quà tặng #${giftCode}: Không tìm thấy token của người nhận với SĐT ${giftData.recipientPhone}.`);
+            functions.logger.info(
+                `Quà tặng #${giftCode}: Không tìm thấy expoPushToken của người nhận (uid=${giftData.recipientUid || 'none'}, phone=${giftData.recipientPhone || 'none'}).`
+            );
             return null;
         }
 
         const sender = giftData.senderName || 'Một người bạn';
         const points = giftData.points || 0;
-        const title = 'Bạn nhận được một món quà Điểm Gốm! 🎁';
-        const body = `${sender} vừa gửi tặng bạn +${points} Điểm Gốm cùng lời nhắn thân thương. Mở app để nhận ngay!`;
+        const customMsg = typeof giftData.message === 'string' ? giftData.message.trim() : '';
+        const title = `🎁 ${sender} vừa tặng bạn ${points} Điểm Gốm!`;
+        const body = customMsg
+            ? `"${customMsg}" — Bấm để mở thiệp và nhận điểm ngay!`
+            : `${sender} vừa gửi tặng bạn +${points} Điểm Gốm. Mở Tiệm Nhà Gốm để nhận ngay!`;
 
         return sendExpoPushNotification(token, title, body, {
             type: 'gift',
             giftCode,
-            url: `/gift-claim?code=${giftCode}`,
+            giftId: giftCode,
+            url: `/gift-claim?id=${giftCode}`,
+            link: `/gift-claim?id=${giftCode}`,
         });
+    });
+
+/**
+ * 3b. Tự động phát Push Notification toàn hệ thống khi Admin tạo thông báo mới trong `global_notifications`
+ * (Xử lý server-side để tránh lỗi CORS khi trình duyệt DashBoard gọi trực tiếp exp.host)
+ */
+exports.onGlobalNotificationCreatedPush = functions.region('asia-southeast1').firestore
+    .document('global_notifications/{notifId}')
+    .onCreate(async (snap, context) => {
+        const notifId = context.params.notifId;
+        const data = snap.data() || {};
+        const title = (data.title || '').trim();
+        const body = (data.body || '').trim();
+        const imageUrl = (data.imageUrl || '').trim();
+
+        if (!title || !body) {
+            return null;
+        }
+
+        try {
+            const usersSnap = await db.collection('users').where('expoPushToken', '!=', null).get();
+            const tokenSet = new Set();
+
+            usersSnap.forEach((docSnap) => {
+                const rawToken = docSnap.data().expoPushToken;
+                if (typeof rawToken === 'string') {
+                    const cleanToken = rawToken.trim();
+                    if (
+                        cleanToken.startsWith('ExponentPushToken[') ||
+                        cleanToken.startsWith('ExpoPushToken[')
+                    ) {
+                        tokenSet.add(cleanToken);
+                    }
+                }
+            });
+
+            const tokens = Array.from(tokenSet);
+            if (tokens.length === 0) {
+                await snap.ref.update({
+                    pushStatus: 'no_tokens',
+                    pushTargetCount: 0,
+                    pushSentCount: 0,
+                    pushUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                });
+                functions.logger.info(`Global notification #${notifId}: Không có thiết bị nào đăng ký expoPushToken.`);
+                return null;
+            }
+
+            // Expo Push API giới hạn tối đa 100 thông báo mỗi request
+            const BATCH_SIZE = 100;
+            let sentCount = 0;
+            let failedCount = 0;
+
+            for (let i = 0; i < tokens.length; i += BATCH_SIZE) {
+                const batchTokens = tokens.slice(i, i + BATCH_SIZE);
+                const messages = batchTokens.map((token) => ({
+                    to: token,
+                    sound: 'default',
+                    title,
+                    body,
+                    data: {
+                        type: data.type || 'promo',
+                        notifId,
+                        url: 'tiemnhagom://',
+                        imageUrl,
+                    },
+                    priority: 'high',
+                    channelId: 'default',
+                    badge: 1,
+                }));
+
+                try {
+                    const response = await axios.post('https://exp.host/--/api/v2/push/send', messages, {
+                        headers: {
+                            'Accept': 'application/json',
+                            'Accept-Encoding': 'gzip, deflate',
+                            'Content-Type': 'application/json',
+                        },
+                        timeout: 15000,
+                    });
+
+                    const tickets = response.data?.data;
+                    if (Array.isArray(tickets)) {
+                        tickets.forEach((ticket) => {
+                            if (ticket && ticket.status === 'ok') sentCount++;
+                            else failedCount++;
+                        });
+                    } else {
+                        sentCount += batchTokens.length;
+                    }
+                } catch (batchErr) {
+                    failedCount += batchTokens.length;
+                    functions.logger.error(
+                        `Global notification #${notifId}: Lỗi gửi batch ${i / BATCH_SIZE + 1}:`,
+                        batchErr.message
+                    );
+                }
+            }
+
+            await snap.ref.update({
+                pushStatus: sentCount > 0 ? 'sent' : 'error',
+                pushTargetCount: tokens.length,
+                pushSentCount: sentCount,
+                pushFailedCount: failedCount,
+                pushUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+
+            functions.logger.info(
+                `Global notification #${notifId}: Hoàn tất phát Push (thành công ${sentCount}/${tokens.length}, lỗi ${failedCount}).`
+            );
+            return { target: tokens.length, sent: sentCount, failed: failedCount };
+        } catch (err) {
+            functions.logger.error(`Global notification #${notifId}: Lỗi xử lý phát Push:`, err);
+            await snap.ref.update({
+                pushStatus: 'error',
+                pushError: err.message || 'Unknown error',
+                pushUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+            return null;
+        }
     });
 
 
@@ -2517,7 +2697,7 @@ exports.onPointGiftCreatedPushNotification = functions.firestore
  * - Chế độ kiểm tra (Dry-run): /syncComboSoldHistory?key=tiemnhagom_admin_sync
  * - Chế độ thực thi cập nhật: /syncComboSoldHistory?key=tiemnhagom_admin_sync&apply=true
  */
-exports.syncComboSoldHistory = onRequest({ cors: true, timeoutSeconds: 300, memory: '512MiB' }, async (req, res) => {
+exports.syncComboSoldHistory = onRequest({ cors: true, timeoutSeconds: 300, memory: '512MiB', region: 'asia-southeast1' }, async (req, res) => {
     try {
         const adminKey = req.query.key;
         if (adminKey !== 'tiemnhagom_admin_sync') {
@@ -2698,10 +2878,709 @@ exports.syncComboSoldHistory = onRequest({ cors: true, timeoutSeconds: 300, memo
 // ==========================================
 exports.aiChat = onRequest(
     {
-        region: 'us-central1',
+        region: 'asia-southeast1',
         cors: true,
         timeoutSeconds: 30,
         memory: '256MiB'
     },
     createAiChatHandler(db)
+);
+
+// ==========================================
+// SEPAY WEBHOOK — TỰ ĐỘNG XÁC NHẬN CHUYỂN KHOẢN VIETQR REALTIME
+// URL: https://tiemnhagom.vn/api/sepay-webhook
+// ==========================================
+const SEPAY_API_KEY = process.env.SEPAY_API_KEY || 'TNG_SePay_2026_9xK4mP8qW2vL7nR5';
+
+function extractTngOrderCandidates(rawText) {
+    if (!rawText || typeof rawText !== 'string') return [];
+    const upper = rawText.toUpperCase();
+    const candidates = new Set();
+
+    // 1. Dạng đầy đủ có gạch ngang: TNG-27112026131105461-USXY hoặc TNG27112026131105461-USXY
+    const hyphenMatches = upper.match(/TNG-?[0-9]{8,20}-[A-Z0-9]{3,8}/g) || [];
+    hyphenMatches.forEach((m) => {
+        candidates.add(m);
+        if (m.startsWith('TNG-')) {
+            candidates.add('TNG' + m.slice(4));
+        } else {
+            candidates.add('TNG-' + m.slice(3));
+        }
+    });
+
+    // 2. Dạng ngân hàng tự bỏ dấu gạch ngang: TNG27112026131105461USXY -> tách 4 ký tự cuối
+    const compactMatches = upper.match(/TNG[0-9]{10,20}[A-Z0-9]{4}/g) || [];
+    compactMatches.forEach((m) => {
+        candidates.add(m);
+        if (!m.includes('-') && m.length > 10) {
+            const body = m.slice(3, -4);
+            const suffix = m.slice(-4);
+            candidates.add(`TNG-${body}-${suffix}`);
+            candidates.add(`TNG${body}-${suffix}`);
+        }
+    });
+
+    // 3. Dạng có khoảng trắng thay gạch ngang: TNG 27112026131105461 USXY hoặc TNG27112026131105461 USXY
+    const spaceMatches = upper.match(/TNG[\s-]*[0-9]{8,20}\s+[A-Z0-9]{3,8}/g) || [];
+    spaceMatches.forEach((m) => {
+        const normalized = m.replace(/\s+/g, '-').replace(/-+/g, '-');
+        candidates.add(normalized);
+        if (normalized.startsWith('TNG-')) {
+            candidates.add('TNG' + normalized.slice(4));
+        } else {
+            candidates.add('TNG-' + normalized.slice(3));
+        }
+    });
+
+    // 4. Dạng mã đơn chung TNG-xxx hoặc TNGxxx
+    const genericMatches = upper.match(/TNG-?[A-Z0-9-]{5,30}/g) || [];
+    genericMatches.forEach((m) => candidates.add(m.replace(/-+$/, '')));
+
+    return Array.from(candidates);
+}
+
+exports.sepayWebhook = onRequest(
+    {
+        region: 'asia-southeast1',
+        cors: false,
+        timeoutSeconds: 30,
+        memory: '256MiB'
+    },
+    async (req, res) => {
+        if (req.method !== 'POST') {
+            return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+        }
+
+        // 1. Xác thực header Authorization: Apikey <KEY>
+        const authHeader = String(req.headers.authorization || req.headers['x-api-key'] || '').trim();
+        const providedKey = authHeader.replace(/^Apikey\s+/i, '').replace(/^Bearer\s+/i, '').trim();
+        if (!providedKey || providedKey !== SEPAY_API_KEY) {
+            console.warn('[sepayWebhook] Invalid API Key attempt');
+            return res.status(401).json({ success: false, message: 'Unauthorized' });
+        }
+
+        try {
+            const payload = req.body || {};
+            const sepayId = payload.id ? String(payload.id) : `tx_${Date.now()}`;
+            const transferType = String(payload.transferType || 'in').toLowerCase();
+            const transferAmount = Number(payload.transferAmount || 0);
+            const content = String(payload.content || payload.description || '');
+            const codeField = String(payload.code || '');
+
+            // Lưu nhật ký giao dịch SePay (chống xử lý trùng lặp khi SePay retry)
+            const txRef = db.collection('sepay_transactions').doc(sepayId);
+            const existingTx = await txRef.get();
+            if (existingTx.exists && existingTx.data()?.processed === true) {
+                return res.status(200).json({ success: true, message: 'Already processed' });
+            }
+
+            if (transferType !== 'in' || transferAmount <= 0) {
+                await txRef.set({
+                    ...payload,
+                    processed: true,
+                    note: 'Ignored non-incoming or zero amount',
+                    receivedAt: admin.firestore.FieldValue.serverTimestamp(),
+                }, { merge: true });
+                return res.status(200).json({ success: true, message: 'Ignored outgoing transaction' });
+            }
+
+            // 2. Trích xuất mã đơn hàng TNG... từ code hoặc content
+            const candidates = [
+                ...extractTngOrderCandidates(codeField),
+                ...extractTngOrderCandidates(content),
+            ];
+
+            let matchedOrderSnap = null;
+            let matchedOrderId = null;
+
+            for (const candidate of candidates) {
+                const snap = await db.collection('orders').doc(candidate).get();
+                if (snap.exists) {
+                    matchedOrderSnap = snap;
+                    matchedOrderId = candidate;
+                    break;
+                }
+            }
+
+            if (!matchedOrderSnap) {
+                await txRef.set({
+                    ...payload,
+                    candidates,
+                    processed: true,
+                    matched: false,
+                    note: 'No matching order found',
+                    receivedAt: admin.firestore.FieldValue.serverTimestamp(),
+                }, { merge: true });
+                console.log('[sepayWebhook] No matching order for content:', content);
+                return res.status(200).json({ success: true, matched: false, message: 'Transaction logged (no matching order)' });
+            }
+
+            const orderData = matchedOrderSnap.data() || {};
+            const expectedAmount = Number(orderData.totalAmount || 0);
+            const isFullPayment = expectedAmount <= 0 || transferAmount >= expectedAmount;
+
+            const orderUpdate = {
+                paymentStatus: isFullPayment ? 'paid' : 'partial',
+                isPaid: isFullPayment,
+                paidAmount: transferAmount,
+                paidAt: admin.firestore.FieldValue.serverTimestamp(),
+                sepayTransactionId: sepayId,
+                sepayReferenceCode: payload.referenceCode || null,
+                sepayGateway: payload.gateway || 'SePay',
+                sepayContent: content,
+            };
+
+            // Nếu đơn đang ở trạng thái chờ thanh toán thì chuyển sang Đang xử lý (xác nhận đặt hàng thành công)
+            const currentStatus = String(orderData.status || '').toLowerCase();
+            if (isFullPayment && (currentStatus === 'chờ thanh toán' || currentStatus === 'pending_payment' || currentStatus === 'đợi thanh toán')) {
+                orderUpdate.status = 'Đang xử lý';
+            }
+
+            const wasAlreadyPaid = orderData.isPaid === true || orderData.paymentStatus === 'paid';
+            await matchedOrderSnap.ref.update(orderUpdate);
+
+            await txRef.set({
+                ...payload,
+                processed: true,
+                matched: true,
+                orderId: matchedOrderId,
+                expectedAmount,
+                isFullPayment,
+                receivedAt: admin.firestore.FieldValue.serverTimestamp(),
+            }, { merge: true });
+
+            // Chỉ sau khi thanh toán đủ lần đầu -> gửi Telegram cho Tiệm + gửi Push Notification đặt hàng thành công cho khách
+            if (isFullPayment && !wasAlreadyPaid) {
+                const paidOrderMerged = { ...orderData, ...orderUpdate };
+                await Promise.allSettled([
+                    sendTelegramOrderAlert(matchedOrderId, paidOrderMerged, true),
+                    (async () => {
+                        const token = await findUserPushToken(
+                            orderData.userId || orderData.customerId,
+                            orderData.shippingAddress?.phone
+                        );
+                        if (!token) return;
+                        const totalFormatted = new Intl.NumberFormat('vi-VN').format(orderData.totalAmount || transferAmount) + 'đ';
+                        await sendExpoPushNotification(
+                            token,
+                            'Đặt hàng & thanh toán thành công! 🎉',
+                            `Tiệm Nhà Gốm đã nhận ${totalFormatted} cho đơn #${matchedOrderId} và đang chuẩn bị đóng gói.`,
+                            { type: 'order', orderId: matchedOrderId, url: `/order-detail?id=${matchedOrderId}` }
+                        );
+                    })(),
+                ]);
+            }
+
+            console.log(`[sepayWebhook] Order ${matchedOrderId} updated -> ${orderUpdate.paymentStatus} (${transferAmount}đ)`);
+            return res.status(200).json({
+                success: true,
+                matched: true,
+                orderId: matchedOrderId,
+                paymentStatus: orderUpdate.paymentStatus,
+            });
+        } catch (err) {
+            console.error('[sepayWebhook] Error:', err);
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+);
+
+// ==========================================
+// HỦY ĐƠN CHỜ THANH TOÁN (HẾT HẠN 10 PHÚT HOẶC KHÁCH BẤM HỦY) + HOÀN TỒN KHO
+// URL: https://tiemnhagom.vn/api/cancel-unpaid-order
+// ==========================================
+exports.cancelUnpaidOrder = onRequest(
+    {
+        region: 'asia-southeast1',
+        cors: true,
+        timeoutSeconds: 30,
+        memory: '256MiB'
+    },
+    async (req, res) => {
+        if (req.method !== 'POST') {
+            return res.status(405).json({ success: false, message: 'Method Not Allowed' });
+        }
+
+        try {
+            const { orderId, reason } = req.body || {};
+            if (!orderId || typeof orderId !== 'string') {
+                return res.status(400).json({ success: false, message: 'Missing orderId' });
+            }
+
+            const cancelType = reason === 'expired' ? 'expired' : 'user_cancelled';
+            const orderRef = db.collection('orders').doc(orderId.trim());
+
+            const result = await db.runTransaction(async (tx) => {
+                const orderSnap = await tx.get(orderRef);
+                if (!orderSnap.exists) {
+                    return { status: 404, body: { success: false, message: 'Order not found' } };
+                }
+
+                const order = orderSnap.data() || {};
+                const curStatus = String(order.status || '').toLowerCase();
+
+                // Nếu đã thanh toán rồi thì tuyệt đối không hủy
+                if (order.isPaid === true || order.paymentStatus === 'paid') {
+                    return { status: 200, body: { success: false, alreadyPaid: true, message: 'Order already paid' } };
+                }
+
+                // Nếu đã hủy rồi thì trả về thành công idempotent
+                if (curStatus.includes('hủy') || curStatus.includes('cancel')) {
+                    return { status: 200, body: { success: true, alreadyCancelled: true } };
+                }
+
+                // Chỉ cho phép tự hủy các đơn đang Chờ thanh toán
+                if (curStatus !== 'chờ thanh toán' && curStatus !== 'pending_payment' && curStatus !== 'đợi thanh toán') {
+                    return { status: 400, body: { success: false, message: 'Order is not awaiting payment' } };
+                }
+
+                // Đọc sản phẩm để hoàn tồn kho an toàn (read phase trước write phase)
+                const items = Array.isArray(order.items) ? order.items : [];
+                const productReads = [];
+                for (const item of items) {
+                    const pid = item.id || item.productId;
+                    const qty = Math.max(1, parseInt(item.quantity, 10) || 1);
+                    if (!pid) continue;
+                    const pRef = db.collection('products').doc(String(pid));
+                    const pSnap = await tx.get(pRef);
+                    if (pSnap.exists) {
+                        productReads.push({ pRef, qty });
+                    }
+                }
+
+                // Hoàn tồn kho cho từng sản phẩm
+                for (const { pRef, qty } of productReads) {
+                    tx.update(pRef, {
+                        stock: admin.firestore.FieldValue.increment(qty),
+                        sold: admin.firestore.FieldValue.increment(-qty),
+                    });
+                }
+
+                tx.update(orderRef, {
+                    status: 'Đã hủy',
+                    paymentStatus: cancelType === 'expired' ? 'expired' : 'cancelled',
+                    isPaid: false,
+                    cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
+                    cancelReason: cancelType === 'expired'
+                        ? 'Hết thời gian thanh toán (10 phút)'
+                        : 'Khách hàng hủy thanh toán',
+                });
+
+                return { status: 200, body: { success: true, cancelled: true, paymentStatus: cancelType === 'expired' ? 'expired' : 'cancelled' } };
+            });
+
+            return res.status(result.status).json(result.body);
+        } catch (err) {
+            console.error('[cancelUnpaidOrder] Error:', err);
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+);
+
+/**
+ * 16. Đổi quà / Đổi ưu đãi bằng Điểm Gốm & Thu thập Voucher miễn phí (Atomic Transaction — chống đổi lặp)
+ * - Xác thực Firebase ID Token (bắt buộc gắn đúng tài khoản uid)
+ * - Kiểm tra số dư Điểm Gốm, giới hạn lượt toàn hệ thống & giới hạn mỗi tài khoản ngay trong Firestore Transaction
+ * - Sinh mã voucher cá nhân (assignedTo: uid) lưu thẳng vào Kho quà + ghi lịch sử giao dịch điểm
+ */
+exports.claimOrRedeemDeal = onRequest(
+    { cors: true, region: 'asia-southeast1' },
+    async (req, res) => {
+        if (req.method !== 'POST') {
+            return res.status(405).json({ success: false, code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' });
+        }
+
+        try {
+            const authHeader = req.headers.authorization || req.headers.Authorization || '';
+            const idToken = typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+                ? authHeader.slice(7).trim()
+                : '';
+
+            if (!idToken) {
+                return res.status(401).json({ success: false, code: 'UNAUTHENTICATED', message: 'Vui lòng đăng nhập để thực hiện thao tác này.' });
+            }
+
+            let decoded;
+            try {
+                decoded = await admin.auth().verifyIdToken(idToken);
+            } catch {
+                return res.status(401).json({ success: false, code: 'INVALID_TOKEN', message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' });
+            }
+
+            let uid = decoded.uid;
+            try {
+                const rawUserSnap = await db.collection('users').doc(uid).get();
+                if (rawUserSnap.exists) {
+                    const mergedTo = rawUserSnap.data()?.mergedTo;
+                    if (mergedTo && typeof mergedTo === 'string' && mergedTo !== uid) {
+                        uid = mergedTo;
+                    }
+                }
+            } catch {}
+
+            const { couponId } = req.body || {};
+            const cleanCouponId = String(couponId || '').trim();
+            if (!cleanCouponId) {
+                return res.status(400).json({ success: false, code: 'MISSING_COUPON_ID', message: 'Thiếu mã ưu đãi cần đổi hoặc thu thập.' });
+            }
+
+            // Đọc trước danh sách đơn hàng hợp lệ của user để tính điểm tích lũy thực tế (đồng bộ 100% với loyaltyService.ts)
+            const ordersSnap = await db.collection('orders').where('userId', '==', uid).get();
+            let orderSpent = 0;
+            let orderRedeemedPoints = 0;
+            ordersSnap.forEach((docSnap) => {
+                const o = docSnap.data() || {};
+                const status = String(o.status || '').toLowerCase().trim();
+                const isCancelled = status.includes('hủy') || status.includes('cancel');
+                if (isCancelled) return;
+
+                if (Number(o.pointsUsed || 0) > 0) {
+                    orderRedeemedPoints += Number(o.pointsUsed || 0);
+                }
+
+                const isEligible =
+                    status.includes('hoàn thành') ||
+                    status.includes('thành công') ||
+                    status.includes('completed') ||
+                    status.includes('đã giao') ||
+                    status.includes('nhận') ||
+                    status.includes('đang giao') ||
+                    status.includes('vận chuyển') ||
+                    status.includes('shipping') ||
+                    status.includes('đã thanh toán') ||
+                    status.includes('paid');
+
+                if (isEligible) {
+                    orderSpent += Number(o.totalAmount || 0);
+                }
+            });
+
+            const couponRef = db.collection('coupons').doc(cleanCouponId);
+            const userRef = db.collection('users').doc(uid);
+            const claimRef = userRef.collection('reward_claims').doc(cleanCouponId);
+
+            const result = await db.runTransaction(async (tx) => {
+                const [couponSnap, userSnap, claimSnap] = await Promise.all([
+                    tx.get(couponRef),
+                    tx.get(userRef),
+                    tx.get(claimRef),
+                ]);
+
+                if (!couponSnap.exists) {
+                    return { status: 404, body: { success: false, code: 'NOT_FOUND', message: 'Ưu đãi không tồn tại hoặc đã bị gỡ.' } };
+                }
+
+                const coupon = couponSnap.data() || {};
+                const claimMode = coupon.claimMode || 'public';
+                if (claimMode !== 'redeem_points' && claimMode !== 'collect_free') {
+                    return { status: 400, body: { success: false, code: 'NOT_CLAIMABLE', message: 'Mã này là mã công khai, bạn có thể áp dụng trực tiếp khi thanh toán.' } };
+                }
+
+                // Kiểm tra hết hạn
+                if (coupon.expiryDate) {
+                    const expDate = new Date(coupon.expiryDate);
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    if (!isNaN(expDate.getTime()) && expDate < today) {
+                        return { status: 400, body: { success: false, code: 'EXPIRED', message: 'Ưu đãi này đã hết hạn.' } };
+                    }
+                }
+
+                // Kiểm tra giới hạn toàn hệ thống
+                const totalLimit = Number(coupon.limit || 0);
+                const claimedCount = Number(coupon.claimedCount || coupon.usedCount || 0);
+                if (totalLimit > 0 && claimedCount >= totalLimit) {
+                    return { status: 400, body: { success: false, code: 'OUT_OF_STOCK', message: 'Ưu đãi này đã hết lượt đổi/thu thập.' } };
+                }
+
+                // Kiểm tra giới hạn mỗi tài khoản (chống đổi/thu thập lặp nhiều lần)
+                const maxPerUser = Math.max(1, Number(coupon.maxPerUser || 1));
+                const prevClaimData = claimSnap.exists ? (claimSnap.data() || {}) : {};
+                const currentUserClaimCount = Number(prevClaimData.count || 0);
+                if (currentUserClaimCount >= maxPerUser) {
+                    return {
+                        status: 409,
+                        body: {
+                            success: false,
+                            code: 'ALREADY_CLAIMED',
+                            message: claimMode === 'collect_free'
+                                ? 'Bạn đã thu thập voucher này vào Kho quà rồi.'
+                                : 'Bạn đã đạt giới hạn đổi ưu đãi này cho tài khoản.',
+                        },
+                    };
+                }
+
+                const nextCount = currentUserClaimCount + 1;
+                const uidPrefix = uid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase();
+                const codeSlug = cleanCouponId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 10).toUpperCase();
+                const personalCode = maxPerUser === 1
+                    ? `CLM${codeSlug}${uidPrefix}`
+                    : `CLM${codeSlug}${uidPrefix}${nextCount}`;
+
+                // Tầng bảo mật thứ 2: đảm bảo mã cá nhân chưa từng được tạo
+                const personalCouponRef = db.collection('coupons').doc(personalCode);
+                const personalCouponSnap = await tx.get(personalCouponRef);
+                if (personalCouponSnap.exists) {
+                    return {
+                        status: 409,
+                        body: {
+                            success: false,
+                            code: 'ALREADY_CLAIMED',
+                            message: 'Ưu đãi này đã có trong Kho quà của bạn.',
+                        },
+                    };
+                }
+
+                // Tính số dư Điểm Gốm hiện có của tài khoản
+                const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+                const profileSpent = Number(userData.totalSpent || userData.spentTotal || 0);
+                const effectiveSpent = Math.max(orderSpent, profileSpent);
+                const earnedPoints = Math.floor(Math.max(0, effectiveSpent) / 10000);
+                const rawProfilePoints = userData.points !== undefined && userData.points !== null ? Number(userData.points) : 0;
+                const cleanProfilePoints = rawProfilePoints === 50 && effectiveSpent < 500000 ? 0 : rawProfilePoints;
+                const basePoints = Math.max(earnedPoints, cleanProfilePoints);
+                const giftBonus = Number(userData.giftPointsBonus || 0);
+                const giftDeduction = Number(userData.giftPointsDeduction || 0);
+                const rewardPointsSpent = Number(userData.rewardPointsSpent || 0);
+                const checkInPointsEarned = Number(userData.checkInPointsEarned || 0);
+                const availablePoints = Math.max(
+                    0,
+                    basePoints - orderRedeemedPoints + giftBonus - giftDeduction + checkInPointsEarned - rewardPointsSpent
+                );
+
+                const pointsCost = claimMode === 'redeem_points' ? Math.max(0, Number(coupon.pointsCost || 0)) : 0;
+                if (pointsCost > 0 && availablePoints < pointsCost) {
+                    return {
+                        status: 400,
+                        body: {
+                            success: false,
+                            code: 'INSUFFICIENT_POINTS',
+                            message: `Bạn cần ${pointsCost} Điểm Gốm để đổi ưu đãi này (hiện có ${availablePoints} điểm).`,
+                            availablePoints,
+                            pointsCost,
+                        },
+                    };
+                }
+
+                const rewardKind = coupon.rewardKind === 'ceramic_gift' ? 'ceramic_gift' : 'voucher';
+
+                // 1. Tạo mã voucher/phiếu đổi quà cá nhân gắn chặt vào tài khoản uid
+                tx.set(personalCouponRef, {
+                    id: personalCode,
+                    code: cleanCouponId,
+                    name: coupon.name || `Ưu đãi ${cleanCouponId}`,
+                    title: coupon.name || `Ưu đãi ${cleanCouponId}`,
+                    type: rewardKind === 'ceramic_gift' ? 'ceramic_gift' : (coupon.type || 'fixed'),
+                    discountType: rewardKind === 'ceramic_gift' ? 'ceramic_gift' : (coupon.type || 'fixed'),
+                    value: Number(coupon.value || 0),
+                    discountValue: Number(coupon.value || 0),
+                    maxDiscount: Number(coupon.maxDiscount || 0),
+                    minOrder: Number(coupon.minOrder || 0),
+                    minSpend: Number(coupon.minOrder || 0),
+                    limit: 1,
+                    usedCount: 0,
+                    expiryDate: coupon.expiryDate || '',
+                    category: coupon.category || 'all',
+                    conditions: coupon.conditions || '',
+                    description: coupon.conditions || '',
+                    rewardKind,
+                    rewardImageUrl: coupon.rewardImageUrl || '',
+                    productId: coupon.productId || '',
+                    sourceCouponId: cleanCouponId,
+                    claimMode,
+                    pointsCost,
+                    assignedTo: uid,
+                    isAutoGenerated: true,
+                    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                });
+
+                // 2. Tăng tổng lượt đã đổi/thu thập trên coupon gốc
+                tx.update(couponRef, {
+                    claimedCount: admin.firestore.FieldValue.increment(1),
+                });
+
+                // 3. Ghi nhận bản ghi khóa chống đổi lặp theo tài khoản
+                tx.set(
+                    claimRef,
+                    {
+                        couponId: cleanCouponId,
+                        count: nextCount,
+                        claimMode,
+                        rewardKind,
+                        pointsSpent: Number(prevClaimData.pointsSpent || 0) + pointsCost,
+                        codes: admin.firestore.FieldValue.arrayUnion(personalCode),
+                        lastClaimedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    },
+                    { merge: true }
+                );
+
+                // 4. Trừ Điểm Gốm (nếu là đổi điểm) & ghi lịch sử giao dịch điểm
+                if (pointsCost > 0) {
+                    tx.set(
+                        userRef,
+                        {
+                            rewardPointsSpent: admin.firestore.FieldValue.increment(pointsCost),
+                            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                        },
+                        { merge: true }
+                    );
+
+                    const txLogRef = userRef.collection('point_transactions').doc();
+                    tx.set(txLogRef, {
+                        type: 'redeem',
+                        points: -pointsCost,
+                        title: rewardKind === 'ceramic_gift'
+                            ? `Đổi quà gốm: ${coupon.name || cleanCouponId}`
+                            : `Đổi ưu đãi: ${coupon.name || cleanCouponId}`,
+                        couponId: cleanCouponId,
+                        generatedCode: personalCode,
+                        rewardKind,
+                        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                    });
+                }
+
+                return {
+                    status: 200,
+                    body: {
+                        success: true,
+                        code: cleanCouponId,
+                        docId: personalCode,
+                        claimMode,
+                        rewardKind,
+                        pointsSpent: pointsCost,
+                        remainingPoints: Math.max(0, availablePoints - pointsCost),
+                        userClaimedCount: nextCount,
+                        maxPerUser,
+                    },
+                };
+            });
+
+            return res.status(result.status).json(result.body);
+        } catch (err) {
+            console.error('[claimOrRedeemDeal] Error:', err);
+            return res.status(500).json({ success: false, code: 'INTERNAL_ERROR', message: err.message || 'Lỗi máy chủ khi xử lý đổi ưu đãi.' });
+        }
+    }
+);
+
+/**
+ * Helper: Lấy chuỗi ngày YYYY-MM-DD theo múi giờ Việt Nam (UTC+7)
+ */
+function getVietnamDateKey(offsetDays = 0) {
+    const vnNow = new Date(Date.now() + 7 * 60 * 60 * 1000 + offsetDays * 24 * 60 * 60 * 1000);
+    const y = vnNow.getUTCFullYear();
+    const m = String(vnNow.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(vnNow.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+/**
+ * 17. Điểm danh chuỗi 7 ngày nhận Điểm Gốm (Atomic Transaction — múi giờ VN UTC+7, chống gian lận & bấm đúp)
+ * - Ngày 1..6 liên tiếp: +10 Điểm Gốm / ngày
+ * - Ngày 7 liên tiếp: +50 Điểm Gốm
+ * - Bỏ lỡ 1 ngày (lastCheckInDate !== yesterdayKey): tự động reset về Ngày 1
+ */
+exports.dailyCheckIn = onRequest(
+    { cors: true, region: 'asia-southeast1' },
+    async (req, res) => {
+        if (req.method !== 'POST') {
+            return res.status(405).json({ success: false, code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' });
+        }
+
+        try {
+            const authHeader = req.headers.authorization || req.headers.Authorization || '';
+            const idToken = typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+                ? authHeader.slice(7).trim()
+                : '';
+
+            if (!idToken) {
+                return res.status(401).json({ success: false, code: 'UNAUTHENTICATED', message: 'Vui lòng đăng nhập để điểm danh nhận Điểm Gốm.' });
+            }
+
+            let decoded;
+            try {
+                decoded = await admin.auth().verifyIdToken(idToken);
+            } catch {
+                return res.status(401).json({ success: false, code: 'INVALID_TOKEN', message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' });
+            }
+
+            const uid = decoded.uid;
+            const todayKey = getVietnamDateKey(0);
+            const yesterdayKey = getVietnamDateKey(-1);
+            const authUserRef = db.collection('users').doc(uid);
+
+            const result = await db.runTransaction(async (tx) => {
+                const authUserSnap = await tx.get(authUserRef);
+                const authUserData = authUserSnap.exists ? (authUserSnap.data() || {}) : {};
+                const targetUid =
+                    authUserData.mergedTo && authUserData.mergedTo !== uid
+                        ? String(authUserData.mergedTo)
+                        : uid;
+                const userRef = targetUid === uid ? authUserRef : db.collection('users').doc(targetUid);
+                const userSnap = targetUid === uid ? authUserSnap : await tx.get(userRef);
+                const userData = userSnap.exists ? (userSnap.data() || {}) : {};
+                const lastDate = String(userData.lastCheckInDate || '').trim();
+                const prevStreak = Math.max(0, Number(userData.checkInStreak || 0));
+
+                if (lastDate === todayKey) {
+                    return {
+                        status: 409,
+                        body: {
+                            success: false,
+                            code: 'ALREADY_CHECKED_IN',
+                            message: 'Bạn đã điểm danh hôm nay rồi. Hãy quay lại vào ngày mai để giữ chuỗi nhé!',
+                            streak: prevStreak,
+                            dateKey: todayKey,
+                        },
+                    };
+                }
+
+                // Kiểm tra tính liên tục: chỉ nối chuỗi nếu hôm qua đã điểm danh
+                let newStreak = 1;
+                if (lastDate === yesterdayKey) {
+                    newStreak = prevStreak >= 7 ? 1 : prevStreak + 1;
+                }
+
+                const pointsEarned = newStreak === 7 ? 50 : 10;
+
+                tx.set(
+                    userRef,
+                    {
+                        checkInStreak: newStreak,
+                        lastCheckInDate: todayKey,
+                        checkInPointsEarned: admin.firestore.FieldValue.increment(pointsEarned),
+                        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                    },
+                    { merge: true }
+                );
+
+                const txLogRef = userRef.collection('point_transactions').doc();
+                tx.set(txLogRef, {
+                    type: 'checkin',
+                    points: pointsEarned,
+                    streakDay: newStreak,
+                    dateKey: todayKey,
+                    title: newStreak === 7
+                        ? 'Điểm danh chuỗi 7 ngày (Thưởng mốc 7 ngày)'
+                        : `Điểm danh chuỗi ngày ${newStreak}`,
+                    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                });
+
+                return {
+                    status: 200,
+                    body: {
+                        success: true,
+                        streak: newStreak,
+                        pointsEarned,
+                        dateKey: todayKey,
+                    },
+                };
+            });
+
+            return res.status(result.status).json(result.body);
+        } catch (err) {
+            console.error('[dailyCheckIn] Error:', err);
+            return res.status(500).json({ success: false, code: 'INTERNAL_ERROR', message: err.message || 'Lỗi máy chủ khi điểm danh.' });
+        }
+    }
 );

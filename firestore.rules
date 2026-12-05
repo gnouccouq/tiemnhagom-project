@@ -97,8 +97,16 @@ service cloud.firestore {
           // Hoặc hoàn điểm quà tặng giữa người dùng (chỉ được cập nhật giftPointsDeduction)
           (request.auth != null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['giftPointsDeduction', 'updatedAt']))
         ) && (
-          // BẢO VỆ ĐIỂM THƯỞNG: Cấm client tự ý sửa đổi điểm gốm (points)
+          // BẢO VỆ ĐIỂM THƯỞNG: Cấm client tự ý sửa đổi điểm gốm (points) và điểm đã đổi quà (rewardPointsSpent)
           isUnchanged('points') || !('points' in request.resource.data)
+        ) && (
+          isUnchanged('rewardPointsSpent') || !('rewardPointsSpent' in request.resource.data)
+        ) && (
+          isUnchanged('checkInPointsEarned') || !('checkInPointsEarned' in request.resource.data)
+        ) && (
+          isUnchanged('checkInStreak') || !('checkInStreak' in request.resource.data)
+        ) && (
+          isUnchanged('lastCheckInDate') || !('lastCheckInDate' in request.resource.data)
         ) && (
           // BẢO VỆ PHÂN QUYỀN: Cấm client tự gán quyền Admin cho chính mình
           !('role' in request.resource.data) || request.resource.data.role != 'admin'
@@ -114,6 +122,18 @@ service cloud.firestore {
           request.auth != null &&
           request.resource.data.type == 'gift'
         );
+      }
+
+      // Lịch sử đổi quà / thu thập voucher theo tài khoản (chỉ server Cloud Function được ghi)
+      match /reward_claims/{claimId} {
+        allow read: if isAdmin() || isSelfOrMerged(userId);
+        allow write: if isAdmin();
+      }
+
+      // Lịch sử giao dịch điểm gốm (chỉ server Cloud Function được ghi)
+      match /point_transactions/{txId} {
+        allow read: if isAdmin() || isSelfOrMerged(userId);
+        allow write: if isAdmin();
       }
     }
 
@@ -204,7 +224,7 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow read: if true;
       allow create: if request.auth != null;
-      allow update, delete: if isSuperAdmin() || (request.auth != null && isSelfOrMerged(resource.data.userId));
+      allow update, delete: if isAdmin() || (request.auth != null && isSelfOrMerged(resource.data.userId));
     }
 
     // 9. Tin tức (news)

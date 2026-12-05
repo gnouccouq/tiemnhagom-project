@@ -2,11 +2,17 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useNotificationBadge } from '../../src/context/NotificationBadgeContext';
 import { useSettings } from '../../src/context/SettingsContext';
 import { useThemeColor, checkIsDark } from '../../src/constants/theme';
 import { useAuth } from '../../src/context/AuthContext';
+import {
+  getCheckInUiState,
+  subscribeCheckInChange,
+  isLocallyCheckedInToday,
+} from '../../src/services/rewardService';
 import { CircularAvatarProcessor, getAvatarHash } from '../../src/components/CircularAvatarProcessor';
 
 export default function TabLayout() {
@@ -16,6 +22,22 @@ export default function TabLayout() {
   const { unreadCount } = useNotificationBadge();
   const { t } = useSettings();
   const { user, userProfile } = useAuth();
+  const [checkInVersion, setCheckInVersion] = useState(0);
+
+  useEffect(() => {
+    return subscribeCheckInChange(() => {
+      setCheckInVersion((v) => v + 1);
+    });
+  }, []);
+
+  // Hiện badge số 1 trên tab Ưu đãi khi tài khoản chưa điểm danh hôm nay (tự ẩn ngay lập tức sau khi điểm danh)
+  const hasPendingCheckIn = useMemo(() => {
+    if (!user) return false;
+    if (isLocallyCheckedInToday(user.uid) || isLocallyCheckedInToday(userProfile?.uid)) {
+      return false;
+    }
+    return !getCheckInUiState(userProfile).checkedInToday;
+  }, [user, userProfile, checkInVersion]);
 
   // Avatar đồng bộ từ tài khoản người dùng: khi đổi avatar sẽ tự động cập nhật
   const avatarUrl =
@@ -46,13 +68,8 @@ export default function TabLayout() {
   // Chỉ dùng activeAvatar khi đã có ảnh tròn được xử lý (tránh lỗi hiển thị icon ảnh vuông thô ráp trên Android và iOS)
   const activeAvatar = circularAvatarUri;
 
-  const profileIconSource = useMemo(() => {
-    if (!activeAvatar) {
-      return {
-        default: require('../../assets/icons/tabler/tabler_user.png'),
-        selected: require('../../assets/icons/tabler/tabler_user_selected.png'),
-      };
-    }
+  const profileAvatarSource = useMemo(() => {
+    if (!activeAvatar) return null;
     return {
       default: { uri: activeAvatar, width: 28, height: 28 },
       selected: { uri: activeAvatar, width: 28, height: 28 },
@@ -90,50 +107,41 @@ export default function TabLayout() {
         minimizeBehavior="automatic"
         labelVisibilityMode="labeled"
       >
-        {/* 1. Trang chủ: icon-smart-home */}
-        <NativeTabs.Trigger name="index" accessibilityLabel={t('home')}>
+        {/* 1. Trang chủ: icon ngôi nhà đặc bo góc mềm mại, không ô cửa (đồng bộ iOS & Android) */}
+        <NativeTabs.Trigger name="(home)" accessibilityLabel={t('home')}>
           <NativeTabs.Trigger.Label>{t('home') || 'Trang chủ'}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon
-            src={{
-              default: require('../../assets/icons/tabler/tabler_home.png'),
-              selected: require('../../assets/icons/tabler/tabler_home_selected.png'),
-            }}
+            src={require('../../assets/icons/tabler/tabler_home_filled.png')}
             renderingMode="template"
           />
         </NativeTabs.Trigger>
 
-        {/* 2. Danh mục: icon-layout-grid */}
+        {/* 2. Danh mục: icon bình gốm đặc mô phỏng logo Tiệm Nhà Gốm */}
         <NativeTabs.Trigger name="products" accessibilityLabel={t('categories')}>
           <NativeTabs.Trigger.Label>{t('categories') || 'Danh mục'}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon
-            src={{
-              default: require('../../assets/icons/tabler/tabler_grid.png'),
-              selected: require('../../assets/icons/tabler/tabler_grid_selected.png'),
-            }}
+            src={require('../../assets/icons/tabler/tabler_category_logo_filled.png')}
             renderingMode="template"
           />
         </NativeTabs.Trigger>
 
-        {/* 3. Ưu đãi: icon-tag */}
+        {/* 3. Ưu đãi: icon đặc (filled) + badge dot nhắc điểm danh hằng ngày */}
         <NativeTabs.Trigger name="deals" accessibilityLabel={t('deals')}>
           <NativeTabs.Trigger.Label>{t('deals') || 'Ưu đãi'}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon
-            src={{
-              default: require('../../assets/icons/tabler/tabler_tag.png'),
-              selected: require('../../assets/icons/tabler/tabler_tag_selected.png'),
-            }}
+            src={<NativeTabs.Trigger.VectorIcon family={Ionicons} name="pricetag" />}
             renderingMode="template"
           />
+          <NativeTabs.Trigger.Badge hidden={!hasPendingCheckIn}>
+            {hasPendingCheckIn ? '1' : undefined}
+          </NativeTabs.Trigger.Badge>
         </NativeTabs.Trigger>
 
-        {/* 4. Thông báo: icon-bell với badge số lượng chưa đọc */}
+        {/* 4. Thông báo: icon đặc (filled) với badge số lượng chưa đọc */}
         <NativeTabs.Trigger name="notifications-tab" accessibilityLabel={t('notifications') || 'Thông báo'}>
           <NativeTabs.Trigger.Label>{t('notifications') || 'Thông báo'}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon
-            src={{
-              default: require('../../assets/icons/tabler/tabler_bell.png'),
-              selected: require('../../assets/icons/tabler/tabler_bell_selected.png'),
-            }}
+            src={<NativeTabs.Trigger.VectorIcon family={Ionicons} name="notifications" />}
             renderingMode="template"
           />
           {unreadCount > 0 && (
@@ -141,29 +149,37 @@ export default function TabLayout() {
           )}
         </NativeTabs.Trigger>
 
-        {/* 5. Tài khoản: icon avatar tròn 28px chuẩn tỉ lệ không bị vỡ khung */}
+        {/* 5. Tài khoản: avatar tròn khi đã đăng nhập có ảnh, hoặc icon person đặc */}
         <NativeTabs.Trigger
           name="profile"
           accessibilityLabel={t('profile')}
-          unstable_nativeProps={{
-            android: {
-              icon: {
-                type: 'imageSource',
-                imageSource: profileIconSource.default,
-                tinting: activeAvatar ? 'original' : 'default',
-              },
-              selectedIcon: {
-                type: 'imageSource',
-                imageSource: profileIconSource.selected,
-                tinting: activeAvatar ? 'original' : 'default',
-              },
-            },
-          }}
+          unstable_nativeProps={
+            profileAvatarSource
+              ? {
+                  android: {
+                    icon: {
+                      type: 'imageSource',
+                      imageSource: profileAvatarSource.default,
+                      tinting: 'original',
+                    },
+                    selectedIcon: {
+                      type: 'imageSource',
+                      imageSource: profileAvatarSource.selected,
+                      tinting: 'original',
+                    },
+                  },
+                }
+              : undefined
+          }
         >
           <NativeTabs.Trigger.Label>{t('profile') || 'Tài khoản'}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon
-            src={profileIconSource}
-            renderingMode={activeAvatar ? 'original' : 'template'}
+            src={
+              profileAvatarSource
+                ? profileAvatarSource
+                : <NativeTabs.Trigger.VectorIcon family={Ionicons} name="person" />
+            }
+            renderingMode={profileAvatarSource ? 'original' : 'template'}
           />
         </NativeTabs.Trigger>
       </NativeTabs>

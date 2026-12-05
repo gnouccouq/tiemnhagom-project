@@ -1,6 +1,12 @@
 const _activeCouponsCache = new Map<string, { data: CouponItem[]; timestamp: number }>();
 const _allCouponsCache = new Map<string, { data: CategorizedCoupons; timestamp: number }>();
 const COUPON_CACHE_TTL = 30000; // 30s TTL
+
+export function clearCouponsCache() {
+  _activeCouponsCache.clear();
+  _allCouponsCache.clear();
+}
+
 import { collection, getDocs, query, orderBy, where, doc, getDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { syncUserLoyaltyAndVouchers } from './loyaltyService';
@@ -9,13 +15,14 @@ export interface CouponItem {
   id: string;
   code: string;
   name: string;
-  type: 'percent' | 'fixed' | 'free_ship' | string;
+  type: 'percent' | 'fixed' | 'free_ship' | 'ceramic_gift' | string;
   value: number;
   maxDiscount?: number;
   minOrder?: number;
   minSpend?: number;
   limit?: number;
   usedCount?: number;
+  claimedCount?: number;
   expiryDate?: string;
   category?: string;
   conditions?: string;
@@ -24,6 +31,12 @@ export interface CouponItem {
   assignedBy?: string;
   forNewCustomerOnly?: boolean;
   isUsed?: boolean;
+  claimMode?: 'public' | 'redeem_points' | 'collect_free' | string;
+  rewardKind?: 'voucher' | 'ceramic_gift' | string;
+  pointsCost?: number;
+  maxPerUser?: number;
+  rewardImageUrl?: string;
+  sourceCouponId?: string;
 }
 
 /**
@@ -94,7 +107,10 @@ export async function getActiveCoupons(userId?: string, forceRefresh: boolean = 
         return;
       }
 
-      // 3. Kiểm tra mã riêng tư
+      // 3. Kiểm tra mã riêng tư & mã mẫu cần đổi điểm / thu thập (chưa đổi thì không vào Kho quà)
+      if (!data.assignedTo && (data.claimMode === 'redeem_points' || data.claimMode === 'collect_free')) {
+        return;
+      }
       if (data.assignedTo && data.assignedTo !== userId) {
         return;
       }
@@ -107,10 +123,15 @@ export async function getActiveCoupons(userId?: string, forceRefresh: boolean = 
         return;
       }
 
+      const displayCode = String(
+        data.sourceCouponId ||
+          (data.code && !String(data.code).toUpperCase().startsWith('CLM') ? data.code : id)
+      ).toUpperCase();
+
       validCoupons.push({
         id,
-        code: id,
-        name: data.name || data.title || `Voucher ${id}`,
+        code: displayCode,
+        name: data.name || data.title || `Voucher ${displayCode}`,
         type: data.type || data.discountType || 'percent',
         value: Number(data.value || data.discountValue || 0),
         maxDiscount: data.maxDiscount ? Number(data.maxDiscount) : undefined,
@@ -125,6 +146,11 @@ export async function getActiveCoupons(userId?: string, forceRefresh: boolean = 
         assignedBy: data.assignedBy,
         forNewCustomerOnly: Boolean(data.forNewCustomerOnly),
         isUsed: false,
+        claimMode: data.claimMode || 'public',
+        rewardKind: data.rewardKind || 'voucher',
+        pointsCost: data.pointsCost ? Number(data.pointsCost) : 0,
+        rewardImageUrl: data.rewardImageUrl || undefined,
+        sourceCouponId: data.sourceCouponId || undefined,
       });
     });
 
@@ -249,6 +275,8 @@ export async function getAllUserCoupons(userId?: string, forceRefresh: boolean =
       const data = d.data();
       const id = d.id;
 
+      // Bỏ qua mã mẫu cần đổi điểm / thu thập (chỉ hiển thị sau khi tài khoản đã đổi/thu thập thành công)
+      if (!data.assignedTo && (data.claimMode === 'redeem_points' || data.claimMode === 'collect_free')) return;
       // Bỏ qua mã riêng tư của người khác
       if (data.assignedTo && data.assignedTo !== userId) return;
       if (data.assignedBy && data.assignedBy !== userId) return;
@@ -268,10 +296,15 @@ export async function getAllUserCoupons(userId?: string, forceRefresh: boolean =
         isExpired = true;
       }
 
+      const displayCode = String(
+        data.sourceCouponId ||
+          (data.code && !String(data.code).toUpperCase().startsWith('CLM') ? data.code : id)
+      ).toUpperCase();
+
       const item: CouponItem = {
         id,
-        code: id,
-        name: data.name || data.title || `Voucher ${id}`,
+        code: displayCode,
+        name: data.name || data.title || `Voucher ${displayCode}`,
         type: data.type || data.discountType || 'percent',
         value: Number(data.value || data.discountValue || 0),
         maxDiscount: data.maxDiscount ? Number(data.maxDiscount) : undefined,
@@ -286,6 +319,11 @@ export async function getAllUserCoupons(userId?: string, forceRefresh: boolean =
         assignedBy: data.assignedBy,
         forNewCustomerOnly: Boolean(data.forNewCustomerOnly),
         isUsed,
+        claimMode: data.claimMode || 'public',
+        rewardKind: data.rewardKind || 'voucher',
+        pointsCost: data.pointsCost ? Number(data.pointsCost) : 0,
+        rewardImageUrl: data.rewardImageUrl || undefined,
+        sourceCouponId: data.sourceCouponId || undefined,
       };
 
       if (isUsed) {

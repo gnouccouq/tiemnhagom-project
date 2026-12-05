@@ -27,7 +27,7 @@ interface PaymentOptionItem {
 const PAYMENT_OPTIONS: PaymentOptionItem[] = [
   {
     id: 'banking',
-    icon: 'qr-code-outline',
+    icon: 'qr-code',
     titleKey: 'vietQR',
     defaultTitle: 'Chuyển khoản mã QR (VietQR)',
     descKey: 'vietQRDesc',
@@ -35,7 +35,7 @@ const PAYMENT_OPTIONS: PaymentOptionItem[] = [
   },
   {
     id: 'cod',
-    icon: 'cash-outline',
+    icon: 'cash',
     titleKey: 'cod',
     defaultTitle: 'Tiền mặt khi nhận hàng (COD)',
     descKey: 'codDesc',
@@ -105,11 +105,25 @@ export const PaymentMethodModal: React.FC<PaymentMethodModalProps> = ({
               activeOpacity={0.85}
             >
               {/* Icon */}
-              <View style={[styles.iconBox, isSelected && styles.iconBoxSelected]}>
+              <View
+                style={[
+                  styles.iconBox,
+                  {
+                    backgroundColor:
+                      opt.id === 'banking'
+                        ? (isDark ? '#33281D' : '#F4E4CE')
+                        : (isDark ? '#352B1E' : '#F5E4C4'),
+                  },
+                ]}
+              >
                 <Ionicons
                   name={opt.icon}
-                  size={22}
-                  color={isSelected ? '#9C7156' : Colors.textPrimary}
+                  size={21}
+                  color={
+                    opt.id === 'banking'
+                      ? (isDark ? '#E8CCB2' : '#7C5332')
+                      : (isDark ? '#F0D095' : '#96681B')
+                  }
                 />
               </View>
 

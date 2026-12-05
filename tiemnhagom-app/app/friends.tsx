@@ -122,8 +122,8 @@ export default function FriendsHubScreen() {
             onPress={handleNavigateToReferral}
           >
             <View style={styles.actionCardLeft}>
-              <View style={styles.iconCircleWrap}>
-                <Ionicons name="sparkles" size={20} color="#9C7156" />
+              <View style={[styles.iconCircleWrap, { backgroundColor: isDark ? '#352B1E' : '#F5E4C4' }]}>
+                <Ionicons name="sparkles" size={20} color={isDark ? '#F0D095' : '#96681B'} />
               </View>
               <Text style={styles.actionCardTitle}>Giới thiệu bạn bè</Text>
             </View>
@@ -137,8 +137,8 @@ export default function FriendsHubScreen() {
             onPress={handleNavigateToGiftPoints}
           >
             <View style={styles.actionCardLeft}>
-              <View style={styles.iconCircleWrap}>
-                <Ionicons name="gift" size={20} color="#9C7156" />
+              <View style={[styles.iconCircleWrap, { backgroundColor: isDark ? '#382522' : '#F6DDD7' }]}>
+                <Ionicons name="gift" size={20} color={isDark ? '#EEA898' : '#B5482B'} />
               </View>
               <Text style={styles.actionCardTitle}>Tặng Điểm Gốm</Text>
             </View>
@@ -152,8 +152,8 @@ export default function FriendsHubScreen() {
             onPress={handleNavigateToHistory}
           >
             <View style={styles.actionCardLeft}>
-              <View style={styles.iconCircleWrap}>
-                <Ionicons name="receipt-outline" size={20} color="#9C7156" />
+              <View style={[styles.iconCircleWrap, { backgroundColor: isDark ? '#2D2A27' : '#EAE4DC' }]}>
+                <Ionicons name="receipt" size={20} color={isDark ? '#D5CBC0' : '#5E554C'} />
               </View>
               <Text style={styles.actionCardTitle}>{t('pointsHistoryTitle') || 'Lịch sử Điểm'}</Text>
             </View>

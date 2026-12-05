@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useThemeColor, Typography } from '../src/constants/theme';
 import { BlurButton } from '../src/components/BlurButton';
 import { HeaderBackButton } from '../src/components/HeaderBackButton';
@@ -171,6 +171,28 @@ export default function VoucherDetailScreen() {
       return `GIẢM ${formatCurrency(voucher.value).toUpperCase()}`;
     }
     return 'ƯU ĐÃI ĐẶC QUYỀN';
+  }, [voucher]);
+
+  // Mô tả chính xác sản phẩm / danh mục áp dụng của voucher
+  const applicableProductsDesc = useMemo(() => {
+    const rawCat = String((voucher as any).category || '').trim();
+    const rawCond = String((voucher as any).conditions || (voucher as any).description || '').trim();
+    const isCeramicGift = (voucher as any).rewardKind === 'ceramic_gift';
+
+    if (isCeramicGift) {
+      return rawCond || 'Quà tặng gốm quy đổi bằng Điểm Gốm — áp dụng kèm đơn hàng đặt trên Ứng dụng Tiệm Nhà Gốm hoặc Website tiemnhagom.vn.';
+    }
+    if (rawCat && rawCat.toLowerCase() !== 'all' && rawCat.toLowerCase() !== 'tất cả') {
+      return `Áp dụng cho các sản phẩm thuộc danh mục "${rawCat}" tại Tiệm Nhà Gốm${rawCond ? ` (${rawCond})` : ''}.`;
+    }
+    if (rawCond) {
+      return rawCond;
+    }
+    const bracketMatch = String(voucher.name || '').match(/^\[([^\]]+)\]/);
+    if (bracketMatch && bracketMatch[1]) {
+      return `Áp dụng cho nhóm sản phẩm ${bracketMatch[1]} theo mô tả của ưu đãi tại Tiệm Nhà Gốm.`;
+    }
+    return 'Áp dụng cho tất cả sản phẩm gốm sứ đang bán tại Tiệm Nhà Gốm (trừ sản phẩm không áp dụng cộng dồn khuyến mãi).';
   }, [voucher]);
 
   // Đơn tối thiểu
@@ -365,13 +387,36 @@ export default function VoucherDetailScreen() {
           <View style={styles.ticketCard}>
             {/* Phần trên vé */}
             <View style={styles.ticketTopSection}>
-              <View style={styles.ticketLogoBadge}>
-                <Image
-                  source={require('../assets/images/logo.webp')}
-                  style={styles.ticketLogoImg}
-                  contentFit="contain"
-                />
-              </View>
+              {(() => {
+                const isCeramicGift = (voucher as any).rewardKind === 'ceramic_gift';
+                const lowerTitle = `${voucher.name || ''} ${voucher.code || ''}`.toLowerCase();
+                const isFreeship =
+                  voucher.type === 'freeship' ||
+                  lowerTitle.includes('freeship') ||
+                  lowerTitle.includes('miễn phí vận chuyển');
+                const circleBg = isCeramicGift
+                  ? isDark ? '#382522' : '#F6DDD7'
+                  : isFreeship
+                  ? isDark ? '#352B1E' : '#F5E4C4'
+                  : isDark ? '#33281D' : '#F4E4CE';
+                const iconColor = isCeramicGift
+                  ? isDark ? '#EEA898' : '#B5482B'
+                  : isFreeship
+                  ? isDark ? '#F0D095' : '#96681B'
+                  : isDark ? '#E8CCB2' : '#7C5332';
+
+                return (
+                  <View style={[styles.ticketLogoBadge, { backgroundColor: circleBg, borderWidth: isDark ? 0 : 1 }]}>
+                    {isCeramicGift ? (
+                      <Ionicons name="gift" size={24} color={iconColor} />
+                    ) : isFreeship ? (
+                      <MaterialCommunityIcons name="truck-fast" size={24} color={iconColor} />
+                    ) : (
+                      <MaterialCommunityIcons name="ticket-percent" size={25} color={iconColor} />
+                    )}
+                  </View>
+                );
+              })()}
               <View style={styles.ticketTopMeta}>
                 <Text style={styles.ticketTopLabel}>{t('exclusiveVoucherCode')}</Text>
                 <Text style={styles.ticketTopSub}>{t('applyAtTiemNhaGom')}</Text>
@@ -388,7 +433,14 @@ export default function VoucherDetailScreen() {
             {/* Phần dưới vé: Khung mã & nút Sao chép */}
             <View style={styles.ticketBottomSection}>
               <View style={styles.codeCapsule}>
-                <Text style={styles.codeText}>{voucher.code}</Text>
+                <Text
+                  style={styles.codeText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.65}
+                >
+                  {voucher.code}
+                </Text>
               </View>
 
               <ScalePressable
@@ -426,7 +478,7 @@ export default function VoucherDetailScreen() {
               {/* Dòng 2: Thời hạn sử dụng */}
               <View style={styles.infoRow}>
                 <View style={styles.infoIconCircle}>
-                  <Ionicons name="time-outline" size={17} color={isDark ? '#E8CCB2' : '#9C7156'} />
+                  <Ionicons name="time" size={17} color={isDark ? '#F0D095' : '#96681B'} />
                 </View>
                 <View style={styles.infoTextCol}>
                   <Text style={styles.infoLabel}>{t('expiryDateLabel')}</Text>
@@ -448,7 +500,7 @@ export default function VoucherDetailScreen() {
               {/* Dòng 3: Đơn hàng tối thiểu */}
               <View style={styles.infoRow}>
                 <View style={styles.infoIconCircle}>
-                  <Ionicons name="cart-outline" size={17} color={isDark ? '#E8CCB2' : '#9C7156'} />
+                  <Ionicons name="cart" size={17} color={isDark ? '#E8CCB2' : '#7C5332'} />
                 </View>
                 <View style={styles.infoTextCol}>
                   <Text style={styles.infoLabel}>{t('conditionLabel')}</Text>
@@ -461,7 +513,7 @@ export default function VoucherDetailScreen() {
                   <View style={styles.infoDivider} />
                   <View style={styles.infoRow}>
                     <View style={styles.infoIconCircle}>
-                      <Ionicons name="pricetag-outline" size={17} color={isDark ? '#E8CCB2' : '#9C7156'} />
+                      <Ionicons name="pricetag" size={17} color={isDark ? '#EEA898' : '#B5482B'} />
                     </View>
                     <View style={styles.infoTextCol}>
                       <Text style={styles.infoLabel}>{t('maxDiscountLabel')}</Text>
@@ -479,7 +531,7 @@ export default function VoucherDetailScreen() {
               activeScale={0.98}
             >
               <View style={styles.termsActionLeft}>
-                <Ionicons name="document-text-outline" size={18} color={isDark ? '#E8CCB2' : '#9C7156'} />
+                <Ionicons name="document-text" size={18} color={isDark ? '#E8CCB2' : '#7C5332'} />
                 <Text style={styles.termsActionText}>{t('termsAndConditionsLabel')}</Text>
               </View>
               <Ionicons
@@ -635,7 +687,7 @@ export default function VoucherDetailScreen() {
                   </View>
                   <Text style={styles.termText}>
                     <Text style={styles.termStrong}>Sản phẩm áp dụng: </Text>
-                    Các sản phẩm gốm mộc, bình hoa gốm, chén đĩa thủ công, đồ trang trí nội thất và quà tặng gốm tại Tiệm Nhà Gốm.
+                    {applicableProductsDesc}
                   </Text>
                 </View>
 
@@ -669,7 +721,7 @@ export default function VoucherDetailScreen() {
                   </View>
                   <Text style={styles.termText}>
                     <Text style={styles.termStrong}>Kênh áp dụng: </Text>
-                    Áp dụng đặt hàng trực tiếp qua Ứng dụng Tiệm Nhà Gốm và tại toàn bộ các chi nhánh cửa hàng Tiệm Nhà Gốm trên toàn quốc.
+                    Chỉ áp dụng khi đặt hàng trực tuyến qua Ứng dụng Tiệm Nhà Gốm và Website tiemnhagom.vn (không áp dụng mua trực tiếp tại cửa hàng).
                   </Text>
                 </View>
 
@@ -1036,7 +1088,7 @@ const getStyles = (Colors: any, isDark: boolean) =>
       width: 36,
       height: 36,
       borderRadius: 18,
-      backgroundColor: isDark ? '#202020' : '#F7F3EE',
+      backgroundColor: isDark ? '#33281D' : '#F4E4CE',
       justifyContent: 'center',
       alignItems: 'center',
       marginRight: 14,

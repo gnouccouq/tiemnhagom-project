@@ -443,8 +443,8 @@ export default function EditProfileScreen() {
         {/* 3. CARD ĐĂNG XUẤT */}
         <TouchableOpacity style={styles.actionCard} activeOpacity={0.75} onPress={handleSignOut}>
           <View style={styles.logoutLeft}>
-            <View style={styles.logoutIconCircle}>
-              <Ionicons name="log-out-outline" size={20} color={Colors.textPrimary} />
+            <View style={[styles.logoutIconCircle, { backgroundColor: isDark ? '#362722' : '#F3DFD6' }]}>
+              <Ionicons name="log-out" size={20} color={isDark ? '#E8B8A2' : '#A64430'} />
             </View>
             <Text style={styles.logoutText}>{t('signOutTitle') || 'Đăng xuất'}</Text>
           </View>

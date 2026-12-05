@@ -1,7 +1,7 @@
 // Trợ lý AI Tiệm Nhà Gốm — Gọi qua Firebase Cloud Function (/api/ai-chat) để bảo mật tuyệt đối Gemini API Key
 import { auth } from "./config.js";
 
-const AI_CHAT_CLOUD_URL = 'https://us-central1-tiemnhagom-project.cloudfunctions.net/aiChat';
+const AI_CHAT_CLOUD_URL = 'https://asia-southeast1-tiemnhagom-project.cloudfunctions.net/aiChat';
 const BOT_AVATAR_URL = '/Asset/icons/favicon.png';
 
 let chatHistory = [];

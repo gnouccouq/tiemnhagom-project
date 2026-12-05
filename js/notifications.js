@@ -360,12 +360,19 @@ function generateOrderNotifications(orders, readIds, deletedIds, pathPrefix) {
             let title = `Đặt hàng thành công #${orderCode}`;
             let message = `Đơn hàng trực tuyến trị giá ${formatVND(totalAmount)} đã được Tiệm Nhà Gốm tiếp nhận và đang tiến hành đóng gói an toàn.`;
             let icon = 'ti-package';
+            let orderLink = `${pathPrefix}tra-cuu-don-hang.html?orderId=${encodeURIComponent(orderCode)}`;
 
             if (statusRaw.includes('hủy') || statusRaw.includes('cancel')) {
                 stage = 'cancelled';
                 title = `Đơn hàng #${orderCode} đã bị hủy`;
                 message = `Đơn hàng #${orderCode} đã được cập nhật trạng thái hủy. Nếu cần hỗ trợ thêm, bạn vui lòng liên hệ hotline Tiệm Nhà Gốm nhé.`;
                 icon = 'ti-ban';
+            } else if ((statusRaw.includes('chờ thanh toán') || statusRaw.includes('pending_payment')) && !order.isPaid && order.paymentStatus !== 'paid') {
+                stage = 'awaiting_payment';
+                title = `Đơn hàng #${orderCode} đang chờ thanh toán`;
+                message = `Vui lòng hoàn tất chuyển khoản ${formatVND(totalAmount)} để Tiệm Nhà Gốm xác nhận đặt hàng thành công.`;
+                icon = 'ti-clock';
+                orderLink = `${pathPrefix}cart/thank-you.html?id=${encodeURIComponent(orderId)}`;
             } else if (statusRaw.includes('hoàn tất') || statusRaw.includes('thành công') || statusRaw.includes('completed') || statusRaw.includes('delivered')) {
                 stage = 'completed';
                 title = `Giao hàng thành công #${orderCode}`;
@@ -389,7 +396,7 @@ function generateOrderNotifications(orders, readIds, deletedIds, pathPrefix) {
                     time: timeStr,
                     createdAtMs: ms,
                     isRead: readIds.has(notifId),
-                    link: `${pathPrefix}tra-cuu-don-hang.html?orderId=${encodeURIComponent(orderCode)}`,
+                    link: orderLink,
                     imageUrl,
                     icon,
                     totalAmount

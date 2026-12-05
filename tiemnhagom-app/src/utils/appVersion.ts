@@ -1,6 +1,8 @@
 import Constants from 'expo-constants';
+import { requireOptionalNativeModule } from 'expo';
 import * as Updates from 'expo-updates';
 import { Platform } from 'react-native';
+import { CHANGELOG_HISTORY } from '../constants/changelog';
 
 /**
  * Format ngày từ Timestamp/Date hoặc chuỗi ISO sang YYYYMMDD
@@ -13,16 +15,78 @@ function formatDateToYYYYMMDD(date: Date): string {
 }
 
 /**
- * Lấy version chính từ app.json (vd: '1.0.0')
+ * Đọc embedded app.config gốc được đóng gói sẵn trong file AAB/IPA từ Store
+ * (không bị ghi đè bởi manifest của bản OTA).
  */
-export function getAppVersion(): string {
+function getEmbeddedStoreManifest(): any {
+  try {
+    const ExponentConstants = requireOptionalNativeModule<any>('ExponentConstants');
+    if (ExponentConstants?.manifest) {
+      return typeof ExponentConstants.manifest === 'string'
+        ? JSON.parse(ExponentConstants.manifest)
+        : ExponentConstants.manifest;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+/**
+ * Lấy version gốc từ bản build cài đặt trên Store (Google Play / App Store),
+ * tuyệt đối không bị ghi đè bởi version trong manifest OTA.
+ */
+export function getNativeStoreVersion(): string {
+  if (!__DEV__) {
+    // 1. Đọc trực tiếp Android PackageInfo.versionName / iOS CFBundleShortVersionString
+    try {
+      const ExpoApplication = requireOptionalNativeModule<any>('ExpoApplication');
+      if (ExpoApplication?.nativeApplicationVersion) {
+        return String(ExpoApplication.nativeApplicationVersion).trim();
+      }
+    } catch {
+      // ignore
+    }
+
+    // 2. Đọc embedded app.json gốc của file AAB/IPA (không bị OTA ghi đè)
+    const embedded = getEmbeddedStoreManifest();
+    if (embedded?.version) {
+      return String(embedded.version).trim();
+    }
+  }
+
   return Constants.expoConfig?.version || '1.0.0';
 }
 
 /**
- * Lấy buildNumber (iOS) hoặc versionCode (Android) từ app.json (vd: '1')
+ * Lấy version hiển thị của ứng dụng (ưu tiên bản gốc từ Store)
+ */
+export function getAppVersion(): string {
+  return getNativeStoreVersion();
+}
+
+/**
+ * Lấy buildNumber (iOS) hoặc versionCode (Android) gốc của bản cài đặt
  */
 export function getAppBuildNumber(): string {
+  if (!__DEV__) {
+    try {
+      const ExpoApplication = requireOptionalNativeModule<any>('ExpoApplication');
+      if (ExpoApplication?.nativeBuildVersion) {
+        return String(ExpoApplication.nativeBuildVersion);
+      }
+    } catch {
+      // ignore
+    }
+
+    const embedded = getEmbeddedStoreManifest();
+    if (Platform.OS === 'ios' && embedded?.ios?.buildNumber) {
+      return String(embedded.ios.buildNumber);
+    }
+    if (Platform.OS === 'android' && embedded?.android?.versionCode) {
+      return String(embedded.android.versionCode);
+    }
+  }
   if (Platform.OS === 'ios') {
     return Constants.expoConfig?.ios?.buildNumber || '1';
   }
@@ -30,9 +94,9 @@ export function getAppBuildNumber(): string {
 }
 
 /**
- * Phiên bản OTA mặc định cho bản build hiện tại (hỗ trợ .01, .02 nếu nhiều bản trong ngày)
+ * Phiên bản OTA mặc định cho bản build hiện tại — đồng bộ trực tiếp từ bản phát hành mới nhất trong CHANGELOG_HISTORY
  */
-export const CURRENT_OTA_RELEASE = '20261127.01';
+export const CURRENT_OTA_RELEASE = CHANGELOG_HISTORY[0]?.otaVersion || '20261203.05';
 
 /**
  * Lấy thông tin phiên bản OTA (Over-The-Air) hiện tại
