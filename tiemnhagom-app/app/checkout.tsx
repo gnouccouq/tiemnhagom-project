@@ -12,6 +12,7 @@ import {
   Animated,
   ActivityIndicator,
   Switch,
+  Keyboard,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -67,7 +68,10 @@ export default function CheckoutScreen() {
     orderNote,
     setOrderNote,
     isGiftWrap,
-    setIsGiftWrap,
+    packagingOption,
+    setPackagingOption,
+    packagingInfo,
+    packagingFee,
     giftCardMessage,
     setGiftCardMessage,
     flyToCart,
@@ -83,6 +87,22 @@ export default function CheckoutScreen() {
 
   const [suggestedProducts, setSuggestedProducts] = useState<Product[]>([]);
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height || 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     let isCancelled = false;
@@ -100,6 +120,7 @@ export default function CheckoutScreen() {
   }, []);
 
   const handlePlaceOrder = async () => {
+    Keyboard.dismiss();
     if (cart.length === 0) {
       dialog.alert(t('error_2') || 'Giỏ hàng rỗng', t('errEmptyCart') || 'Giỏ hàng của bạn đang trống.');
       return;
@@ -148,16 +169,20 @@ export default function CheckoutScreen() {
 
       const combinedNoteParts: string[] = [];
       if (orderNote.trim()) combinedNoteParts.push(orderNote.trim());
-      if (isGiftWrap) {
+      if (packagingOption === 'gift_box') {
+        const feeTag = packagingFee > 0 ? ` (+${formatCurrency(packagingFee)})` : ' (Miễn phí)';
         combinedNoteParts.push(
           giftCardMessage.trim()
-            ? `[Hộp quà mộc & Thiệp viết tay: "${giftCardMessage.trim()}"]`
-            : '[Yêu cầu đóng gói hộp quà mộc]'
+            ? `[Gói hộp quà cao cấp + ruy băng & thiệp${feeTag}: "${giftCardMessage.trim()}"]`
+            : `[Yêu cầu gói hộp quà cao cấp + ruy băng & thiệp${feeTag}]`
         );
+      } else if (packagingOption === 'paper_bag') {
+        const feeTag = packagingFee > 0 ? ` (+${formatCurrency(packagingFee)})` : ' (Miễn phí)';
+        combinedNoteParts.push(`[Thêm túi giấy Tiệm Nhà Gốm${feeTag}]`);
       }
 
       const orderPayload: any = {
-        userId: user ? user.uid : 'guest',
+        userId: userProfile?.uid || (user ? user.uid : 'guest'),
         customerName: recipientName,
         shippingAddress: {
           fullName: recipientName,
@@ -174,6 +199,8 @@ export default function CheckoutScreen() {
         shippingMethod,
         paymentMethod: paymentMethod === 'banking' ? 'banking' : 'cod',
         actualPaymentMethod: paymentMethod,
+        packagingOption,
+        packagingFee,
         isGiftWrap: Boolean(isGiftWrap),
         giftCardMessage: isGiftWrap && giftCardMessage.trim() ? giftCardMessage.trim() : undefined,
         note: combinedNoteParts.length > 0 ? combinedNoteParts.join(' | ') : undefined,
@@ -192,6 +219,7 @@ export default function CheckoutScreen() {
         router.replace({
           pathname: '/order-success',
           params: {
+            orderId: res.orderId || res.orderCode,
             orderCode: res.orderCode,
             totalAmount: String(totalAmount),
             customerName: recipientName,
@@ -260,12 +288,14 @@ export default function CheckoutScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={[
           styles.scrollContent,
           {
             paddingTop: 10,
-            paddingBottom: Math.max(insets.bottom, 16) + 100,
+            paddingBottom: (keyboardHeight > 0 ? keyboardHeight : Math.max(insets.bottom, 16)) + 100,
           },
         ]}
       >
@@ -404,7 +434,7 @@ export default function CheckoutScreen() {
               </View>
             </View>
             <Text style={styles.shippingPillPrice}>
-              {subtotal >= 500000 || memberTier.freeShipping
+              {memberTier.freeShipping
                 ? t('free') || 'Miễn phí'
                 : formatCurrency(isHCM ? 20000 : 40000)}
             </Text>
@@ -553,38 +583,71 @@ export default function CheckoutScreen() {
           </View>
         </View>
 
-        {/* 4.5. KHỐI ĐÓNG GÓI HỘP QUÀ MỘC & THIỆP VIẾT TAY */}
+        {/* 4.5. KHỐI TÙY CHỌN ĐÓNG GÓI, TÚI GIẤY & HỘP QUÀ CAO CẤP (MỐC 120K) */}
         <View style={styles.sectionCard}>
-          <TouchableOpacity
-            style={styles.giftHeaderTouch}
-            activeOpacity={0.85}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-              setIsGiftWrap(!isGiftWrap);
-            }}
-          >
-            <View style={styles.giftLeftCol}>
-              <View style={styles.giftTitleRow}>
-                <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#362722' : '#F3DFD6' }]}>
-                  <Ionicons name="gift" size={17} color={isDark ? '#E8B8A2' : '#A64430'} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.cardHeaderTitle}>{t('giftWrapTitle')}</Text>
-                  <Text style={styles.giftSubtitleText}>{t('giftWrapSubtitle')}</Text>
-                </View>
-              </View>
+          <View style={styles.giftTitleRow}>
+            <View style={[styles.headerIconCircle, { backgroundColor: isDark ? '#362722' : '#F3DFD6' }]}>
+              <Ionicons name="gift" size={17} color={isDark ? '#E8B8A2' : '#A64430'} />
             </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardHeaderTitle}>{t('giftWrapTitle') || 'Đóng gói & Gói quà'}</Text>
+              <Text style={styles.giftSubtitleText}>
+                {packagingInfo.qualifiesFreeBox
+                  ? 'Miễn phí gói hộp quà cao cấp + giấy xịn, ruy băng & thiệp.'
+                  : packagingInfo.isSaleOrder
+                  ? 'Đơn sale dưới 120K: Túi giấy +15K · Gói hộp quà +20K (Miễn phí từ 120K).'
+                  : 'Đơn nhỏ dưới 120K: Tặng miễn phí Túi giấy · Gói hộp quà +20K.'}
+              </Text>
+            </View>
+          </View>
 
-            <Switch
-              value={isGiftWrap}
-              onValueChange={(val) => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-                setIsGiftWrap(val);
-              }}
-              trackColor={{ false: isDark ? '#333333' : '#E8E1D8', true: '#9C7156' }}
-              thumbColor="#FFFFFF"
-            />
-          </TouchableOpacity>
+          <View style={{ marginTop: 12, gap: 8 }}>
+            {[
+              {
+                key: 'none' as const,
+                label: 'Đóng gói chống sốc tiêu chuẩn',
+                priceText: '0đ',
+              },
+              {
+                key: 'paper_bag' as const,
+                label: 'Thêm túi giấy Tiệm Nhà Gốm',
+                priceText: packagingInfo.paperBagFee > 0 ? `+${formatCurrency(packagingInfo.paperBagFee)}` : (t('free') || 'Miễn phí'),
+              },
+              {
+                key: 'gift_box' as const,
+                label: 'Gói hộp quà cao cấp + ruy băng & thiệp',
+                priceText: packagingInfo.giftBoxFee > 0 ? `+${formatCurrency(packagingInfo.giftBoxFee)}` : (t('free') || 'Miễn phí'),
+              },
+            ].map((opt) => {
+              const active = packagingOption === opt.key;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[
+                    styles.shippingPillOption,
+                    active && styles.shippingPillOptionActive,
+                  ]}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+                    setPackagingOption(opt.key);
+                  }}
+                >
+                  <View style={styles.shippingPillLeft}>
+                    <View style={[styles.radioCircle, active && styles.radioCircleActive]}>
+                      {active && <View style={styles.radioDot} />}
+                    </View>
+                    <Text style={[styles.shippingPillTitle, { flex: 1 }]} numberOfLines={2}>
+                      {opt.label}
+                    </Text>
+                  </View>
+                  <Text style={[styles.shippingPillPrice, { color: active ? '#9C7156' : Colors.textPrimary }]}>
+                    {opt.priceText}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
           {isGiftWrap && (
             <View style={styles.giftCardInputWrap}>
@@ -752,7 +815,7 @@ export default function CheckoutScreen() {
           {memberDiscount > 0 && (
             <View style={styles.summaryRow}>
               <Text style={[styles.summaryLabel, { color: '#9C7156' }]}>
-                {t('memberTierDiscountLabel') || 'Ưu đãi hạng'} {memberTier.name} (-{memberTier.discount}%)
+                {t('memberTierDiscountLabel') || 'Ưu đãi hạng'} {memberTier.name}
               </Text>
               <Text style={[styles.summaryValue, { color: '#9C7156', fontWeight: '700' }]}>
                 -{formatCurrency(memberDiscount)}
@@ -771,13 +834,15 @@ export default function CheckoutScreen() {
             </View>
           )}
 
-          {isGiftWrap && (
+          {packagingOption !== 'none' && (
             <View style={styles.summaryRow}>
               <Text style={[styles.summaryLabel, { color: '#9C7156' }]}>
-                {t('giftWrapIncludedNote')}
+                {packagingOption === 'gift_box'
+                  ? 'Gói hộp quà cao cấp & thiệp'
+                  : 'Túi giấy Tiệm Nhà Gốm'}
               </Text>
               <Text style={[styles.summaryValue, { color: '#9C7156', fontWeight: '700' }]}>
-                0đ ({t('giftWrapFreeBadge')})
+                {packagingFee > 0 ? `+${formatCurrency(packagingFee)}` : `0đ (${t('giftWrapFreeBadge') || 'Miễn phí'})`}
               </Text>
             </View>
           )}
@@ -860,9 +925,12 @@ export default function CheckoutScreen() {
       {/* Lớp phủ mờ dần đáy màn hình bên dưới nút đặt hàng */}
       <FadingBottomBackdrop />
 
-      {/* 9. NÚT ĐẶT HÀNG DÍNH CHÂN TRANG (Không bọc LiquidGlass) */}
+      {/* 9. NÚT ĐẶT HÀNG DÍNH CHÂN TRANG (Tự đẩy lên trên bàn phím khi nhập liệu) */}
       <View
-        style={[styles.bottomStickyWrapper, { bottom: Math.max(insets.bottom, 14) }]}
+        style={[
+          styles.bottomStickyWrapper,
+          { bottom: keyboardHeight > 0 ? keyboardHeight + 10 : Math.max(insets.bottom, 14) },
+        ]}
         pointerEvents="box-none"
       >
         <TouchableOpacity
@@ -872,7 +940,10 @@ export default function CheckoutScreen() {
           activeOpacity={0.88}
         >
           {isSubmittingOrder ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <ActivityIndicator size="small" color="#FFFFFF" />
+              <Text style={styles.checkoutBtnText}>Đang tạo đơn hàng...</Text>
+            </View>
           ) : (
             <Text
               style={styles.checkoutBtnText}

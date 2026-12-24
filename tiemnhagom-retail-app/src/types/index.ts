@@ -223,9 +223,12 @@ export interface POSCartItem {
 }
 
 export interface FlashSaleProductConfig {
-  dealType?: 'sale' | 'bogo_same' | 'bogo_custom';
+  dealType?: 'sale' | 'bogo_same' | 'bogo_custom' | 'b2g1_same' | 'b2g1_custom';
   salePrice?: number;
   giftProductId?: string;
+  giftVariant?: string;
+  giftVariants?: string[];
+  appliedVariants?: string[];
   limit?: number;
   sold?: number;
 }

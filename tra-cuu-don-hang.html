@@ -268,6 +268,7 @@
 
     <script type="module">
         import { db, initHeader, formatPhoneNumber, escapeHTML } from "./js/utils.js";
+        import { renderOrderTrackingSection } from "./js/order-tracking-widget.js";
         import { collection, query, where, getDocs, doc, getDoc, orderBy } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
         initHeader('./');
@@ -573,21 +574,8 @@
                             </div>
                         </div>
 
-                        <!-- Lộ trình giao hàng thông minh nếu có -->
-                        ${(order.trackingLink || order.trackingUrl) ? `
-                            <div style="margin-bottom: 15px; padding: 12px 16px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                                <div style="display: flex; align-items: center; gap: 8px; color: #1e40af; font-size: 0.88rem;">
-                                    <span style="font-size: 1.3rem;"><i class="ti ti-truck-delivery"></i></span>
-                                    <div>
-                                        <strong style="display: block;">Đơn hàng có link theo dõi trực tiếp</strong>
-                                        <span style="color: #64748b; font-size: 0.78rem;">Bấm để xem shipper đang di chuyển trên bản đồ</span>
-                                    </div>
-                                </div>
-                                <a href="${escapeHTML(order.trackingLink || order.trackingUrl)}" target="_blank" style="padding: 8px 16px; font-size: 0.85rem; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; background: #0066cc; color: #fff; font-weight: 600; transition: opacity 0.2s;">
-                                    Xem lộ trình shipper <i class="ti ti-arrow-right"></i>
-                                </a>
-                            </div>
-                        ` : ''}
+                        <!-- Thông tin vận chuyển & Hành trình đơn hàng chi tiết (17TRACK / Live Map) -->
+                        ${renderOrderTrackingSection(order, order.id || '')}
 
                         <!-- Thông tin giao hàng & Chi phí -->
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 15px; font-size: 0.85rem; background: #f8fafc; padding: 14px 16px; border-radius: 8px; border: 1px solid #f1f5f9;">

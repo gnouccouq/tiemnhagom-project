@@ -15,6 +15,7 @@ import { useSettings } from '../context/SettingsContext';
 import { ScalePressable } from './ScalePressable';
 import { BlurButton } from './BlurButton';
 import { seedProductCache } from '../services/productService';
+import { getCategoryDiscountPercent } from '../utils/shipping';
 
 interface ProductCardProps {
   product: Product;
@@ -55,10 +56,11 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
     ? Math.round(((product.price - effectivePrice) / product.price) * 100)
     : (product.sale || 0);
 
-  // Tính chiết khấu hạng thành viên (Chỉ hiển thị khi khách hàng thực tế có hạng thành viên được chiết khấu > 0%)
-  const hasMemberDiscount = Boolean(memberTier && memberTier.discount > 0);
+  // Tính chiết khấu hạng thành viên theo Danh mục cha của sản phẩm (0.5% -> 5%)
+  const memberDiscountPct = getCategoryDiscountPercent(memberTier, product as any);
+  const hasMemberDiscount = Boolean(memberTier && memberDiscountPct > 0);
   const memberTierPrice = hasMemberDiscount
-    ? Math.round(effectivePrice * (1 - (memberTier?.discount || 0) / 100))
+    ? Math.round(effectivePrice * (1 - memberDiscountPct / 100))
     : effectivePrice;
 
   const imageUri =

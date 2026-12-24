@@ -1,0 +1,18 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "vn.tiemnhagom.app",
+      "sha256_cert_fingerprints": [
+        "51:A8:37:E6:F5:87:87:0B:B5:9F:84:DB:46:02:F6:BB:03:83:A7:9A:DA:42:6C:2A:9E:01:B9:E9:61:D2:CE:43",
+        "32:2C:C1:38:6A:33:26:E5:03:5B:52:45:F0:1C:C4:CE:A3:E0:9E:09:62:65:4D:A1:6C:4A:50:6D:88:D1:0F:DB",
+        "F5:2B:C2:34:81:50:2A:6C:7E:B1:BB:EF:75:5A:BE:F9:56:52:5E:B5:64:69:87:49:B9:72:6C:C1:32:EB:53:CF",
+        "15:EE:8D:11:3F:12:CE:9C:E9:AE:D1:FD:67:F6:C7:F0:B0:E5:BC:37:BF:15:ED:E5:AE:7D:6C:66:97:33:1E:35"
+      ]
+    }
+  }
+]

@@ -1,5 +1,20 @@
-import { db, auth, initHeader } from "./utils.js";
+import { db, auth, initHeader, sendEmailNotification } from "./utils.js";
 import { doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
+
+async function redirectToApiPayGateway(orderId, amount, existingPayUrl = '') {
+    if (existingPayUrl) {
+        window.location.href = existingPayUrl;
+        return;
+    }
+    const functions = getFunctions(db.app, 'asia-southeast1');
+    const createApiPayCheckout = httpsCallable(functions, 'createApiPayCheckout');
+    const result = await createApiPayCheckout({ orderId, amount });
+    if (!result.data?.success || !result.data?.payUrl) {
+        throw new Error('Không nhận được đường dẫn thanh toán từ ApiPay.');
+    }
+    window.location.href = result.data.payUrl;
+}
 
 async function initThankYouPage() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -7,6 +22,20 @@ async function initThankYouPage() {
     let orderIdFromTxn = txnRef ? txnRef.split('_')[0] : null;
     const orderId = urlParams.get('id') || orderIdFromTxn;
     const vnpResponseCode = urlParams.get('vnp_ResponseCode');
+    const rawGatewayParam = (urlParams.get('apipay') || urlParams.get('sepay') || '').toLowerCase();
+    const rawStatusParam = (urlParams.get('status') || urlParams.get('payment_status') || '').toLowerCase();
+    const rawCancelParam = (urlParams.get('cancel') || urlParams.get('cancelled') || '').toLowerCase();
+    const isGatewayCancelParam =
+        rawGatewayParam === 'cancel' ||
+        rawGatewayParam === 'cancelled' ||
+        rawGatewayParam === 'canceled' ||
+        rawStatusParam === 'cancel' ||
+        rawStatusParam === 'cancelled' ||
+        rawStatusParam === 'canceled' ||
+        rawStatusParam === 'failed' ||
+        rawCancelParam === '1' ||
+        rawCancelParam === 'true';
+    const gatewayStatus = isGatewayCancelParam ? 'cancel' : rawGatewayParam;
     const orderIdDisplay = document.getElementById('order-id-display');
 
     if (!orderId) {
@@ -52,9 +81,9 @@ async function initThankYouPage() {
                 if (viewBtn) viewBtn.style.display = 'inline-flex';
             }
 
-            // Xử lý mã QR nếu là thanh toán chuyển khoản
+            // Xử lý thanh toán chuyển khoản qua Cổng thanh toán ApiPay
             if (order.paymentMethod === 'bank_transfer') {
-                renderBankQR(order, orderId);
+                renderBankQR(order, orderId, gatewayStatus);
             }
         }
     } catch (e) { console.error(e); }
@@ -129,7 +158,7 @@ function renderOrderSummary(order) {
     }
 }
 
-function renderBankQR(order, orderId) {
+function renderBankQR(order, orderId, gatewayStatus = '') {
     const grid = document.getElementById('thankyou-grid') || document.querySelector('.checkout-section');
     if (grid.id === 'thankyou-grid') {
         grid.classList.add('has-qr');
@@ -138,13 +167,7 @@ function renderBankQR(order, orderId) {
     qrDiv.id = 'sepay-qr-box';
     qrDiv.style = "width: 100%; box-sizing: border-box; padding: 1.75rem; background: #FAF7F2; border: 1.5px solid #E5D6C5; border-radius: 16px; box-shadow: 0 8px 24px rgba(35, 27, 21, 0.04); transition: all 0.3s ease;";
 
-    const BANK_ID = "970436"; // Mã NAPAS của ngân hàng Vietcombank
-    const ACCOUNT_NO = "1059447798"; // Số tài khoản
-    const ACCOUNT_NAME = "HO KINH DOANH TIEM NHA GOM"; // Tên chủ tài khoản
-    const BRANCH = "VCB TAN BINH - PGD ETOWN";
     const amount = order.totalAmount;
-    const description = `${orderId} - ${order.shippingAddress.phone}`;
-    const qrUrl = `https://img.vietqr.io/image/${BANK_ID}-${ACCOUNT_NO}-compact.png?amount=${amount}&addInfo=${encodeURIComponent(description)}&accountName=${encodeURIComponent(ACCOUNT_NAME)}`;
 
     const PAYMENT_TIMEOUT_MS = 10 * 60 * 1000; // 10 phút
     const createdMs = order.orderDate?.toMillis
@@ -188,11 +211,47 @@ function renderBankQR(order, orderId) {
         }
     };
 
-    const renderPaidState = (paidAmt) => {
+    const renderPaidState = (paidAmt, shouldSendEmail = false) => {
         if (isTerminated) return;
         isTerminated = true;
         stopWatchers();
         applyPageHeaderState('paid');
+
+        // Gửi email xác nhận đơn hàng 1 lần duy nhất sau khi thanh toán thành công
+        if (shouldSendEmail) {
+            const sentKey = `tng_paid_email_sent_${orderId}`;
+            if (!localStorage.getItem(sentKey)) {
+                localStorage.setItem(sentKey, '1');
+                const toEmail = order.shippingAddress?.email || (auth.currentUser ? auth.currentUser.email : '');
+                if (toEmail) {
+                    const subtotalVal = (order.items || []).reduce((sum, it) => sum + (Number(it.price || 0) * Number(it.quantity || 1)), 0);
+                    const ordersForEmail = (order.items || []).map(item => ({
+                        image_url: item.image || 'https://via.placeholder.com/64',
+                        name: item.name,
+                        units: item.quantity,
+                        price: new Intl.NumberFormat('vi-VN').format(item.price || 0)
+                    }));
+                    sendEmailNotification('order', {
+                        to_email: toEmail,
+                        customer_name: order.shippingAddress?.fullName || '',
+                        customer_phone: order.shippingAddress?.phone || '',
+                        order_id: orderId,
+                        subtotal_amount: new Intl.NumberFormat('vi-VN').format(subtotalVal),
+                        shipping_fee: new Intl.NumberFormat('vi-VN').format(order.shippingFee || 0),
+                        total_amount: new Intl.NumberFormat('vi-VN').format(order.totalAmount || paidAmt || 0),
+                        'cost.shipping': new Intl.NumberFormat('vi-VN').format(order.shippingFee || 0),
+                        discount_amount: order.discountAmount > 0 ? new Intl.NumberFormat('vi-VN').format(order.discountAmount) : '0',
+                        coupon_code: order.couponCode || 'Không có',
+                        membership_discount: order.membershipDiscount > 0 ? new Intl.NumberFormat('vi-VN').format(order.membershipDiscount) : '0',
+                        payment_method: 'Chuyển khoản ngân hàng (Đã thanh toán qua ApiPay)',
+                        note: order.note || 'Không có ghi chú',
+                        orders: ordersForEmail,
+                        shipping_address: order.shippingAddress?.address || ''
+                    });
+                }
+            }
+        }
+
         qrDiv.style.border = "1.5px solid #9C7156";
         qrDiv.style.background = "#F7F1E9";
         qrDiv.innerHTML = `
@@ -220,7 +279,7 @@ function renderBankQR(order, orderId) {
                     ${mode === 'expired' ? 'Hết thời gian thanh toán (10 phút)' : 'Đơn hàng đã hủy thanh toán'}
                 </h3>
                 <p style="margin: 0; font-size: 0.9rem; color: #6B5B4E; line-height: 1.6;">
-                    Mã QR thanh toán cho đơn <strong>${orderId}</strong> không còn hiệu lực. Vui lòng tạo đơn mới nếu bạn vẫn muốn mua sản phẩm.
+                    Giao dịch thanh toán cho đơn <strong>${orderId}</strong> đã bị hủy và không còn hiệu lực. Vui lòng tạo đơn mới nếu bạn vẫn muốn mua sản phẩm.
                 </p>
             </div>
         `;
@@ -246,72 +305,75 @@ function renderBankQR(order, orderId) {
 
     const renderWaitingState = () => {
         applyPageHeaderState('waiting');
+        const isConfirming = gatewayStatus === 'success';
+        const isErrorOnGateway = gatewayStatus === 'error';
+
+        const headingText = isConfirming
+            ? 'Đang xác nhận thanh toán từ ApiPay'
+            : (isErrorOnGateway
+                ? 'Thanh toán qua ApiPay chưa hoàn tất'
+                : 'Thanh toán qua Cổng ApiPay');
+
+        const noteText = isConfirming
+            ? 'Hệ thống đang chờ ApiPay xác nhận giao dịch chuyển khoản. Trang sẽ tự động cập nhật ngay trong vài giây, bạn không cần chuyển khoản lại.'
+            : 'Nhấn nút bên dưới để mở trang thanh toán ApiPay và quét mã VietQR tự động điền sẵn số tiền & nội dung đơn hàng.';
+
         qrDiv.innerHTML = `
             <style>
                 @keyframes tngSePaySpin { to { transform: rotate(360deg); } }
             </style>
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 8px;">
-                <h3 style="font-family: var(--font-serif); margin: 0; font-size: 1.2rem; color: #231B15;">Quét mã QR để thanh toán</h3>
+                <h3 style="font-family: var(--font-serif); margin: 0; font-size: 1.2rem; color: #231B15;">${headingText}</h3>
                 <span style="display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px; background: #EFE6DA; color: #8A6147; font-size: 0.8rem; font-weight: 600;">
                     <span style="width: 11px; height: 11px; border: 2px solid #D6BFA9; border-top-color: #9C7156; border-radius: 50%; display: inline-block; animation: tngSePaySpin 0.9s linear infinite;"></span>
-                    <span>Chờ thanh toán • <strong id="sepay-countdown" style="color: #231B15;">10:00</strong></span>
+                    <span>${isConfirming ? 'Đang xác nhận' : 'Chờ thanh toán'} • <strong id="sepay-countdown" style="color: #231B15;">10:00</strong></span>
                 </span>
             </div>
-            <div style="text-align: center; margin-bottom: 1.25rem;">
-                <img src="${qrUrl}" alt="Mã QR Thanh toán" style="max-width: 230px; width: 100%; border: 1px solid #EAE0D5; border-radius: 14px; box-shadow: 0 10px 28px rgba(35,27,21,0.06); background: #fff; padding: 6px;">
-            </div>
-            <div style="background: #fff; border: 1px solid #EFEAE3; border-radius: 12px; padding: 6px 14px;">
+            <div style="background: #fff; border: 1px solid #EFEAE3; border-radius: 12px; padding: 6px 14px; margin-bottom: 1rem;">
                 <div class="thankyou-bank-row">
-                    <span class="thankyou-bank-label">Ngân hàng</span>
-                    <span class="thankyou-bank-val">Vietcombank (VCB)</span>
+                    <span class="thankyou-bank-label">Mã đơn hàng</span>
+                    <span class="thankyou-bank-val"><strong>${orderId}</strong></span>
                 </div>
                 <div class="thankyou-bank-row">
-                    <span class="thankyou-bank-label">Số tài khoản</span>
-                    <span class="thankyou-bank-val">
-                        <span>${ACCOUNT_NO}</span>
-                        <button type="button" class="thankyou-copy-btn" data-copy="${ACCOUNT_NO}">Chép</button>
-                    </span>
-                </div>
-                <div class="thankyou-bank-row">
-                    <span class="thankyou-bank-label">Chủ tài khoản</span>
-                    <span class="thankyou-bank-val">${ACCOUNT_NAME}</span>
-                </div>
-                <div class="thankyou-bank-row">
-                    <span class="thankyou-bank-label">Số tiền</span>
+                    <span class="thankyou-bank-label">Số tiền thanh toán</span>
                     <span class="thankyou-bank-val" style="color: #c0392b;">
-                        <span>${new Intl.NumberFormat('vi-VN').format(amount)}đ</span>
-                        <button type="button" class="thankyou-copy-btn" data-copy="${amount}">Chép</button>
+                        <strong>${new Intl.NumberFormat('vi-VN').format(amount)}đ</strong>
                     </span>
                 </div>
                 <div class="thankyou-bank-row">
-                    <span class="thankyou-bank-label">Nội dung</span>
-                    <span class="thankyou-bank-val">
-                        <span style="color: #9C7156;">${description}</span>
-                        <button type="button" class="thankyou-copy-btn" data-copy="${description}">Chép</button>
-                    </span>
+                    <span class="thankyou-bank-label">Cổng thanh toán</span>
+                    <span class="thankyou-bank-val">ApiPay (Chuyển khoản VietQR)</span>
                 </div>
             </div>
-            <div style="margin: 1rem 0 1.25rem; padding: 10px 14px; border-radius: 10px; background: #F3EAE0; font-size: 0.82rem; color: #6B5646; line-height: 1.55;">
-                Ghi đúng nội dung <strong>${description}</strong> để hệ thống tự nhận diện. Trang sẽ tự động cập nhật ngay khi tiền về (2–5 giây).
+            <div style="margin: 0 0 1.25rem; padding: 10px 14px; border-radius: 10px; background: #F3EAE0; font-size: 0.84rem; color: #6B5646; line-height: 1.55;">
+                ${noteText}
             </div>
-            <div style="text-align: center;">
-                <button type="button" id="btn-cancel-payment" style="height: 44px; padding: 0 1.6rem; border-radius: 999px; border: 1px solid #DFC2B4; background: #fff; color: #9C4221; font-size: 0.86rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+                ${!isConfirming ? `
+                <button type="button" id="btn-pay-apipay" style="width: 100%; max-width: 320px; height: 46px; padding: 0 1.6rem; border-radius: 999px; border: none; background: #9C7156; color: #fff; font-size: 0.92rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+                    ${isErrorOnGateway ? 'Thử thanh toán lại qua ApiPay' : 'Thanh toán ngay qua Cổng ApiPay'}
+                </button>` : ''}
+                <button type="button" id="btn-cancel-payment" style="height: 42px; padding: 0 1.6rem; border-radius: 999px; border: 1px solid #DFC2B4; background: #fff; color: #9C4221; font-size: 0.86rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">
                     Hủy thanh toán
                 </button>
             </div>
         `;
 
-        qrDiv.querySelectorAll('.thankyou-copy-btn').forEach((btn) => {
-            btn.addEventListener('click', async () => {
-                const val = btn.getAttribute('data-copy') || '';
+        const payApiPayBtn = qrDiv.querySelector('#btn-pay-apipay');
+        if (payApiPayBtn) {
+            payApiPayBtn.addEventListener('click', async () => {
+                payApiPayBtn.disabled = true;
+                payApiPayBtn.innerText = 'Đang chuyển sang ApiPay...';
                 try {
-                    await navigator.clipboard.writeText(val);
-                    const old = btn.textContent;
-                    btn.textContent = 'Đã chép';
-                    setTimeout(() => { btn.textContent = old; }, 1600);
-                } catch {}
+                    await redirectToApiPayGateway(orderId, amount, order.apipayPayUrl || '');
+                } catch (err) {
+                    console.error('ApiPay checkout retry error:', err);
+                    alert(err?.message || 'Không thể kết nối Cổng thanh toán ApiPay. Vui lòng thử lại.');
+                    payApiPayBtn.disabled = false;
+                    payApiPayBtn.innerText = 'Thử thanh toán lại qua ApiPay';
+                }
             });
-        });
+        }
 
         const cancelBtn = qrDiv.querySelector('#btn-cancel-payment');
         if (cancelBtn) {
@@ -341,30 +403,85 @@ function renderBankQR(order, orderId) {
         countdownTimer = setInterval(updateCountdown, 1000);
     };
 
-    const statusLower = String(order.status || '').toLowerCase();
-    const alreadyPaid = order.paymentStatus === 'paid' || order.isPaid === true;
-    const alreadyCancelled = statusLower.includes('hủy') || statusLower.includes('cancel') || order.paymentStatus === 'cancelled' || order.paymentStatus === 'expired';
+    const checkApiPayStatusFromServer = async () => {
+        if (!order.apipayPublicId) return { status: 'pending' };
+        try {
+            const res = await fetch('/api/apipay-status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderId }),
+            });
+            const data = await res.json().catch(() => ({}));
+            return data || { status: 'pending' };
+        } catch (err) {
+            console.warn('checkApiPayStatus error:', err);
+            return { status: 'pending' };
+        }
+    };
 
-    if (alreadyPaid) {
-        renderPaidState(order.paidAmount || amount);
-    } else if (alreadyCancelled) {
-        renderCancelledState(order.paymentStatus === 'expired' ? 'expired' : 'cancelled');
-    } else if (Date.now() >= expiresAtMs) {
-        triggerCancelApi('expired');
-    } else {
+    const startRealtimeWaiting = () => {
+        if (isTerminated) return;
         renderWaitingState();
         unsubscribe = onSnapshot(doc(db, "orders", orderId), (snap) => {
             if (!snap.exists()) return;
             const liveOrder = snap.data() || {};
             const liveStatus = String(liveOrder.status || '').toLowerCase();
             if (liveOrder.paymentStatus === 'paid' || liveOrder.isPaid === true) {
-                renderPaidState(liveOrder.paidAmount || liveOrder.totalAmount || amount);
-            } else if (liveStatus.includes('hủy') || liveStatus.includes('cancel')) {
+                renderPaidState(liveOrder.paidAmount || liveOrder.totalAmount || amount, true);
+            } else if (liveStatus.includes('hủy') || liveStatus.includes('cancel') || liveOrder.paymentStatus === 'cancelled' || liveOrder.paymentStatus === 'expired') {
                 renderCancelledState(liveOrder.paymentStatus === 'expired' ? 'expired' : 'cancelled');
             }
         }, (err) => {
             console.warn('SePay realtime listener warning:', err);
         });
+    };
+
+    const statusLower = String(order.status || '').toLowerCase();
+    const alreadyPaid = order.paymentStatus === 'paid' || order.isPaid === true;
+    const alreadyCancelled = statusLower.includes('hủy') || statusLower.includes('cancel') || order.paymentStatus === 'cancelled' || order.paymentStatus === 'expired';
+
+    if (alreadyPaid) {
+        renderPaidState(order.paidAmount || amount, gatewayStatus === 'success' || gatewayStatus === 'return');
+    } else if (alreadyCancelled) {
+        renderCancelledState(order.paymentStatus === 'expired' ? 'expired' : 'cancelled');
+    } else if (gatewayStatus === 'cancel') {
+        triggerCancelApi('user_cancelled');
+    } else if (Date.now() >= expiresAtMs) {
+        triggerCancelApi('expired');
+    } else if (order.apipayPublicId && (gatewayStatus === 'return' || gatewayStatus === 'success' || document.referrer.includes('apipay.vn'))) {
+        // Khách vừa quay về từ cổng ApiPay: hỏi thẳng trạng thái trên ApiPay trước.
+        // Nếu khách đã bấm "Hủy thanh toán" trên ApiPay -> hủy đơn ngay lập tức, không chờ nữa!
+        applyPageHeaderState('waiting');
+        qrDiv.innerHTML = `
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 1.25rem 0; color: #6B5646;">
+                <span style="width: 24px; height: 24px; border: 2.5px solid #D6BFA9; border-top-color: #9C7156; border-radius: 50%; display: inline-block; animation: tngSePaySpin 0.9s linear infinite;"></span>
+                <style>@keyframes tngSePaySpin { to { transform: rotate(360deg); } }</style>
+                <span style="font-size: 0.92rem; font-weight: 600;">Đang kiểm tra trạng thái thanh toán từ ApiPay...</span>
+            </div>
+        `;
+        checkApiPayStatusFromServer().then((statusRes) => {
+            if (isTerminated) return;
+            if (statusRes?.status === 'paid') {
+                renderPaidState(amount, true);
+            } else if (statusRes?.status === 'cancelled' || statusRes?.status === 'expired') {
+                renderCancelledState(statusRes.status);
+            } else {
+                startRealtimeWaiting();
+            }
+        });
+    } else {
+        startRealtimeWaiting();
+        // Trường hợp khách quay lại bằng nút Back của trình duyệt mà URL không có param return
+        if (order.apipayPublicId) {
+            checkApiPayStatusFromServer().then((statusRes) => {
+                if (isTerminated) return;
+                if (statusRes?.status === 'cancelled' || statusRes?.status === 'expired') {
+                    renderCancelledState(statusRes.status);
+                } else if (statusRes?.status === 'paid') {
+                    renderPaidState(amount, true);
+                }
+            });
+        }
     }
 
     if (grid.id === 'thankyou-grid') {

@@ -13,12 +13,14 @@ service cloud.firestore {
       return isAdmin() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin';
     }
 
-    // Kiểm tra xem userId có phải là chính người dùng đang đăng nhập hoặc tài khoản chính đã được gộp (mergedTo)
+    // Kiểm tra xem userId có phải là chính người dùng đang đăng nhập hoặc tài khoản liên kết (mergedTo 2 chiều)
     function isSelfOrMerged(userId) {
       return request.auth != null && (
         request.auth.uid == userId ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('mergedTo', '') == userId)
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('mergedTo', '') == userId) ||
+        (exists(/databases/$(database)/documents/users/$(userId)) &&
+         get(/databases/$(database)/documents/users/$(userId)).data.get('mergedTo', '') == request.auth.uid)
       );
     }
 

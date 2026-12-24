@@ -1,7 +1,7 @@
 // app/_layout.tsx
 import '../src/utils/textScaler';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { View, StyleSheet, ActivityIndicator, AppState, Text, TouchableOpacity, Image, LogBox, Platform } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, AppState, Text, TouchableOpacity, Image, LogBox, Platform, useWindowDimensions } from 'react-native';
 
 LogBox.ignoreLogs([
   'expo-notifications: Android Push notifications',
@@ -49,10 +49,34 @@ import { preloadNotificationFeed } from '../src/services/notificationFeedService
 import { preloadAccountData } from '../src/services/loyaltyService';
 import { getAllUserCoupons } from '../src/services/couponService';
 import { setupPushNotificationListeners } from '../src/services/notificationService';
+import { installGlobalErrorHandler, reportAppError } from '../src/utils/crashLogger';
 
-export {
-  ErrorBoundary,
-} from 'expo-router';
+installGlobalErrorHandler();
+
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+  useEffect(() => {
+    reportAppError(error, 'RootErrorBoundary');
+  }, [error]);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#FAF7F2', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <Ionicons name="alert-circle-outline" size={56} color="#9C7156" style={{ marginBottom: 14 }} />
+      <Text style={{ fontSize: 18, fontWeight: '700', color: '#231B15', marginBottom: 8, textAlign: 'center' }}>
+        Đã xảy ra sự cố nhỏ
+      </Text>
+      <Text style={{ fontSize: 14, color: '#6E665D', textAlign: 'center', lineHeight: 20, marginBottom: 22 }}>
+        Tiệm Nhà Gốm đã tự động ghi nhận lỗi này để khắc phục. Bạn vui lòng bấm thử lại nhé.
+      </Text>
+      <TouchableOpacity
+        onPress={retry}
+        activeOpacity={0.85}
+        style={{ height: 46, paddingHorizontal: 28, borderRadius: 999, backgroundColor: '#9C7156', alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>Thử lại</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
 
 export const unstable_settings = {
   anchor: 'auth/login',
@@ -64,28 +88,78 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  withSpring,
+  withDelay,
   withSequence,
   runOnJS,
   Easing,
 } from 'react-native-reanimated';
+import Svg, { Defs, Mask, Rect, Path, G } from 'react-native-svg';
 
-// Component màn hình chờ với hiệu ứng logo mượt mà và thanh tải OTA khi có bản update mới
-function AnimatedAppSplash({ onFinish }: { onFinish: () => void }) {
+// Đường nét dáng bình gốm đặc trưng Tiệm Nhà Gốm (viewBox 100x100, tâm (50, 50))
+const CERAMIC_POT_SILHOUETTE_PATH =
+  'M 23 26 C 27 19, 39 13, 50 11 C 54 11, 57 17, 63 22 C 76 29, 86 41, 85 57 C 84 71, 76 80, 67 84 C 66 88, 59 91, 49 91 C 38 91, 32 88, 31 83 C 20 79, 14 68, 15 54 C 16 43, 21 34, 21 29 C 21 27, 22 26.5, 23 26 Z';
+
+// Component màn hình chờ với hiệu ứng zoom xuyên qua chính giữa bình gốm lộ trang chủ mượt mà
+function AnimatedAppSplash({ isReady, onFinish }: { isReady: boolean; onFinish: () => void }) {
   const { refreshProfile } = useAuth();
-  // Logo đứng yên tĩnh lặng ở tỉ lệ chuẩn 1.0 lúc đang chờ
-  const scale = useSharedValue(1);
-  const opacity = useSharedValue(1);
-  const [downloadingOta, setDownloadingOta] = useState(false);
+  const themeColors = useThemeColor();
+  const isDark = checkIsDark(themeColors);
+  const { width: screenW, height: screenH } = useWindowDimensions();
 
-  // Chỉ zoom ra khi bắt đầu chuyển sang trang khác
+  // Nền khớp với native splash screen (Light: nâu men gốm, Dark: OLED đen tuyệt đối)
+  const splashBg = isDark ? '#000000' : '#9C7156';
+
+  // Canvas vuông đủ lớn (160% cạnh dài nhất) để khi lệch tâm lên vị trí bình gốm (-39.5px) và co nhẹ lấy đà không bị hở mép
+  const LOGO_SIZE = 260;
+  // Đo chính xác từ LOGO_2_PNG.png: tâm bình gốm nằm tại X=50%, Y=34.8% (cao hơn tâm màn hình 39.5px), kích thước 18%x19.6%
+  const potCenterOffsetY = Math.round((0.348 - 0.5) * LOGO_SIZE); // -40px
+  const canvasSize = Math.ceil(Math.max(screenW, screenH) * 1.6);
+  const potDisplaySize = 64; // 64 * 0.70 ≈ 45px rộng, 64 * 0.80 ≈ 51px cao — khớp khít bình gốm trong LOGO_2_PNG.png
+  const potScaleInCanvas = potDisplaySize / 100;
+  const potOffset = (canvasSize - potDisplaySize) / 2;
+
+  const logoScale = useSharedValue(1);
+  const logoOpacity = useSharedValue(1);
+  const solidCoverOpacity = useSharedValue(1);
+  const portalScale = useSharedValue(1);
+  const portalOpacity = useSharedValue(1);
+  const [downloadingOta, setDownloadingOta] = useState(false);
+  const [preloadDone, setPreloadDone] = useState(false);
+  const [isExiting, setIsExiting] = useState(false);
+  const hasStartedExitRef = useRef(false);
+
+  // Hoạt ảnh zoom xuyên vào chính giữa bình gốm (khớp đúng vị trí bình gốm trên logo gốc) rồi mở bung ra trang chủ mượt mà
   const startExitTransition = () => {
-    scale.value = withTiming(1.28, { duration: 400, easing: Easing.inOut(Easing.ease) });
-    opacity.value = withTiming(0, { duration: 360, easing: Easing.in(Easing.ease) }, (finished) => {
-      if (finished) {
-        runOnJS(onFinish)();
-      }
-    });
+    if (hasStartedExitRef.current) return;
+    hasStartedExitRef.current = true;
+    setIsExiting(true);
+
+    // Bước 1 (0 -> 240ms): Lòng bình gốm trong suốt dần để hé lộ trang chủ ngay bên trong bình, đồng thời co nhẹ lấy đà (0.92x)
+    solidCoverOpacity.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.quad) });
+    logoScale.value = withSequence(
+      withTiming(0.92, { duration: 220, easing: Easing.out(Easing.cubic) }),
+      withTiming(2.4, { duration: 420, easing: Easing.in(Easing.cubic) })
+    );
+    logoOpacity.value = withDelay(
+      100,
+      withTiming(0, { duration: 300, easing: Easing.out(Easing.quad) })
+    );
+
+    // Bước 2 (220ms -> 1140ms): Cổng bình gốm zoom chậm rãi ban đầu rồi tăng tốc mượt xuyên hết màn hình (44x)
+    portalScale.value = withSequence(
+      withTiming(0.92, { duration: 220, easing: Easing.out(Easing.cubic) }),
+      withTiming(44, { duration: 920, easing: Easing.bezier(0.55, 0, 0.2, 1) })
+    );
+
+    // Mờ hoàn toàn ở 220ms cuối khi lỗ bình gốm đã mở rộng vượt toàn bộ màn hình
+    portalOpacity.value = withDelay(
+      940,
+      withTiming(0, { duration: 220, easing: Easing.out(Easing.quad) }, (finished) => {
+        if (finished) {
+          runOnJS(onFinish)();
+        }
+      })
+    );
   };
 
   useEffect(() => {
@@ -107,8 +181,8 @@ function AnimatedAppSplash({ onFinish }: { onFinish: () => void }) {
           } catch {}
         }
 
-        // Tải sẵn đồng thời ngay trong SplashScreen với timeout tối đa 2.5s để tuyệt đối không bị treo trên iOS
-        const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 2500));
+        // Tải sẵn đồng thời ngay trong SplashScreen với timeout tối đa 2.2s để tuyệt đối không bị treo
+        const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 2200));
         const tasksPromise = Promise.allSettled([
           (async () => {
             if (!__DEV__ && Updates.isEnabled) {
@@ -135,22 +209,22 @@ function AnimatedAppSplash({ onFinish }: { onFinish: () => void }) {
         console.log('Lỗi preload trong SplashScreen:', e);
       }
 
-      // Đảm bảo thời gian hiển thị logo tối thiểu 400ms để hoạt ảnh mượt mà
+      // Đảm bảo thời gian hiển thị logo tối thiểu 420ms để hoạt ảnh mở mượt mà
       const elapsed = Date.now() - startTime;
-      const remainingTime = Math.max(0, 400 - elapsed);
+      const remainingTime = Math.max(0, 420 - elapsed);
       setTimeout(() => {
-        if (isMounted) startExitTransition();
+        if (isMounted) setPreloadDone(true);
       }, remainingTime);
     };
 
     runSplashPreloader();
 
-    // Fallback bảo vệ an toàn: Tự động thoát SplashScreen sau tối đa 3.5s nếu animation hoặc tác vụ bất kỳ bị nghẽn
+    // Fallback bảo vệ an toàn: Tự động thoát SplashScreen sau tối đa 4.8s nếu animation hoặc tác vụ bị nghẽn
     const fallbackTimer = setTimeout(() => {
       if (isMounted) {
         onFinish();
       }
-    }, 3500);
+    }, 4800);
 
     return () => {
       isMounted = false;
@@ -158,21 +232,87 @@ function AnimatedAppSplash({ onFinish }: { onFinish: () => void }) {
     };
   }, []);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ scale: scale.value }],
+  // Chỉ bắt đầu zoom xuyên bình gốm khi cả Auth & Preload đã sẵn sàng (Trang chủ đã dựng sẵn phía sau)
+  useEffect(() => {
+    if (preloadDone && isReady) {
+      startExitTransition();
+    }
+  }, [preloadDone, isReady]);
+
+  const logoAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: logoOpacity.value,
+    transform: [{ scale: logoScale.value }],
   }));
 
-  const containerAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
+  const solidCoverStyle = useAnimatedStyle(() => ({
+    opacity: solidCoverOpacity.value,
+  }));
+
+  const portalAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: portalOpacity.value,
+    transform: [{ translateY: potCenterOffsetY }, { scale: portalScale.value }],
   }));
 
   return (
-    <Animated.View style={[styles.loadingContainer, containerAnimatedStyle]}>
-      <Animated.Image 
-        source={require('../assets/images/LOGO_2_PNG.png')} 
-        style={[{ width: 260, height: 260 }, animatedStyle]} 
-        resizeMode="contain" 
+    <View
+      style={styles.loadingContainer}
+      pointerEvents={isExiting ? 'none' : 'auto'}
+    >
+      {/* Lớp mặt nạ cổng bình gốm (đục lỗ trong suốt chính giữa bình, zoom 28x xuyên thẳng vào trang chủ) */}
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            width: canvasSize,
+            height: canvasSize,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          portalAnimatedStyle,
+        ]}
+      >
+        <Svg width={canvasSize} height={canvasSize} viewBox={`0 0 ${canvasSize} ${canvasSize}`}>
+          <Defs>
+            <Mask id="ceramic-pot-portal-mask">
+              <Rect x="0" y="0" width={canvasSize} height={canvasSize} fill="#FFFFFF" />
+              <G transform={`translate(${potOffset}, ${potOffset}) scale(${potScaleInCanvas})`}>
+                <Path d={CERAMIC_POT_SILHOUETTE_PATH} fill="#000000" />
+              </G>
+            </Mask>
+          </Defs>
+          <Rect
+            x="0"
+            y="0"
+            width={canvasSize}
+            height={canvasSize}
+            fill={splashBg}
+            mask="url(#ceramic-pot-portal-mask)"
+          />
+          {/* Viền sáng mảnh ôm dáng bình gốm tạo chiều sâu lúc bắt đầu mở cổng */}
+          <G transform={`translate(${potOffset}, ${potOffset}) scale(${potScaleInCanvas})`}>
+            <Path
+              d={CERAMIC_POT_SILHOUETTE_PATH}
+              fill="none"
+              stroke="rgba(255,255,255,0.45)"
+              strokeWidth={1.6}
+            />
+          </G>
+        </Svg>
+      </Animated.View>
+
+      {/* Lớp nền đặc + Logo đầy đủ khớp 1:1 với Native Splash Screen trước khi mở cổng */}
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: splashBg, alignItems: 'center', justifyContent: 'center' },
+          solidCoverStyle,
+        ]}
+      />
+
+      <Animated.Image
+        source={require('../assets/images/LOGO_2_PNG.png')}
+        style={[{ width: LOGO_SIZE, height: LOGO_SIZE }, logoAnimatedStyle]}
+        resizeMode="contain"
       />
 
       {downloadingOta && (
@@ -183,7 +323,7 @@ function AnimatedAppSplash({ onFinish }: { onFinish: () => void }) {
           <Text style={styles.otaProgressText}>Đang cập nhật phiên bản mới...</Text>
         </View>
       )}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -205,6 +345,12 @@ function AuthGate() {
       pathname === '/onboarding' ||
       pathname === '/setup-preferences' ||
       pathname === '/setup-permissions';
+    const inPublicWebview = pathname === '/webview' || pathname.startsWith('/webview');
+
+    // Cho phép xem Điều khoản sử dụng / Chính sách bảo mật qua WebView ngay cả khi chưa đăng nhập
+    if (inPublicWebview) {
+      return;
+    }
 
     // Tối ưu hiệu năng: Khi người dùng đã đăng nhập và đang dùng các trang trong app,
     // bỏ qua kiểm tra AsyncStorage để không làm chậm thao tác chuyển trang.
@@ -256,25 +402,16 @@ function NavigationRoot() {
     [isDark, themeColors]
   );
 
-  if (loading || !splashFinished) {
-    return (
-      <AnimatedAppSplash
-        onFinish={() => {
-          hasFinishedSplashOnce = true;
-          setSplashFinished(true);
-        }}
-      />
-    );
-  }
-
   // Trên iOS: Dùng hoạt ảnh native UIKit 'default' mượt mà 120Hz, không delay và hỗ trợ swipe-back gốc.
-  // Trên Android: Dùng 'slide_from_right' để giữ trải nghiệm trượt ngang hiện đại.
+  // Trên Android: Dùng 'fade' để chuyển trang mượt mà.
   const stackAnimation = Platform.OS === 'ios' ? 'default' : 'fade';
 
   return (
-    <ThemeProvider value={navigationTheme}>
-      <AuthGate />
-      <Stack
+    <View style={{ flex: 1 }}>
+      {!loading && (
+        <ThemeProvider value={navigationTheme}>
+          <AuthGate />
+          <Stack
         screenOptions={{
           headerShown: false,
           headerTransparent: true,
@@ -354,8 +491,11 @@ function NavigationRoot() {
         <Stack.Screen name="membership-privileges" options={{ animation: stackAnimation }} />
         <Stack.Screen name="points-history" options={{ animation: stackAnimation }} />
         <Stack.Screen name="vouchers" options={{ animation: stackAnimation }} />
+        <Stack.Screen name="redeem-deals" options={{ animation: stackAnimation }} />
+        <Stack.Screen name="points-intro" options={{ animation: stackAnimation }} />
         <Stack.Screen name="voucher-detail" options={{ animation: stackAnimation }} />
         <Stack.Screen name="order-detail" options={{ animation: stackAnimation }} />
+        <Stack.Screen name="order-tracking" options={{ animation: stackAnimation }} />
 
         {/* WebView: mở từ dưới lên */}
         <Stack.Screen
@@ -390,7 +530,20 @@ function NavigationRoot() {
           }}
         />
       </Stack>
-    </ThemeProvider>
+        </ThemeProvider>
+      )}
+
+      {/* Lớp phủ Splash Screen phóng xuyên qua chính giữa bình gốm lộ trang chủ phía sau */}
+      {!splashFinished && (
+        <AnimatedAppSplash
+          isReady={!loading}
+          onFinish={() => {
+            hasFinishedSplashOnce = true;
+            setSplashFinished(true);
+          }}
+        />
+      )}
+    </View>
   );
 }
 
@@ -487,10 +640,16 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   loadingContainer: {
-    flex: 1,
-    backgroundColor: '#9C7156',
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 9999,
+    elevation: 9999,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   otaProgressWrap: {
     position: 'absolute',

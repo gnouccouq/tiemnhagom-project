@@ -21,6 +21,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useFocusEffect, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { useThemeColor } from '../constants/theme';
 import { BannerSlide, getHeroBannerConfig } from '../services/productService';
 import { useSettings } from '../context/SettingsContext';
 import { getLocalCachedVideoUri, cacheVideoOffline } from '../utils/videoCacheManager';
@@ -96,6 +98,8 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
       ? HERO_BANNER_OVERLAP + 14
       : HERO_BANNER_OVERLAP + Math.max(insets.bottom, 16) + 64;
   const { t } = useSettings();
+  const Colors = useThemeColor();
+  const controlIconColor = Platform.OS === 'android' ? Colors.textPrimary : '#FFFFFF';
 
   // Hiệu ứng nhấp nhô nhẹ cho mũi tên "Khám phá" (100% Native Driver)
   const exploreBounce = useRef(new Animated.Value(0)).current;
@@ -130,9 +134,10 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
 
   // Mặc định ở chế độ 'image' trừ khi Firestore có cấu hình video hợp lệ
   const [bannerMode, setBannerMode] = useState<'image' | 'video'>('image');
-  const [isMuted, setIsMuted] = useState(true);
   const [isPlaying, setIsPlaying] = useState(true);
   const userPausedRef = useRef(false);
+  const lastVideoTapRef = useRef<number>(0);
+  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isScreenFocusedRef = useRef(true);
   const scrollYRef = useRef(scrollY);
   scrollYRef.current = scrollY;
@@ -400,21 +405,17 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
     handleModeChange(nextMode);
   };
 
-  // Bật / Tắt âm thanh video
-  const toggleMute = () => {
-    try {
-      const next = !isMuted;
-      player.muted = next;
-      if (!next) {
-        player.volume = 1.0;
+  // Dọn dẹp timer tap khi unmount
+  useEffect(() => {
+    return () => {
+      if (singleTapTimerRef.current) {
+        clearTimeout(singleTapTimerRef.current);
+        singleTapTimerRef.current = null;
       }
-      setIsMuted(next);
-    } catch (e) {
-      console.warn('Lỗi khi bật/tắt âm thanh:', e);
-    }
-  };
+    };
+  }, []);
 
-  // Tạm dừng / Tiếp tục phát video khi chạm vào màn hình
+  // Tạm dừng / Tiếp tục phát video
   const togglePlayPause = () => {
     if (player.playing) {
       player.pause();
@@ -425,6 +426,36 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
       setIsPlaying(true);
       userPausedRef.current = false;
     }
+  };
+
+  // Cơ chế chạm trên video: Tap 1 lần -> Tạm dừng / Phát tiếp; Tap 2 lần -> Chuyển sang slider ảnh
+  const handleVideoSurfacePress = () => {
+    const now = Date.now();
+    const DOUBLE_TAP_DELAY = 260;
+
+    if (now - lastVideoTapRef.current < DOUBLE_TAP_DELAY) {
+      // Tap lần 2 trong ngưỡng -> hủy pause và chuyển ngay sang slider ảnh
+      if (singleTapTimerRef.current) {
+        clearTimeout(singleTapTimerRef.current);
+        singleTapTimerRef.current = null;
+      }
+      lastVideoTapRef.current = 0;
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      if (slides.length > 0) {
+        handleModeChange('image');
+      }
+      return;
+    }
+
+    lastVideoTapRef.current = now;
+    if (singleTapTimerRef.current) {
+      clearTimeout(singleTapTimerRef.current);
+    }
+    singleTapTimerRef.current = setTimeout(() => {
+      singleTapTimerRef.current = null;
+      Haptics.selectionAsync().catch(() => {});
+      togglePlayPause();
+    }, DOUBLE_TAP_DELAY);
   };
 
   const onMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -473,7 +504,7 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
         >
           <TouchableOpacity
             activeOpacity={0.96}
-            onPress={togglePlayPause}
+            onPress={handleVideoSurfacePress}
             style={StyleSheet.absoluteFill}
           >
             <VideoView
@@ -484,6 +515,13 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
               allowsPictureInPicture={false}
               allowsVideoFrameAnalysis={false}
             />
+            {!isPlaying && (
+              <View style={styles.pausedCenterOverlay} pointerEvents="none">
+                <View style={styles.pausedCenterPill}>
+                  <Ionicons name="play" size={28} color="#FFFFFF" style={{ marginLeft: 3 }} />
+                </View>
+              </View>
+            )}
           </TouchableOpacity>
         </View>
       )}
@@ -626,23 +664,6 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
         </Animated.ScrollView>
       )}
 
-      {/* ================= 3. ĐIỀU KHIỂN ÂM THANH TRÒN (GÓC TRÁI - KHI Ở CHẾ ĐỘ VIDEO) ================= */}
-      {bannerMode === 'video' && (
-        <BlurButton
-          style={styles.circleBtnInner}
-          containerStyle={[styles.circleBtnWrapLeft, { bottom: controlsBottom }]}
-          onPress={toggleMute}
-          hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
-          accessibilityLabel={isMuted ? (t('unmuteVideo') || 'Bật âm thanh') : (t('muteVideo') || 'Tắt âm thanh')}
-        >
-          <Ionicons
-            name={isMuted ? 'volume-mute-outline' : 'volume-high'}
-            size={19}
-            color="#FFFFFF"
-          />
-        </BlurButton>
-      )}
-
       {/* ================= 3B. LỚP PHỦ MỜ ĐÁY NHẸ GIÚP DOT & NÚT KHÁM PHÁ NỔI BẬT ================= */}
       <LinearGradient
         colors={['transparent', 'rgba(0,0,0,0.22)', 'rgba(0,0,0,0.52)']}
@@ -701,7 +722,7 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
           <Ionicons
             name={isPlaying ? 'pause' : 'play'}
             size={18}
-            color="#FFFFFF"
+            color={controlIconColor}
             style={!isPlaying ? { marginLeft: 2 } : undefined}
           />
         </BlurButton>
@@ -723,7 +744,7 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
           <Ionicons
             name={bannerMode === 'video' ? 'images-outline' : 'videocam'}
             size={20}
-            color="#FFFFFF"
+            color={controlIconColor}
           />
         </BlurButton>
       )}
@@ -746,6 +767,23 @@ const styles = StyleSheet.create({
   bannerImage: {
     width: '100%',
     height: '100%',
+  },
+  pausedCenterOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pausedCenterPill: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(0, 0, 0, 0.42)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   // Nút tròn Tạm dừng / Tiếp tục ở trên nút chuyển đổi chế độ
   circleBtnWrapRightTop: {

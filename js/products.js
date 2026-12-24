@@ -298,6 +298,11 @@ async function fetchProducts(navigation = 'init', categoryOverride = null) {
         if (bannerTitleH1) {
             bannerTitleH1.innerText = categoryDisplay.replace('Bộ sưu tập: ', '').toLowerCase();
         }
+        const heroBannerEl = document.getElementById('col-hero');
+        if (heroBannerEl && (heroBannerEl.style.backgroundImage.includes('unsplash.com') || heroBannerEl.style.backgroundImage.includes('bannercollection.jpg'))) {
+            heroBannerEl.style.backgroundImage = "linear-gradient(rgba(0,0,0,0.42), rgba(0,0,0,0.38)), url('../Asset/images/photo-1578749556568-bc2c40e68b61.webp')";
+            heroBannerEl.style.backgroundPosition = 'center 55%';
+        }
 
         const seoDesc = `Khám phá bộ sưu tập ${categoryDisplay.toLowerCase()} tinh tế tại Tiệm Nhà Gốm. Sản phẩm thủ công chất lượng cao, thiết kế mộc mạc cho không gian sống.`;
         

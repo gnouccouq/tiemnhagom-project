@@ -1194,17 +1194,25 @@ body.noel-active.noel-snow-cap-on .noel-card::before {
 
 .noel-sock-badge {
     position: absolute;
-    top: -5px;
-    right: -5px;
+    top: -7px;
+    right: -10px;
+    z-index: 3;
     background: #e11d48;
     color: #fff;
-    font-size: 0.6rem;
-    font-weight: 700;
-    padding: 2px 5px;
-    border-radius: 8px;
-    border: 1px solid #fff;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-    animation: pulse 1.8s infinite;
+    font-size: 0.58rem;
+    font-weight: 800;
+    line-height: 1.15;
+    padding: 2px 6px;
+    border-radius: 999px;
+    border: 1.5px solid #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+    white-space: nowrap;
+    animation: noelSockBadgePop 2s ease-in-out infinite;
+}
+
+@keyframes noelSockBadgePop {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.07); }
 }
 
 .noel-sock-tag {

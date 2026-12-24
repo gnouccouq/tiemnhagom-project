@@ -37,6 +37,7 @@ export default function SetupPreferencesScreen() {
     setFontSize,
     themeMode,
     setThemeMode,
+    setPushNotificationEnabled,
   } = useSettings();
 
   // 1: Ngôn ngữ, 2: Kích thước chữ, 3: Giao diện, 4: Thông báo, 5: Vị trí
@@ -78,11 +79,15 @@ export default function SetupPreferencesScreen() {
     try {
       const current = await Notifications.getPermissionsAsync();
       if (current.granted) {
+        setPushNotificationEnabled(true);
         setStep(5);
         return;
       }
       if (current.canAskAgain) {
-        await Notifications.requestPermissionsAsync();
+        const res = await Notifications.requestPermissionsAsync();
+        if (res.granted) {
+          setPushNotificationEnabled(true);
+        }
         setStep(5);
         return;
       }
@@ -296,10 +301,10 @@ export default function SetupPreferencesScreen() {
             <Text style={styles.headline}>{t('setupNotifTitle')}</Text>
             <Text style={styles.subtitle}>{t('setupNotifDesc')}</Text>
             <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.86} onPress={handleRequestNotifications}>
-              <Text style={styles.primaryBtnText}>{t('continue') || 'Tiếp tục'}</Text>
+              <Text style={styles.primaryBtnText}>{t('enableNotificationsBtn') || 'Bật thông báo'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.skipLinkBtn} activeOpacity={0.7} onPress={() => setStep(5)}>
-              <Text style={styles.skipNoteText}>{t('setupNotifSkip')}</Text>
+              <Text style={styles.skipNoteText}>{t('laterBtn') || 'Để sau'}</Text>
             </TouchableOpacity>
           </View>
         </>
@@ -319,10 +324,10 @@ export default function SetupPreferencesScreen() {
           <Text style={styles.headline}>{t('setupLocationTitle')}</Text>
           <Text style={styles.subtitle}>{t('setupLocationDesc')}</Text>
           <TouchableOpacity style={styles.primaryBtn} activeOpacity={0.86} onPress={handleRequestLocation}>
-            <Text style={styles.primaryBtnText}>{t('continue') || 'Tiếp tục'}</Text>
+            <Text style={styles.primaryBtnText}>{t('enableLocationBtn') || 'Bật vị trí'}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.skipLinkBtn} activeOpacity={0.7} onPress={finishSetup}>
-            <Text style={styles.skipNoteText}>{t('setupLocationSkip')}</Text>
+            <Text style={styles.skipNoteText}>{t('laterBtn') || 'Để sau'}</Text>
           </TouchableOpacity>
         </View>
       </>
@@ -522,7 +527,8 @@ const getStyles = (Colors: any, isDark: boolean) =>
       paddingVertical: 4,
     },
     skipNoteText: {
-      fontSize: 13.5,
+      fontSize: 14.5,
+      fontWeight: '600',
       color: Colors.textMuted || '#7D756C',
       textAlign: 'center',
     },

@@ -411,9 +411,9 @@ export default function OrdersScreen() {
     }
 
     let task: any = null;
-    // 1. Chạy truy vấn đơn hàng sau khi animation chuyển trang hoàn tất (0ms delay khi click)
+    // 1. Chạy truy vấn đơn hàng sau khi animation chuyển trang hoàn tất (luôn forceRefresh để thấy đơn mới ngay)
     task = runAfterTransition(() => {
-      getUserOrders(targetUid, userProfile?.phone, user?.email || userProfile?.email)
+      getUserOrders(targetUid, userProfile?.phone, user?.email || userProfile?.email, true)
       .then((linkedOrders) => {
         if (linkedOrders.length > 0) {
           setFirestoreOrders((prev) => {
@@ -440,10 +440,14 @@ export default function OrdersScreen() {
       .finally(() => setLoadingOrders(false));
     });
 
-    // 2. Lắng nghe realtime các đơn hàng thuộc targetUid
+    // 2. Lắng nghe realtime các đơn hàng thuộc cả targetUid và auth user.uid (nếu tài khoản đã gộp)
     try {
       const ordersRef = collection(db, 'orders');
-      const qUser = query(ordersRef, where('userId', '==', targetUid), limit(50));
+      const uidsToWatch = Array.from(new Set([targetUid, user?.uid].filter(Boolean) as string[]));
+      const qUser =
+        uidsToWatch.length > 1
+          ? query(ordersRef, where('userId', 'in', uidsToWatch), limit(300))
+          : query(ordersRef, where('userId', '==', targetUid), limit(300));
 
       unsubscribe = onSnapshot(
         qUser,
@@ -739,6 +743,14 @@ export default function OrdersScreen() {
         label: t('statusCancelledTitle'),
       };
     }
+    if (s.includes('chờ thanh toán') || s.includes('pending_payment') || s.includes('đợi thanh toán')) {
+      return {
+        bg: isDark ? '#352B1E' : '#F5E4C4',
+        borderColor: isDark ? 'transparent' : BRAND.warmBeige,
+        textColor: isDark ? '#F0D095' : '#8A5A2B',
+        label: t('statusPendingPaymentTitle') || 'Chờ thanh toán',
+      };
+    }
     if (s.includes('giao') || s.includes('ship')) {
       return {
         bg: isDark ? (Colors.surface || '#2C2C2C') : '#FAF4ED',
@@ -769,7 +781,7 @@ export default function OrdersScreen() {
       <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
 
       <Header
-        title={t('orderHistoryTitle') || 'Lịch sử mua hàng'}
+        title={t('orderHistoryTitle') || 'Đơn hàng'}
         showBack={true}
         showCart={false}
         showSearch={false}
@@ -874,11 +886,17 @@ export default function OrdersScreen() {
             <View style={styles.boxIllustrationWrap}>
               <View style={styles.boxAura} />
               <View style={styles.boxArtIcon}>
-                <Ionicons name="cube-outline" size={76} color={BRAND.primary} />
-                <View style={styles.boxBubbleBadge}>
-                  <Ionicons name="chatbubble-ellipses" size={24} color={BRAND.primary} />
-                </View>
-                <Ionicons name="sparkles" size={18} color={BRAND.primary} style={styles.boxSparkleTop} />
+                <Ionicons
+                  name={
+                    activeTab === 'completed'
+                      ? 'bag-check'
+                      : activeTab === 'cancelled'
+                      ? 'close-circle'
+                      : 'bag-handle'
+                  }
+                  size={46}
+                  color={BRAND.primary}
+                />
               </View>
             </View>
 

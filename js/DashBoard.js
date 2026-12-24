@@ -393,8 +393,11 @@ function setupAdminTabs() {
             const targetSection = document.getElementById(targetId);
             if (targetSection) {
                 targetSection.classList.add('active');
-                // Cập nhật tiêu đề trang tương ứng với Tab
-                if (titleEl) titleEl.innerText = tab.innerText.replace(/[^\w\sÀ-ỹ]/g, '').trim();
+                // Cập nhật tiêu đề trang tương ứng với Tab (loại bỏ số badge đếm phía sau)
+                if (titleEl) {
+                    const cleanTitle = tab.innerText.replace(/\s*\d+\s*$/g, '').replace(/[^\w\sÀ-ỹ&/()-]/g, '').trim();
+                    titleEl.innerText = cleanTitle || 'Tổng quan';
+                }
             }
 
             // Cập nhật Hash trên thanh địa chỉ trình duyệt (#/Products, #/Orders...)
@@ -413,6 +416,10 @@ function setupAdminTabs() {
 
             if (targetId === 'category-section') {
                 initCategoryManagement();
+            }
+
+            if (targetId === 'inventory-log-section') {
+                initInventoryLogListener();
             }
 
             // Nếu chuyển sang tab Thống kê, khởi tạo lại biểu đồ để tránh lỗi hiển thị (ID tab là stats-section)
@@ -966,20 +973,41 @@ window.formatToDatetimeLocal = formatToDatetimeLocal;
 
 let overviewCharts = {};
 let overviewOrdersData = [];
+let overviewActivityExtras = {
+    reviews: [],
+    contacts: [],
+    restocks: [],
+    inventoryLogs: []
+};
+let activeOverviewActivityFilter = 'all';
 let activeRevenueTab = 'day';
 
 async function initOverview() {
     try {
-        // Lấy dữ liệu thực tế từ cả Đơn mua hàng & Đơn thuê đồ Decor
-        const [orderSnap, rentalSnap] = await Promise.all([
+        // Lấy dữ liệu thực tế từ Đơn mua hàng, Đơn thuê Decor + Đánh giá, Liên hệ, Báo có hàng & Nhật ký kho
+        const [orderSnap, rentalSnap, reviewSnap, contactSnap, restockSnap, invLogSnap] = await Promise.all([
             getDocs(collection(db, "orders")),
-            getDocs(collection(db, "rental_orders")).catch(() => ({ docs: [] }))
+            getDocs(collection(db, "rental_orders")).catch(() => ({ docs: [] })),
+            getDocs(collection(db, "reviews")).catch(() => ({ docs: [] })),
+            getDocs(query(collection(db, "contact_messages"), orderBy("timestamp", "desc"), limit(20))).catch(() =>
+                getDocs(collection(db, "contact_messages")).catch(() => ({ docs: [] }))
+            ),
+            getDocs(query(collection(db, "restock_alerts"), orderBy("createdAt", "desc"), limit(20))).catch(() =>
+                getDocs(collection(db, "restock_alerts")).catch(() => ({ docs: [] }))
+            ),
+            getDocs(query(collection(db, "inventory_logs"), orderBy("timestamp", "desc"), limit(15))).catch(() => ({ docs: [] }))
         ]);
 
         const standardOrders = orderSnap.docs.map(d => ({ id: d.id, orderType: 'standard', ...d.data() }));
         const rentalOrders = rentalSnap.docs ? rentalSnap.docs.map(d => ({ id: d.id, orderType: 'rental', ...d.data() })) : [];
 
         overviewOrdersData = [...standardOrders, ...rentalOrders];
+        overviewActivityExtras = {
+            reviews: reviewSnap.docs ? reviewSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+            contacts: contactSnap.docs ? contactSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+            restocks: restockSnap.docs ? restockSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+            inventoryLogs: invLogSnap.docs ? invLogSnap.docs.map(d => ({ id: d.id, ...d.data() })) : []
+        };
 
         // 1. Cập nhật chỉ số Kết quả bán hàng hôm nay
         updateTodayMetrics(overviewOrdersData);
@@ -996,7 +1024,7 @@ async function initOverview() {
         const custPeriod = document.getElementById('kiot-top-customer-period')?.value || 'month';
         renderTopCustomersChart(overviewOrdersData, custPeriod);
 
-        // 5. Live Feed Hoạt Động Gần Đây
+        // 5. Live Feed Hoạt Động Gần Đây (Đơn hàng + Đánh giá + Tin nhắn + Báo có hàng + Kho)
         renderRecentActivities(overviewOrdersData);
 
         // 6. Cảnh báo kho hàng & Thông báo hệ thống
@@ -1261,22 +1289,24 @@ function renderNetRevenueChart(orders, period = 'month', viewTab = 'day', channe
             datasets: [{
                 label: 'Doanh thu thuần',
                 data: dataValues,
-                backgroundColor: '#0066cc',
-                borderRadius: 4,
+                backgroundColor: '#5030E5',
+                hoverBackgroundColor: '#4224CC',
+                borderRadius: 8,
                 borderSkipped: false,
-                barPercentage: 0.6
+                barPercentage: 0.56,
+                maxBarThickness: 36
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             animation: {
-                duration: 1000,
+                duration: 850,
                 easing: 'easeOutQuart',
                 delay: (context) => {
                     let delay = 0;
                     if (context.type === 'data' && context.mode === 'default') {
-                        delay = context.dataIndex * 35;
+                        delay = context.dataIndex * 28;
                     }
                     return delay;
                 }
@@ -1284,20 +1314,29 @@ function renderNetRevenueChart(orders, period = 'month', viewTab = 'day', channe
             plugins: {
                 legend: { display: false },
                 tooltip: {
+                    backgroundColor: '#0D062D',
+                    titleColor: '#FFFFFF',
+                    bodyColor: '#E4CCFD',
+                    padding: 10,
+                    cornerRadius: 8,
+                    displayColors: false,
                     callbacks: {
-                        label: (context) => ` ${new Intl.NumberFormat('vi-VN').format(context.raw)} VND`
+                        label: (context) => `${new Intl.NumberFormat('vi-VN').format(context.raw)} VND`
                     }
                 }
             },
             scales: {
                 x: {
+                    border: { display: false },
                     grid: { display: false },
-                    ticks: { font: { size: 11 } }
+                    ticks: { color: '#787486', font: { family: 'Inter, sans-serif', size: 11, weight: '500' } }
                 },
                 y: {
-                    grid: { color: '#f1f5f9' },
+                    border: { display: false, dash: [4, 4] },
+                    grid: { color: '#ECECF2' },
                     ticks: {
-                        font: { size: 11 },
+                        color: '#787486',
+                        font: { family: 'Inter, sans-serif', size: 11 },
                         callback: (val) => val >= 1000000 ? (val / 1000000) + ' tr' : val
                     }
                 }
@@ -1342,21 +1381,23 @@ function renderTopProductsChart(orders, period = 'month') {
             datasets: [{
                 label: 'Doanh thu sản phẩm',
                 data: values,
-                backgroundColor: '#0066cc',
-                borderRadius: 4,
-                barPercentage: 0.7
+                backgroundColor: values.map((_, idx) => idx < 3 ? '#5030E5' : '#9B87F5'),
+                hoverBackgroundColor: '#4224CC',
+                borderRadius: 6,
+                borderSkipped: false,
+                barPercentage: 0.66
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             animation: {
-                duration: 1000,
+                duration: 850,
                 easing: 'easeOutQuart',
                 delay: (context) => {
                     let delay = 0;
                     if (context.type === 'data' && context.mode === 'default') {
-                        delay = context.dataIndex * 50;
+                        delay = context.dataIndex * 40;
                     }
                     return delay;
                 }
@@ -1364,22 +1405,31 @@ function renderTopProductsChart(orders, period = 'month') {
             plugins: {
                 legend: { display: false },
                 tooltip: {
+                    backgroundColor: '#0D062D',
+                    titleColor: '#FFFFFF',
+                    bodyColor: '#E4CCFD',
+                    padding: 10,
+                    cornerRadius: 8,
+                    displayColors: false,
                     callbacks: {
-                        label: (ctx) => ` ${new Intl.NumberFormat('vi-VN').format(ctx.raw)} VND`
+                        label: (ctx) => `${new Intl.NumberFormat('vi-VN').format(ctx.raw)} VND`
                     }
                 }
             },
             scales: {
                 x: {
-                    grid: { color: '#f1f5f9' },
+                    border: { display: false },
+                    grid: { color: '#ECECF2' },
                     ticks: {
-                        font: { size: 10 },
+                        color: '#787486',
+                        font: { family: 'Inter, sans-serif', size: 10 },
                         callback: (val) => val >= 1000000 ? (val / 1000000) + ' tr' : val
                     }
                 },
                 y: {
+                    border: { display: false },
                     grid: { display: false },
-                    ticks: { font: { size: 11 } }
+                    ticks: { color: '#2E2B3D', font: { family: 'Inter, sans-serif', size: 11, weight: '500' } }
                 }
             }
         }
@@ -1417,23 +1467,25 @@ function renderTopCustomersChart(orders, period = 'month') {
         data: {
             labels: labels,
             datasets: [{
-                label: 'Tổng chỉ tiêu',
+                label: 'Tổng chi tiêu',
                 data: values,
-                backgroundColor: '#0066cc',
-                borderRadius: 4,
-                barPercentage: 0.7
+                backgroundColor: values.map((_, idx) => idx < 3 ? '#D58D49' : '#E5B582'),
+                hoverBackgroundColor: '#B87333',
+                borderRadius: 6,
+                borderSkipped: false,
+                barPercentage: 0.66
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             animation: {
-                duration: 1000,
+                duration: 850,
                 easing: 'easeOutQuart',
                 delay: (context) => {
                     let delay = 0;
                     if (context.type === 'data' && context.mode === 'default') {
-                        delay = context.dataIndex * 50;
+                        delay = context.dataIndex * 40;
                     }
                     return delay;
                 }
@@ -1441,59 +1493,241 @@ function renderTopCustomersChart(orders, period = 'month') {
             plugins: {
                 legend: { display: false },
                 tooltip: {
+                    backgroundColor: '#0D062D',
+                    titleColor: '#FFFFFF',
+                    bodyColor: '#FDE8D0',
+                    padding: 10,
+                    cornerRadius: 8,
+                    displayColors: false,
                     callbacks: {
-                        label: (ctx) => ` ${new Intl.NumberFormat('vi-VN').format(ctx.raw)} VND`
+                        label: (ctx) => `${new Intl.NumberFormat('vi-VN').format(ctx.raw)} VND`
                     }
                 }
             },
             scales: {
                 x: {
-                    grid: { color: '#f1f5f9' },
+                    border: { display: false },
+                    grid: { color: '#ECECF2' },
                     ticks: {
-                        font: { size: 10 },
+                        color: '#787486',
+                        font: { family: 'Inter, sans-serif', size: 10 },
                         callback: (val) => val >= 1000000 ? (val / 1000000) + ' tr' : val
                     }
                 },
                 y: {
+                    border: { display: false },
                     grid: { display: false },
-                    ticks: { font: { size: 11 } }
+                    ticks: { color: '#2E2B3D', font: { family: 'Inter, sans-serif', size: 11, weight: '500' } }
                 }
             }
         }
     });
 }
 
-// Render Timeline Hoạt Động Gần Đây (Có liên kết mở chi tiết Đơn hàng)
+function toActivityDateObj(raw) {
+    if (!raw) return null;
+    if (raw instanceof Date) return isNaN(raw.getTime()) ? null : raw;
+    if (typeof raw?.toDate === 'function') {
+        const d = raw.toDate();
+        return isNaN(d.getTime()) ? null : d;
+    }
+    if (typeof raw?.seconds === 'number') return new Date(raw.seconds * 1000);
+    if (typeof raw === 'number' && raw > 0) return new Date(raw);
+    if (typeof raw === 'string') {
+        const parsed = new Date(raw);
+        if (!isNaN(parsed.getTime())) return parsed;
+    }
+    return null;
+}
+
+window.setOverviewActivityFilter = function (filterKey) {
+    activeOverviewActivityFilter = filterKey || 'all';
+    renderRecentActivities(overviewOrdersData);
+};
+
+// Render Timeline Hoạt Động Gần Đây (Đơn hàng, Đánh giá sản phẩm, Liên hệ, Báo có hàng, Biến động kho)
 function renderRecentActivities(orders) {
     const container = document.getElementById('overview-recent-activities');
     if (!container) return;
 
-    const recentOrders = [...orders]
-        .sort((a, b) => {
-            const da = getOrderDateObj(a) ? getOrderDateObj(a).getTime() : 0;
-            const db = getOrderDateObj(b) ? getOrderDateObj(b).getTime() : 0;
-            return db - da;
-        })
-        .slice(0, 30);
+    const events = [];
 
-    if (recentOrders.length === 0) {
-        container.innerHTML = '<p style="color: #94a3b8; font-size: 0.8rem; text-align: center; padding: 10px;">Chưa có hoạt động mới.</p>';
+    // 1. Đơn hàng & Đơn thuê Decor
+    (orders || []).forEach(o => {
+        const d = getOrderDateObj(o);
+        const ts = d ? d.getTime() : 0;
+        const customerName = escapeHTML(o.shippingAddress?.fullName || o.customerName || 'Khách vãng lai');
+        const amountStr = `${new Intl.NumberFormat('vi-VN').format(o.totalAmount || 0)}đ`;
+        const isRental = o.orderType === 'rental';
+        const isPos = !isRental && (o.source === 'pos' || String(o.orderId || o.id || '').startsWith('POS-'));
+        const statusText = escapeHTML(o.status || (isPos ? 'Hoàn thành' : 'Đang xử lý'));
+
+        events.push({
+            category: 'order',
+            ts,
+            dateObj: d,
+            targetSection: isRental ? 'rental-order-section' : 'order-section',
+            avatarClass: isRental ? 'act-rental' : (isPos ? 'act-pos' : 'act-order'),
+            icon: isRental ? 'ti-armchair' : (isPos ? 'ti-receipt' : 'ti-shopping-cart'),
+            htmlTitle: `<strong>${customerName}</strong> ${isRental ? 'thuê Decor' : (isPos ? 'mua tại quầy POS' : 'đặt đơn Online')} <strong>${amountStr}</strong>`,
+            snippet: '',
+            badgeText: isRental ? 'Thuê Decor' : (isPos ? 'POS' : statusText),
+            badgeStyle: isRental
+                ? 'background:#FCE7F3;color:#BE185D;'
+                : (isPos ? 'background:#DCFCE7;color:#15803D;' : 'background:#EDE9FE;color:#5030E5;')
+        });
+    });
+
+    // 2. Đánh giá sản phẩm (reviews)
+    (overviewActivityExtras.reviews || []).forEach(r => {
+        const d = toActivityDateObj(r.createdAtMs || r.createdAt || r.updatedAt);
+        const ts = d ? d.getTime() : 0;
+        const rating = Math.min(5, Math.max(1, Number(r.rating || 5)));
+        const isLow = rating <= 3;
+        const author = escapeHTML(r.userName || r.customerName || r.authorName || 'Khách hàng');
+        const prodName = escapeHTML(r.productName || r.productId || 'Sản phẩm');
+        const comment = escapeHTML((r.comment || r.content || '').trim());
+
+        events.push({
+            category: 'review',
+            ts,
+            dateObj: d,
+            targetSection: 'product-reviews-section',
+            avatarClass: isLow ? 'act-review-low' : 'act-review',
+            icon: 'ti-star-filled',
+            htmlTitle: `<strong>${author}</strong> đánh giá <strong>${rating}★</strong> cho <strong>${prodName}</strong>`,
+            snippet: comment ? `“${comment}”` : '',
+            badgeText: `${rating}★ Đánh giá`,
+            badgeStyle: isLow ? 'background:#FEE2E2;color:#DC2626;' : 'background:#FEF3C7;color:#B45309;'
+        });
+    });
+
+    // 3. Tin nhắn liên hệ (contact_messages)
+    (overviewActivityExtras.contacts || []).forEach(m => {
+        const d = toActivityDateObj(m.timestamp || m.createdAt);
+        const ts = d ? d.getTime() : 0;
+        const sender = escapeHTML(m.name || m.phone || 'Khách hàng');
+        const topic = escapeHTML(m.categoryLabel || 'Tin nhắn liên hệ');
+        const msg = escapeHTML((m.message || '').trim());
+        const isUnread = !m.status || m.status === 'new';
+
+        events.push({
+            category: 'inquiry',
+            ts,
+            dateObj: d,
+            targetSection: 'contact-messages-section',
+            avatarClass: 'act-contact',
+            icon: 'ti-message-circle',
+            htmlTitle: `<strong>${sender}</strong> gửi ${topic.toLowerCase()}`,
+            snippet: msg,
+            badgeText: isUnread ? 'Chưa đọc' : 'Liên hệ',
+            badgeStyle: isUnread ? 'background:#FEF3C7;color:#B45309;' : 'background:#E0F2FE;color:#0369A1;'
+        });
+    });
+
+    // 4. Yêu cầu báo có hàng (restock_alerts)
+    (overviewActivityExtras.restocks || []).forEach(a => {
+        const d = toActivityDateObj(a.createdAt || a.timestamp);
+        const ts = d ? d.getTime() : 0;
+        const name = escapeHTML(a.customerName || a.phone || 'Khách hàng');
+        const prod = escapeHTML(a.productName || a.productId || 'Sản phẩm');
+        const variant = a.variant ? ` (${escapeHTML(a.variant)})` : '';
+        const isPending = a.status !== 'notified';
+
+        events.push({
+            category: 'inquiry',
+            ts,
+            dateObj: d,
+            targetSection: 'restock-alerts-section',
+            avatarClass: 'act-restock',
+            icon: 'ti-bell',
+            htmlTitle: `<strong>${name}</strong> đăng ký báo có hàng <strong>${prod}</strong>${variant}`,
+            snippet: '',
+            badgeText: isPending ? 'Chờ báo hàng' : 'Đã báo',
+            badgeStyle: isPending ? 'background:#FFEDD5;color:#C2410C;' : 'background:#DCFCE7;color:#15803D;'
+        });
+    });
+
+    // 5. Biến động kho gần nhất (inventory_logs)
+    (overviewActivityExtras.inventoryLogs || []).forEach(l => {
+        const d = toActivityDateObj(l.timestamp || l.createdAt);
+        const ts = d ? d.getTime() : 0;
+        const prod = escapeHTML(l.productName || l.sku || 'Hàng hóa');
+        const change = Number(l.change ?? l.quantityChange ?? 0);
+        const sign = change > 0 ? `+${change}` : `${change}`;
+        const reason = escapeHTML(l.reason || l.note || l.type || 'Cập nhật tồn kho');
+
+        events.push({
+            category: 'inventory',
+            ts,
+            dateObj: d,
+            targetSection: 'inventory-log-section',
+            avatarClass: 'act-inventory',
+            icon: 'ti-clipboard-list',
+            htmlTitle: `Kho <strong>${prod}</strong> (${sign})`,
+            snippet: reason,
+            badgeText: 'Tồn kho',
+            badgeStyle: 'background:#F1F5F9;color:#475569;'
+        });
+    });
+
+    // Sắp xếp mới nhất lên đầu
+    events.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+    // Đếm theo nhóm để hiện trên pill filter
+    const counts = {
+        all: events.length,
+        order: events.filter(e => e.category === 'order').length,
+        review: events.filter(e => e.category === 'review').length,
+        inquiry: events.filter(e => e.category === 'inquiry').length,
+        inventory: events.filter(e => e.category === 'inventory').length
+    };
+
+    // Tạo hoặc cập nhật thanh filter tabs ngay trên #overview-recent-activities
+    const parentCard = container.closest('.kiot-card');
+    if (parentCard) {
+        let tabsEl = parentCard.querySelector('.pm-activity-tabs');
+        if (!tabsEl) {
+            tabsEl = document.createElement('div');
+            tabsEl.className = 'pm-activity-tabs';
+            container.parentNode.insertBefore(tabsEl, container);
+        }
+        const tabDefs = [
+            { key: 'all', label: 'Tất cả', count: counts.all },
+            { key: 'order', label: 'Đơn hàng', count: counts.order },
+            { key: 'review', label: 'Đánh giá', count: counts.review },
+            { key: 'inquiry', label: 'Khách hỏi', count: counts.inquiry },
+            { key: 'inventory', label: 'Kho', count: counts.inventory }
+        ];
+        tabsEl.innerHTML = tabDefs.map(t => `
+            <button type="button" class="pm-act-tab ${activeOverviewActivityFilter === t.key ? 'active' : ''}" onclick="window.setOverviewActivityFilter('${t.key}')">
+                <span>${t.label}</span>
+                ${t.count > 0 ? `<span class="pm-act-count">${t.count > 99 ? '99+' : t.count}</span>` : ''}
+            </button>
+        `).join('');
+    }
+
+    const filtered = activeOverviewActivityFilter === 'all'
+        ? events.slice(0, 35)
+        : events.filter(e => e.category === activeOverviewActivityFilter).slice(0, 30);
+
+    if (filtered.length === 0) {
+        container.innerHTML = '<p style="color: #787486; font-size: 0.82rem; text-align: center; padding: 24px 12px;">Chưa có hoạt động nào trong mục này.</p>';
         return;
     }
 
-    container.innerHTML = recentOrders.map(o => {
-        const customerName = o.shippingAddress?.fullName || o.customerName || 'Khách vãng lai';
-        const amountStr = `${new Intl.NumberFormat('vi-VN').format(o.totalAmount || 0)} VND`;
-        const d = getOrderDateObj(o);
-        const timeAgo = d ? getTimeAgo(d) : 'Gần đây';
-        const isRental = o.orderType === 'rental';
-
+    container.innerHTML = filtered.map(ev => {
+        const timeAgo = ev.dateObj ? getTimeAgo(ev.dateObj) : 'Gần đây';
         return `
-            <div class="activity-item" style="cursor: pointer;" onclick="document.querySelector('.admin-tab-btn[data-target=\'${isRental ? 'rental-order-section' : 'order-section'}\']')?.click()" title="Bấm để xem đơn hàng">
-                <div class="activity-avatar">${isRental ? '<i class="ti ti-armchair"></i>' : '<i class="ti ti-shopping-cart"></i>'}</div>
+            <div class="activity-item" onclick="document.querySelector('.admin-tab-btn[data-target=\\'${ev.targetSection}\\']')?.click()" title="Bấm để mở mục tương ứng">
+                <div class="activity-avatar ${ev.avatarClass}"><i class="ti ${ev.icon}"></i></div>
                 <div class="activity-content">
-                    <strong>${customerName}</strong> vừa đặt ${isRental ? 'đơn thuê Decor' : 'đơn mua hàng'} trị giá <strong>${amountStr}</strong>
-                    <div class="activity-time">${timeAgo}</div>
+                    <div>${ev.htmlTitle}</div>
+                    ${ev.snippet ? `<div class="activity-snippet">${ev.snippet}</div>` : ''}
+                    <div class="activity-meta-row">
+                        <span class="activity-badge" style="${ev.badgeStyle}">${ev.badgeText}</span>
+                        <span class="activity-time">${timeAgo}</span>
+                    </div>
                 </div>
             </div>
         `;
@@ -3851,22 +4085,105 @@ async function initBannerManagement() {
 
     const bannerRef = doc(db, "settings", "banners");
 
+    let dragBannerFromIdx = null;
+
+    const reorderBannersDrag = async (fromIdx, toIdx) => {
+        if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+        if (fromIdx < 0 || fromIdx >= currentBanners.length || toIdx < 0 || toIdx >= currentBanners.length) return;
+        const [moved] = currentBanners.splice(fromIdx, 1);
+        currentBanners.splice(toIdx, 0, moved);
+        renderBanners();
+        try {
+            await setDoc(bannerRef, { slides: currentBanners }, { merge: true });
+            showToast(`Đã đổi vị trí Slide #${fromIdx + 1} → #${toIdx + 1}`);
+        } catch (err) {
+            showToast("Lỗi lưu thứ tự banner: " + err.message, "error");
+        }
+    };
+
     const renderBanners = () => {
+        if (!currentBanners || currentBanners.length === 0) {
+            listContainer.innerHTML = '<p style="text-align:center; color:#787486; padding: 28px;">Chưa có slide nào.</p>';
+            return;
+        }
+
         listContainer.innerHTML = currentBanners.map((b, idx) => `
-            <div class="admin-card" style="margin-bottom: 10px; padding: 15px; display: flex; gap: 15px; align-items: center;">
-                <img src="${b.imageUrl}" title="Desktop" style="width: 80px; height: 45px; object-fit: cover; border-radius: 4px;">
-                <img src="${b.mobileImageUrl || b.imageUrl}" title="Mobile" style="width: 35px; height: 45px; object-fit: cover; border-radius: 4px; border: 1px solid #ddd;">
-                <div style="flex: 1;">
-                    <p style="font-size: 0.75rem; color: #666; margin: 5px 0;">Link: ${b.link || '<em style="color:#ccc">(Trống)</em>'}</p>
+            <div class="admin-card pm-banner-row" draggable="true" data-banner-idx="${idx}">
+                <div class="pm-banner-drag-handle" title="Kéo thả để đổi thứ tự nhanh">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                        <circle cx="9" cy="6" r="1.6"></circle>
+                        <circle cx="15" cy="6" r="1.6"></circle>
+                        <circle cx="9" cy="12" r="1.6"></circle>
+                        <circle cx="15" cy="12" r="1.6"></circle>
+                        <circle cx="9" cy="18" r="1.6"></circle>
+                        <circle cx="15" cy="18" r="1.6"></circle>
+                    </svg>
                 </div>
-                <div style="display: flex; gap: 10px;">
-                    <button class="btn-minimal" style="font-size: 0.7rem; padding: 4px 8px;" onclick="window.moveBannerUp(${idx})" ${idx === 0 ? 'disabled' : ''} title="Lên trên">▲</button>
-                    <button class="btn-minimal" style="font-size: 0.7rem; padding: 4px 8px;" onclick="window.moveBannerDown(${idx})" ${idx === currentBanners.length - 1 ? 'disabled' : ''} title="Xuống dưới">▼</button>
-                    <button class="btn-minimal" style="font-size: 0.7rem; padding: 4px 8px;" onclick="window.editBanner(${idx})">Sửa</button>
-                    <button class="btn-delete" style="font-size: 0.7rem;" onclick="window.deleteBanner(${idx})">Xóa</button>
+                <span class="pm-banner-order-badge ${idx === 0 ? 'is-first' : ''}">#${idx + 1}</span>
+                <img src="${b.imageUrl}" title="Ảnh Desktop" class="pm-banner-thumb-desktop" onerror="this.src='../Asset/images/logo.webp'">
+                <img src="${b.mobileImageUrl || b.imageUrl}" title="Ảnh Mobile" class="pm-banner-thumb-mobile" onerror="this.src='../Asset/images/logo.webp'">
+                <div class="pm-banner-info">
+                    <div class="pm-banner-link-text">
+                        ${b.link ? `<a href="${b.link}" target="_blank" onclick="event.stopPropagation()">${b.link}</a>` : '<span style="color:#9E9AA8; font-style:italic;">Chưa gắn đường dẫn (Trống)</span>'}
+                    </div>
+                    <div class="pm-banner-hint">Kéo giữ biểu tượng ⋮⋮ để sắp xếp nhanh</div>
+                </div>
+                <div class="pm-banner-actions">
+                    <button type="button" class="btn-minimal" style="font-size: 0.72rem; padding: 5px 9px;" onclick="window.moveBannerUp(${idx})" ${idx === 0 ? 'disabled' : ''} title="Lên trên">▲</button>
+                    <button type="button" class="btn-minimal" style="font-size: 0.72rem; padding: 5px 9px;" onclick="window.moveBannerDown(${idx})" ${idx === currentBanners.length - 1 ? 'disabled' : ''} title="Xuống dưới">▼</button>
+                    <button type="button" class="btn-minimal" style="font-size: 0.76rem; padding: 5px 12px;" onclick="window.editBanner(${idx})">Sửa</button>
+                    <button type="button" class="btn-delete" style="font-size: 0.76rem; padding: 5px 12px; border-radius: 999px;" onclick="window.deleteBanner(${idx})">Xóa</button>
                 </div>
             </div>
-        `).join('') || '<p style="text-align:center; color:#999;">Chưa có slide nào.</p>';
+        `).join('');
+
+        // Gắn sự kiện kéo thả (Drag & Drop) trực tiếp trên từng dòng banner
+        listContainer.querySelectorAll('.pm-banner-row').forEach(row => {
+            row.addEventListener('dragstart', (e) => {
+                dragBannerFromIdx = parseInt(row.getAttribute('data-banner-idx'), 10);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', String(dragBannerFromIdx));
+                row.classList.add('is-dragging');
+            });
+
+            row.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const targetIdx = parseInt(row.getAttribute('data-banner-idx'), 10);
+                if (targetIdx === dragBannerFromIdx) return;
+                const rect = row.getBoundingClientRect();
+                const isAfter = (e.clientY - rect.top) > (rect.height / 2);
+                row.classList.toggle('drag-over-top', !isAfter);
+                row.classList.toggle('drag-over-bottom', isAfter);
+            });
+
+            row.addEventListener('dragleave', () => {
+                row.classList.remove('drag-over-top', 'drag-over-bottom');
+            });
+
+            row.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const rect = row.getBoundingClientRect();
+                const isAfter = (e.clientY - rect.top) > (rect.height / 2);
+                row.classList.remove('drag-over-top', 'drag-over-bottom');
+
+                const fromIdx = dragBannerFromIdx !== null ? dragBannerFromIdx : parseInt(e.dataTransfer.getData('text/plain'), 10);
+                let toIdx = parseInt(row.getAttribute('data-banner-idx'), 10);
+                if (isNaN(fromIdx) || isNaN(toIdx) || fromIdx === toIdx) return;
+                if (isAfter && fromIdx > toIdx) toIdx += 1;
+                if (!isAfter && fromIdx < toIdx) toIdx -= 1;
+
+                dragBannerFromIdx = null;
+                reorderBannersDrag(fromIdx, toIdx);
+            });
+
+            row.addEventListener('dragend', () => {
+                dragBannerFromIdx = null;
+                listContainer.querySelectorAll('.pm-banner-row').forEach(r => {
+                    r.classList.remove('is-dragging', 'drag-over-top', 'drag-over-bottom');
+                });
+            });
+        });
     };
 
     const snap = await getDoc(bannerRef);
@@ -7897,7 +8214,7 @@ function renderAdminProductTable() {
                 <td style="text-align: center;" onclick="event.stopPropagation();"><input type="checkbox" class="product-row-checkbox" value="${p.id}"></td>
                 <td style="text-align: center; color: ${p.isFeatured ? '#f1c40f' : '#ccc'}; cursor: pointer;" class="star-toggle" data-id="${p.id}" onclick="event.stopPropagation();">&#9733;</td>
                 <td data-label="Ảnh"><img src="${displayImgUrl || 'https://placehold.co/40'}" alt="${p.name}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px; border: 1px solid #eee;"></td>
-                <td data-label="Mã hàng"><span style="color: #0066cc; font-weight: 600;">${p.id}</span></td>
+                <td data-label="Mã hàng"><span style="color: #5030E5; font-weight: 600;">${p.id}</span></td>
                 <td data-label="Tên hàng">
                     <strong style="color: #1e293b;">${p.name}</strong>
                     ${p.isCombo ? '<span style="display:inline-block; margin-left: 6px; padding: 2px 6px; background: #f59e0b; color: #ffffff; font-size: 0.72rem; border-radius: 4px; font-weight: 600;">Combo</span>' : ''}
@@ -7926,6 +8243,12 @@ function renderAdminProductTable() {
     });
 
     listTable.innerHTML = htmlContent || '<tr><td colspan="11" style="text-align:center; padding: 20px; color: #94a3b8;">Không tìm thấy sản phẩm phù hợp.</td></tr>';
+
+    // Đồng bộ chế độ xem Lưới ảnh (Grid View) chuẩn Figma
+    window._lastPageProducts = pageItems;
+    if (typeof window.renderProductsGrid === 'function') {
+        window.renderProductsGrid(pageItems);
+    }
 
     // Update sort icons
     document.querySelectorAll('.sortable-header').forEach(th => {
@@ -8536,11 +8859,15 @@ window.openQuickStockModal = async function (productId) {
 
     window.updateQuickStockCalc();
     modal.style.display = 'flex';
+    modal.classList.add('active');
 };
 
 window.closeQuickStockModal = function () {
     const modal = document.getElementById('quick-stock-modal');
-    if (modal) modal.style.display = 'none';
+    if (modal) {
+        modal.style.display = 'none';
+        modal.classList.remove('active');
+    }
     window.currentQuickStockProduct = null;
 };
 
@@ -9748,6 +10075,12 @@ window.renderOrdersFiltered = function renderOrdersFiltered() {
     // Hiển thị các dòng đơn hàng
     renderOrderRows(pageOrders, orderListTable);
 
+    // Đồng bộ chế độ xem Kanban Board chuẩn Figma
+    window._lastFilteredOrders = filtered;
+    if (typeof window.renderOrdersKanban === 'function') {
+        window.renderOrdersKanban(filtered);
+    }
+
     // Cập nhật các nút phân trang
     if (pageInfo) pageInfo.innerText = window.currentOrderPage;
     if (countInfo) countInfo.innerText = filtered.length > 0 ? `${startIndex + 1} - ${endIndex} trong ${filtered.length} hóa đơn` : '0 - 0 trong 0 hóa đơn';
@@ -9756,6 +10089,722 @@ window.renderOrdersFiltered = function renderOrdersFiltered() {
     if (nextBtn) nextBtn.disabled = window.currentOrderPage === totalPages;
     if (lastBtn) lastBtn.disabled = window.currentOrderPage === totalPages;
 }
+
+// --- Figma Kanban Board & View Switcher cho Đơn hàng ---
+window.currentOrderViewMode = localStorage.getItem('tng_order_view_mode') || 'kanban';
+
+window.setOrderViewMode = function (mode) {
+    window.currentOrderViewMode = mode === 'table' ? 'table' : 'kanban';
+    localStorage.setItem('tng_order_view_mode', window.currentOrderViewMode);
+
+    const kanbanEl = document.getElementById('order-kanban-board');
+    const tableWrapEl = document.getElementById('order-table-view-wrap');
+    const btnKanban = document.getElementById('btn-order-view-kanban');
+    const btnTable = document.getElementById('btn-order-view-table');
+
+    if (window.currentOrderViewMode === 'kanban') {
+        if (kanbanEl) kanbanEl.style.display = 'grid';
+        if (tableWrapEl) tableWrapEl.style.display = 'none';
+        if (btnKanban) btnKanban.classList.add('active');
+        if (btnTable) btnTable.classList.remove('active');
+        if (window._lastFilteredOrders && typeof window.renderOrdersKanban === 'function') {
+            window.renderOrdersKanban(window._lastFilteredOrders);
+        }
+    } else {
+        if (kanbanEl) kanbanEl.style.display = 'none';
+        if (tableWrapEl) tableWrapEl.style.display = 'flex';
+        if (btnKanban) btnKanban.classList.remove('active');
+        if (btnTable) btnTable.classList.add('active');
+    }
+};
+
+window.openOrderFromKanban = function (orderId) {
+    window.setOrderViewMode('table');
+    const list = window._lastFilteredOrders || [];
+    const idx = list.findIndex(o => o.id === orderId);
+    if (idx >= 0) {
+        const pageSize = window.currentOrderPageSize || 15;
+        const targetPage = Math.floor(idx / pageSize) + 1;
+        if (window.currentOrderPage !== targetPage) {
+            window.currentOrderPage = targetPage;
+            window.renderOrdersFiltered();
+        }
+    }
+    setTimeout(() => {
+        if (typeof window.toggleOrderQuickView === 'function') {
+            window.toggleOrderQuickView(orderId);
+        }
+        const row = document.querySelector(`tr.order-row[data-order-id="${orderId}"]`);
+        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+};
+
+window.renderOrdersKanban = function (ordersList) {
+    const board = document.getElementById('order-kanban-board');
+    if (!board) return;
+
+    // Sync view visibility on initial load
+    const tableWrap = document.getElementById('order-table-view-wrap');
+    const btnKanban = document.getElementById('btn-order-view-kanban');
+    const btnTable = document.getElementById('btn-order-view-table');
+    if (window.currentOrderViewMode === 'table') {
+        board.style.display = 'none';
+        if (tableWrap) tableWrap.style.display = 'flex';
+        if (btnKanban) btnKanban.classList.remove('active');
+        if (btnTable) btnTable.classList.add('active');
+        return;
+    } else {
+        board.style.display = 'grid';
+        if (tableWrap) tableWrap.style.display = 'none';
+        if (btnKanban) btnKanban.classList.add('active');
+        if (btnTable) btnTable.classList.remove('active');
+    }
+
+    const isPosOrder = (order) => {
+        const idStr = String(order.id || '').toUpperCase();
+        const chStr = String(order.channel || '').toUpperCase();
+        return idStr.startsWith('POS') || idStr.includes('POS-') || order.source === 'pos' || order.orderSource === 'pos' || !!order.cashierId || chStr === 'POS';
+    };
+
+    const cols = {
+        pending: [],
+        shipping: [],
+        completed: [],
+        cancelled: []
+    };
+
+    (ordersList || []).forEach(order => {
+        const status = order.status || 'Đang xử lý';
+        const isPos = isPosOrder(order);
+
+        if (status === 'Đã hủy' || status === 'Hủy' || status === 'Không giao được') {
+            cols.cancelled.push(order);
+        } else if (isPos || status === 'Đã hoàn thành' || status === 'Hoàn thành') {
+            // Đơn POS mặc định luôn ở Hoàn thành (Rule 13)
+            cols.completed.push(order);
+        } else if (status === 'Đang giao hàng') {
+            cols.shipping.push(order);
+        } else {
+            cols.pending.push(order);
+        }
+    });
+
+    const showCancelledCol = cols.cancelled.length > 0;
+    board.classList.toggle('has-4-cols', showCancelledCol);
+
+    const colDefs = [
+        { key: 'pending', title: 'Chờ xử lý', targetStatus: 'Đang xử lý', items: cols.pending },
+        { key: 'shipping', title: 'Đang giao hàng', targetStatus: 'Đang giao hàng', items: cols.shipping },
+        { key: 'completed', title: 'Hoàn thành & POS', targetStatus: 'Đã hoàn thành', items: cols.completed }
+    ];
+    if (showCancelledCol) {
+        colDefs.push({ key: 'cancelled', title: 'Đã hủy / Sự cố', targetStatus: 'Đã hủy', items: cols.cancelled });
+    }
+
+    const esc = (str) => String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const renderCard = (order, colKey) => {
+        const isPos = isPosOrder(order);
+        const metrics = window.getOrderFinancialMetrics ? window.getOrderFinancialMetrics(order) : { finalTotal: order.total || 0 };
+        const oDate = getOrderDateObj(order);
+        const timeStr = oDate ? oDate.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        const custName = order.shippingAddress?.fullName || order.customerName || 'Khách mua tại quầy';
+        const custPhone = order.shippingAddress?.phone || order.customerPhone || '';
+
+        const channelGroup = window.getOrderSalesChannelGroup ? window.getOrderSalesChannelGroup(order) : (isPos ? 'pos' : 'web_app');
+        let tagHtml = '';
+        if (colKey === 'cancelled') {
+            tagHtml = `<span class="pm-kcard-tag cancelled">${esc(order.status || 'Đã hủy')}</span>`;
+        } else if (isPos) {
+            tagHtml = `<span class="pm-kcard-tag pos"><i class="ti ti-building-store"></i> BÁN TẠI QUẦY (POS)</span>`;
+        } else if (channelGroup === 'social') {
+            tagHtml = `<span class="pm-kcard-tag social"><i class="ti ti-message-circle"></i> ${esc(order.channel || 'Social')}</span>`;
+        } else {
+            tagHtml = `<span class="pm-kcard-tag web"><i class="ti ti-world"></i> ${esc(order.channel || 'Web / App')}</span>`;
+        }
+
+        const items = Array.isArray(order.items) ? order.items : [];
+        const thumbs = items.slice(0, 2).map(it => {
+            const imgSrc = it.image || it.img || '../Asset/images/logo.webp';
+            return `<img class="pm-kcard-thumb" src="${esc(imgSrc)}" alt="" onerror="this.src='../Asset/images/logo.webp'">`;
+        }).join('');
+        const firstItemName = items[0]?.name || 'Đơn hàng Tiệm Nhà Gốm';
+        const moreCount = items.length > 1 ? ` (+${items.length - 1} SP)` : '';
+
+        let actionHtml = '';
+        if (isPos || colKey === 'completed') {
+            actionHtml = `<span class="pm-kcard-done-pill"><i class="ti ti-check"></i> Hoàn tất</span>`;
+        } else if (colKey === 'pending') {
+            actionHtml = `<button type="button" class="pm-kcard-action-btn" onclick="event.stopPropagation(); window.updateOrderStatus('${esc(order.id)}', 'Đang giao hàng')">Giao hàng <i class="ti ti-arrow-right"></i></button>`;
+        } else if (colKey === 'shipping') {
+            actionHtml = `<button type="button" class="pm-kcard-action-btn" onclick="event.stopPropagation(); window.updateOrderStatus('${esc(order.id)}', 'Đã hoàn thành')">Hoàn thành <i class="ti ti-check"></i></button>`;
+        } else {
+            actionHtml = `<span class="pm-kcard-tag cancelled">Đã đóng</span>`;
+        }
+
+        const draggableAttr = isPos ? 'draggable="false"' : `draggable="true" data-drag-order-id="${esc(order.id)}"`;
+
+        return `
+            <div class="pm-kanban-card" ${draggableAttr} onclick="window.openOrderFromKanban('${esc(order.id)}')">
+                <div class="pm-kcard-top">
+                    ${tagHtml}
+                    <span class="pm-kcard-time">${esc(timeStr)}</span>
+                </div>
+                <h4 class="pm-kcard-title">
+                    <span>#${esc(order.id)}</span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="#787486" style="flex-shrink: 0;">
+                        <circle cx="5" cy="12" r="1.7"></circle>
+                        <circle cx="12" cy="12" r="1.7"></circle>
+                        <circle cx="19" cy="12" r="1.7"></circle>
+                    </svg>
+                </h4>
+                <div class="pm-kcard-customer">
+                    <strong>${esc(custName)}</strong>
+                    ${custPhone ? `<span><i class="ti ti-phone" style="font-size:0.76rem;"></i> ${esc(custPhone)}</span>` : ''}
+                </div>
+                ${items.length > 0 ? `
+                <div class="pm-kcard-items-preview">
+                    <div class="pm-kcard-thumbs">${thumbs}</div>
+                    <div class="pm-kcard-items-text">${esc(firstItemName)}${moreCount}</div>
+                </div>` : ''}
+                <div class="pm-kcard-footer">
+                    <span class="pm-kcard-price">${formatVND(metrics.finalTotal)} đ</span>
+                    ${actionHtml}
+                </div>
+            </div>
+        `;
+    };
+
+    const MAX_PER_COL = 40;
+    board.innerHTML = colDefs.map(col => {
+        const visibleItems = col.items.slice(0, MAX_PER_COL);
+        const hiddenCount = col.items.length - visibleItems.length;
+        const cardsHtml = visibleItems.length > 0
+            ? visibleItems.map(o => renderCard(o, col.key)).join('') + (hiddenCount > 0 ? `<div class="pm-kanban-empty">Còn ${hiddenCount} đơn khác — chuyển sang chế độ Bảng để xem hết</div>` : '')
+            : `<div class="pm-kanban-empty">Chưa có đơn hàng nào</div>`;
+
+        return `
+            <div class="pm-kanban-col" data-col="${col.key}" data-target-status="${col.targetStatus}">
+                <div class="pm-kanban-col-header">
+                    <div class="pm-kanban-col-title-wrap">
+                        <span class="pm-kanban-dot"></span>
+                        <h3 class="pm-kanban-col-title">${col.title}</h3>
+                        <span class="pm-kanban-count">${col.items.length}</span>
+                    </div>
+                </div>
+                <div class="pm-kanban-cards">
+                    ${cardsHtml}
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    // Drag & Drop handlers (tắt với đơn POS đã khóa)
+    board.querySelectorAll('.pm-kanban-card[draggable="true"]').forEach(card => {
+        card.addEventListener('dragstart', (e) => {
+            const oid = card.getAttribute('data-drag-order-id');
+            e.dataTransfer.setData('text/plain', oid);
+            card.classList.add('is-dragging');
+        });
+        card.addEventListener('dragend', () => {
+            card.classList.remove('is-dragging');
+            board.querySelectorAll('.pm-kanban-col').forEach(c => c.classList.remove('drag-over'));
+        });
+    });
+
+    board.querySelectorAll('.pm-kanban-col').forEach(colEl => {
+        colEl.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            colEl.classList.add('drag-over');
+        });
+        colEl.addEventListener('dragleave', () => {
+            colEl.classList.remove('drag-over');
+        });
+        colEl.addEventListener('drop', (e) => {
+            e.preventDefault();
+            colEl.classList.remove('drag-over');
+            const oid = e.dataTransfer.getData('text/plain');
+            const newStatus = colEl.getAttribute('data-target-status');
+            if (oid && newStatus && typeof window.updateOrderStatus === 'function') {
+                window.updateOrderStatus(oid, newStatus);
+            }
+        });
+    });
+};
+
+// --- Tự động chuyển cột bộ lọc (.kiot-filter-sidebar) thành Slide-Over Drawer chuẩn Figma (Không lớp phủ) ---
+(function initFigmaFilterDrawers() {
+    const setup = () => {
+        if (window._pmFilterDrawersReady) return;
+        window._pmFilterDrawersReady = true;
+
+        let activeDrawer = null;
+        let activeTrigger = null;
+        let activeLayout = null;
+
+        const closeFilterDrawer = () => {
+            if (activeDrawer) activeDrawer.classList.remove('is-open');
+            if (activeTrigger) activeTrigger.classList.remove('has-open');
+            if (activeLayout) activeLayout.classList.remove('has-open-drawer');
+            activeDrawer = null;
+            activeTrigger = null;
+            activeLayout = null;
+        };
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && activeDrawer) closeFilterDrawer();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!activeDrawer) return;
+            if (activeDrawer.contains(e.target)) return;
+            if (activeTrigger && activeTrigger.contains(e.target)) return;
+            closeFilterDrawer();
+        });
+
+        document.querySelectorAll('.kiot-product-layout').forEach(layout => {
+            if (layout.classList.contains('pm-filter-drawer-layout')) return;
+            const filterSidebar = layout.querySelector(':scope > .kiot-filter-sidebar');
+            const mainPanel = layout.querySelector(':scope > .kiot-product-main');
+            if (!filterSidebar || !mainPanel) return;
+
+            const inlineStyle = (filterSidebar.getAttribute('style') || '').toLowerCase();
+            if (inlineStyle.includes('350px') || inlineStyle.includes('440px') || filterSidebar.querySelector('form')) {
+                return;
+            }
+
+            layout.classList.add('pm-filter-drawer-layout');
+
+            // Gỡ các inline !important cũ (vd: position: static !important ở stats-section) để Drawer trượt từ mép phải chuẩn xác
+            ['position', 'width', 'min-width', 'max-width', 'height', 'max-height', 'top', 'left', 'right'].forEach(prop => {
+                filterSidebar.style.removeProperty(prop);
+            });
+
+            const filterHeader = filterSidebar.querySelector('.filter-header');
+            if (filterHeader && !filterHeader.querySelector('.pm-filter-drawer-close')) {
+                const closeBtn = document.createElement('button');
+                closeBtn.type = 'button';
+                closeBtn.className = 'pm-filter-drawer-close';
+                closeBtn.title = 'Đóng bộ lọc';
+                closeBtn.innerHTML = '&times;';
+                closeBtn.addEventListener('click', closeFilterDrawer);
+                filterHeader.appendChild(closeBtn);
+            }
+
+            const filterBtn = document.createElement('button');
+            filterBtn.type = 'button';
+            filterBtn.className = 'pm-filter-trigger-btn';
+            filterBtn.innerHTML = `
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                </svg>
+                <span>Bộ lọc</span>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+            `;
+
+            filterBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isAlreadyOpen = filterSidebar.classList.contains('is-open');
+                closeFilterDrawer();
+                if (!isAlreadyOpen) {
+                    layout.classList.add('has-open-drawer');
+                    filterSidebar.classList.add('is-open');
+                    filterBtn.classList.add('has-open');
+                    activeDrawer = filterSidebar;
+                    activeTrigger = filterBtn;
+                    activeLayout = layout;
+                }
+            });
+
+            const toolbar = mainPanel.querySelector('.kiot-table-toolbar');
+            if (toolbar) {
+                toolbar.insertBefore(filterBtn, toolbar.firstChild);
+            } else {
+                const fallbackBar = document.createElement('div');
+                fallbackBar.className = 'pm-filter-bar-fallback';
+                fallbackBar.appendChild(filterBtn);
+                mainPanel.insertBefore(fallbackBar, mainPanel.firstChild);
+            }
+        });
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', setup);
+    } else {
+        setup();
+    }
+})();
+
+// --- Tự động đưa toàn bộ Modal lên trực tiếp document.body (tránh bị kẹt trong .admin-section display:none) ---
+(function initModalPortals() {
+    const portalAllModals = () => {
+        const modals = document.querySelectorAll('.modal, .kiot-modal, #coupon-modal-backdrop');
+        modals.forEach(m => {
+            if (m && m.parentNode && m.parentNode !== document.body) {
+                document.body.appendChild(m);
+            }
+        });
+
+        // Đảm bảo các tab pane (#tab-product-basic, #tab-product-media, #tab-product-seo) là con trực tiếp của .product-modal-body
+        const prodBody = document.querySelector('#product-modal .product-modal-body');
+        if (prodBody) {
+            ['tab-product-basic', 'tab-product-media', 'tab-product-seo'].forEach(tabId => {
+                const pane = document.getElementById(tabId);
+                if (pane && pane.parentNode !== prodBody) {
+                    prodBody.appendChild(pane);
+                }
+            });
+        }
+
+        // Đảm bảo .product-modal-footer luôn là con trực tiếp của #product-form (không bị kẹt trong khối Combo)
+        const prodForm = document.getElementById('product-form');
+        const prodFooter = document.querySelector('#product-modal .product-modal-footer');
+        if (prodForm && prodFooter && prodFooter.parentNode !== prodForm) {
+            prodForm.appendChild(prodFooter);
+        }
+
+        // Đồng bộ logo biểu tượng gốm tròn trên Sidebar (tránh bị cắt chữ khi thu nhỏ)
+        document.querySelectorAll('.pm-brand-logo').forEach(img => {
+            if (!img.getAttribute('src')?.includes('favicon.png')) {
+                img.setAttribute('src', '../Asset/icons/favicon.png');
+            }
+        });
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', portalAllModals);
+    } else {
+        portalAllModals();
+    }
+})();
+
+// --- Figma Product Grid View & View Switcher (Lưới ảnh gốm / Bảng) ---
+window.currentProductViewMode = localStorage.getItem('tng_product_view_mode') || 'grid';
+
+window.ensureProductViewSwitcherUI = function () {
+    const prodSec = document.getElementById('product-section');
+    if (!prodSec) return;
+    const mainPanel = prodSec.querySelector('.kiot-product-main');
+    const tableScroll = prodSec.querySelector('.kiot-table-scroll-container');
+    if (!mainPanel || !tableScroll) return;
+
+    if (!document.getElementById('product-grid-view')) {
+        const gridEl = document.createElement('div');
+        gridEl.id = 'product-grid-view';
+        gridEl.className = 'pm-prod-grid';
+        gridEl.style.display = 'none';
+        mainPanel.insertBefore(gridEl, tableScroll);
+    }
+
+    if (!document.getElementById('btn-prod-view-grid')) {
+        const toolbar = prodSec.querySelector('.kiot-table-toolbar');
+        const actions = toolbar?.querySelector('.toolbar-actions') || toolbar;
+        if (actions) {
+            const switcher = document.createElement('div');
+            switcher.className = 'pm-view-switcher';
+            switcher.setAttribute('role', 'group');
+            switcher.setAttribute('aria-label', 'Chế độ xem sản phẩm');
+            switcher.innerHTML = `
+                <button type="button" id="btn-prod-view-grid" class="pm-view-btn" title="Xem dạng Lưới ảnh (Grid)" onclick="window.setProductViewMode('grid')">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7" rx="1.2"></rect>
+                        <rect x="14" y="3" width="7" height="7" rx="1.2"></rect>
+                        <rect x="14" y="14" width="7" height="7" rx="1.2"></rect>
+                        <rect x="3" y="14" width="7" height="7" rx="1.2"></rect>
+                    </svg>
+                </button>
+                <button type="button" id="btn-prod-view-table" class="pm-view-btn" title="Xem dạng Bảng danh sách" onclick="window.setProductViewMode('table')">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="8" y1="6" x2="21" y2="6"></line>
+                        <line x1="8" y1="12" x2="21" y2="12"></line>
+                        <line x1="8" y1="18" x2="21" y2="18"></line>
+                        <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                        <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                        <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                    </svg>
+                </button>
+            `;
+            actions.appendChild(switcher);
+        }
+    }
+};
+
+window.setProductViewMode = function (mode) {
+    window.ensureProductViewSwitcherUI();
+    window.currentProductViewMode = mode === 'table' ? 'table' : 'grid';
+    localStorage.setItem('tng_product_view_mode', window.currentProductViewMode);
+
+    const prodSec = document.getElementById('product-section');
+    const gridEl = document.getElementById('product-grid-view');
+    const tableScroll = prodSec?.querySelector('.kiot-table-scroll-container');
+    const btnGrid = document.getElementById('btn-prod-view-grid');
+    const btnTable = document.getElementById('btn-prod-view-table');
+
+    if (window.currentProductViewMode === 'grid') {
+        if (gridEl) gridEl.style.display = 'grid';
+        if (tableScroll) tableScroll.style.display = 'none';
+        if (btnGrid) btnGrid.classList.add('active');
+        if (btnTable) btnTable.classList.remove('active');
+        if (window._lastPageProducts) window.renderProductsGrid(window._lastPageProducts);
+    } else {
+        if (gridEl) gridEl.style.display = 'none';
+        if (tableScroll) tableScroll.style.display = 'block';
+        if (btnGrid) btnGrid.classList.remove('active');
+        if (btnTable) btnTable.classList.add('active');
+    }
+};
+
+window.closeProductQuickViewDrawer = function () {
+    const drawer = document.getElementById('pm-product-qv-drawer');
+    if (drawer) drawer.classList.remove('is-open');
+    document.querySelectorAll('#product-grid-view .pm-prod-card.is-selected').forEach(el => el.classList.remove('is-selected'));
+    window._activeQuickViewProductId = null;
+};
+
+window.openProductFromGrid = function (productId) {
+    const list = (window._lastPageProducts && window._lastPageProducts.length > 0 ? window._lastPageProducts : null)
+        || (typeof allProductsCache !== 'undefined' ? allProductsCache : []);
+    const p = list.find(item => String(item.id) === String(productId))
+        || (typeof allProductsCache !== 'undefined' ? allProductsCache.find(item => String(item.id) === String(productId)) : null);
+    if (!p) return;
+
+    let drawer = document.getElementById('pm-product-qv-drawer');
+    if (!drawer) {
+        drawer = document.createElement('aside');
+        drawer.id = 'pm-product-qv-drawer';
+        drawer.className = 'pm-qv-drawer';
+        document.body.appendChild(drawer);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && drawer.classList.contains('is-open')) {
+                window.closeProductQuickViewDrawer();
+            }
+        });
+        document.addEventListener('click', (e) => {
+            if (!drawer.classList.contains('is-open')) return;
+            if (drawer.contains(e.target)) return;
+            if (e.target.closest('#product-grid-view .pm-prod-card')) return;
+            window.closeProductQuickViewDrawer();
+        });
+    }
+
+    // Highlight active card in grid
+    document.querySelectorAll('#product-grid-view .pm-prod-card').forEach(card => {
+        card.classList.toggle('is-selected', card.getAttribute('data-grid-prod-id') === String(p.id));
+    });
+    window._activeQuickViewProductId = String(p.id);
+
+    const esc = (str) => String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmt = (n) => new Intl.NumberFormat('vi-VN').format(Number(n) || 0);
+
+    // Collect all unique product + variant images
+    const imgSet = [];
+    const pushImg = (u) => {
+        if (typeof u === 'string' && u.trim() && !u.includes('placehold.co') && !imgSet.includes(u.trim())) {
+            imgSet.push(u.trim());
+        }
+    };
+    pushImg(p.thumbUrl);
+    pushImg(p.imageUrl);
+    pushImg(p.image);
+    if (Array.isArray(p.images)) p.images.forEach(pushImg);
+    if (Array.isArray(p.colorVariants)) p.colorVariants.forEach(v => pushImg(v.imageUrl || v.thumbUrl || v.image));
+    if (Array.isArray(p.patternVariants)) p.patternVariants.forEach(v => pushImg(v.imageUrl || v.thumbUrl || v.image));
+    if (Array.isArray(p.comboVariants)) p.comboVariants.forEach(v => pushImg(v.imageUrl || v.thumbUrl || v.image));
+    const heroImg = imgSet[0] || '../Asset/images/logo.webp';
+
+    const badges = [
+        p.isHidden ? '<span class="pm-prod-badge hidden">Đã ẩn</span>' : '<span class="pm-kcard-tag completed">Đang bán</span>',
+        p.isFlashSale ? '<span class="pm-prod-badge sale">Sale</span>' : '',
+        p.isCombo ? '<span class="pm-prod-badge combo">Combo</span>' : '',
+        p.isNoel ? '<span class="pm-prod-badge noel">Noel</span>' : ''
+    ].filter(Boolean).join('');
+
+    // Build variants list
+    const allVariants = [];
+    if (Array.isArray(p.colorVariants)) p.colorVariants.forEach(v => allVariants.push({ group: 'Màu', ...v }));
+    if (Array.isArray(p.patternVariants)) p.patternVariants.forEach(v => allVariants.push({ group: 'Phân loại', ...v }));
+    if (p.isCombo && Array.isArray(p.comboVariants)) p.comboVariants.forEach(v => allVariants.push({ group: 'Combo', ...v }));
+
+    const variantsHtml = allVariants.length > 0 ? `
+        <div>
+            <h5 class="pm-qv-section-title">Biến thể &amp; Tồn kho (${allVariants.length})</h5>
+            <div class="pm-qv-variants-list">
+                ${allVariants.map(v => {
+                    const vImg = v.imageUrl || v.thumbUrl || v.image || heroImg;
+                    const vPrice = v.price !== undefined && v.price !== '' ? v.price : p.price;
+                    const vStock = v.stock !== undefined ? v.stock : (p.stock || 0);
+                    return `
+                        <div class="pm-qv-variant-row">
+                            <div class="pm-qv-variant-left">
+                                <img class="pm-qv-variant-img" src="${esc(vImg)}" onerror="this.src='../Asset/images/logo.webp'" alt="">
+                                <span class="pm-qv-variant-name">${esc(v.name || v.group)}</span>
+                            </div>
+                            <div class="pm-qv-variant-right">
+                                <div style="font-size: 0.82rem; font-weight: 700; color: #5030E5;">${fmt(vPrice)} đ</div>
+                                <div style="font-size: 0.71rem; color: #787486;">Tồn: ${vStock}</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        </div>
+    ` : '';
+
+    const thumbsHtml = imgSet.length > 1 ? `
+        <div class="pm-qv-thumbs">
+            ${imgSet.slice(0, 12).map((u, i) => `
+                <img class="pm-qv-thumb ${i === 0 ? 'active' : ''}" src="${esc(u)}" onerror="this.style.display='none'"
+                    onclick="document.getElementById('pm-qv-hero-img').src=this.src; this.parentElement.querySelectorAll('.pm-qv-thumb').forEach(t=>t.classList.remove('active')); this.classList.add('active');">
+            `).join('')}
+        </div>
+    ` : '';
+
+    const stockNum = Number(p.stock) || 0;
+    const stockColor = stockNum <= 0 ? '#DC2626' : (stockNum <= 5 ? '#D58D49' : '#3D8B3A');
+
+    drawer.innerHTML = `
+        <div class="pm-qv-header">
+            <div class="pm-qv-header-left">
+                <span class="pm-qv-sku-pill">${esc(p.id)}</span>
+                ${badges}
+            </div>
+            <button type="button" class="pm-filter-drawer-close" title="Đóng xem nhanh" onclick="window.closeProductQuickViewDrawer()">&times;</button>
+        </div>
+
+        <div class="pm-qv-body">
+            <div class="pm-qv-hero">
+                <img id="pm-qv-hero-img" src="${esc(heroImg)}" onerror="this.src='../Asset/images/logo.webp'" alt="${esc(p.name)}">
+            </div>
+            ${thumbsHtml}
+
+            <div>
+                <h3 class="pm-qv-title">${esc(p.name)}</h3>
+                <div class="pm-qv-meta-line">
+                    ${p.category ? `<span>Danh mục: <strong>${esc(p.category)}</strong></span>` : ''}
+                    ${p.barcode ? `<span>•</span><span>Mã vạch: <strong>${esc(p.barcode)}</strong></span>` : ''}
+                </div>
+            </div>
+
+            <div class="pm-qv-metrics">
+                <div class="pm-qv-metric-box">
+                    <div class="pm-qv-metric-label">Giá bán</div>
+                    <div class="pm-qv-metric-val primary">${fmt(p.price)} đ</div>
+                </div>
+                <div class="pm-qv-metric-box">
+                    <div class="pm-qv-metric-label">Giá vốn</div>
+                    <div class="pm-qv-metric-val">${fmt(p.cost || 0)} đ</div>
+                </div>
+                <div class="pm-qv-metric-box">
+                    <div class="pm-qv-metric-label">Tồn kho</div>
+                    <div class="pm-qv-metric-val" style="color: ${stockColor};">${stockNum}</div>
+                </div>
+                <div class="pm-qv-metric-box">
+                    <div class="pm-qv-metric-label">Đã bán</div>
+                    <div class="pm-qv-metric-val">${p.sold || 0}</div>
+                </div>
+            </div>
+
+            ${variantsHtml}
+        </div>
+
+        <div class="pm-qv-footer">
+            <button type="button" class="pm-qv-btn-primary" onclick="window.closeProductQuickViewDrawer(); window.editProduct('${esc(p.id)}')">
+                <i class="ti ti-pencil"></i> Chỉnh sửa chi tiết
+            </button>
+            ${!p.isCombo ? `
+            <button type="button" class="pm-qv-btn-secondary" title="Cập nhật tồn kho nhanh" onclick="window.openQuickStockModal('${esc(p.id)}')">
+                <i class="ti ti-package"></i> Kho
+            </button>` : ''}
+            <a class="pm-qv-btn-secondary" href="../product/index.html?id=${encodeURIComponent(p.id)}" target="_blank" title="Xem trên Website">
+                <i class="ti ti-external-link"></i> Web
+            </a>
+        </div>
+    `;
+
+    requestAnimationFrame(() => drawer.classList.add('is-open'));
+};
+
+window.renderProductsGrid = function (items) {
+    window.ensureProductViewSwitcherUI();
+    const gridEl = document.getElementById('product-grid-view');
+    const prodSec = document.getElementById('product-section');
+    const tableScroll = prodSec?.querySelector('.kiot-table-scroll-container');
+    const btnGrid = document.getElementById('btn-prod-view-grid');
+    const btnTable = document.getElementById('btn-prod-view-table');
+    if (!gridEl) return;
+
+    if (window.currentProductViewMode === 'table') {
+        gridEl.style.display = 'none';
+        if (tableScroll) tableScroll.style.display = 'block';
+        if (btnGrid) btnGrid.classList.remove('active');
+        if (btnTable) btnTable.classList.add('active');
+        return;
+    }
+
+    gridEl.style.display = 'grid';
+    if (tableScroll) tableScroll.style.display = 'none';
+    if (btnGrid) btnGrid.classList.add('active');
+    if (btnTable) btnTable.classList.remove('active');
+
+    const esc = (str) => String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    if (!items || items.length === 0) {
+        gridEl.innerHTML = '<div style="grid-column: 1 / -1; text-align:center; padding: 48px 16px; color: #787486;">Không tìm thấy sản phẩm phù hợp.</div>';
+        return;
+    }
+
+    gridEl.innerHTML = items.map(p => {
+        let imgUrl = p.thumbUrl || p.imageUrl;
+        if (!imgUrl || imgUrl.includes('placehold.co')) {
+            if (p.patternVariants && p.patternVariants.length > 0 && p.patternVariants[0].imageUrl) {
+                imgUrl = p.patternVariants[0].imageUrl;
+            } else if (p.colorVariants && p.colorVariants.length > 0 && p.colorVariants[0].imageUrl) {
+                imgUrl = p.colorVariants[0].imageUrl;
+            }
+        }
+        imgUrl = imgUrl || '../Asset/images/logo.webp';
+
+        const stockNum = Number(p.stock) || 0;
+        const stockClass = stockNum <= 0 ? 'out' : (stockNum <= 5 ? 'low' : '');
+        const stockText = stockNum <= 0 ? 'Hết hàng' : `Tồn: ${stockNum}`;
+
+        const badges = [
+            p.isHidden ? '<span class="pm-prod-badge hidden">Đã ẩn</span>' : '',
+            p.isFlashSale ? '<span class="pm-prod-badge sale">Sale</span>' : '',
+            p.isCombo ? '<span class="pm-prod-badge combo">Combo</span>' : '',
+            p.isNoel ? '<span class="pm-prod-badge noel">Noel</span>' : ''
+        ].filter(Boolean).join('');
+
+        return `
+            <div class="pm-prod-card ${p.isHidden ? 'is-hidden-prod' : ''} ${window._activeQuickViewProductId === String(p.id) ? 'is-selected' : ''}" data-grid-prod-id="${esc(p.id)}" onclick="window.openProductFromGrid('${esc(p.id)}')">
+                <div class="pm-prod-media">
+                    <img src="${esc(imgUrl)}" alt="${esc(p.name)}" loading="lazy" onerror="this.src='../Asset/images/logo.webp'">
+                    ${badges ? `<div class="pm-prod-badges-tl">${badges}</div>` : ''}
+                    <span class="pm-prod-stock-pill ${stockClass}">${stockText}</span>
+                </div>
+                <div class="pm-prod-body">
+                    <span class="pm-prod-sku">${esc(p.id)}</span>
+                    <h4 class="pm-prod-name" title="${esc(p.name)}">${esc(p.name)}</h4>
+                    <div class="pm-prod-footer">
+                        <div>
+                            <div class="pm-prod-price">${new Intl.NumberFormat('vi-VN').format(p.price || 0)} đ</div>
+                            <div class="pm-prod-sold">Đã bán: ${p.sold || 0}</div>
+                        </div>
+                        ${!p.isCombo ? `
+                        <button type="button" class="pm-prod-stock-btn" title="Cập nhật tồn kho nhanh" onclick="event.stopPropagation(); window.openQuickStockModal('${esc(p.id)}')">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 20h9"></path>
+                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                            </svg>
+                        </button>` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+};
 
 function renderOrderRows(ordersList, tableElement) {
     let htmlContent = '';
@@ -11508,8 +12557,36 @@ window.chooseOnlineOrderProduct = function (productId) {
     }
 };
 
+function resolveOnlineProductImage(product, variantObj = null) {
+    const pick = (u) => (typeof u === 'string' && u.trim() && !u.includes('placehold.co') ? u.trim() : '');
+    const fromVariant = pick(variantObj?.imageUrl) || pick(variantObj?.thumbUrl) || pick(variantObj?.image) || pick(variantObj?.img);
+    if (fromVariant) return fromVariant;
+
+    const fromProd = pick(product?.thumbUrl) || pick(product?.imageUrl) || pick(product?.image) || (Array.isArray(product?.images) ? pick(product.images[0]) : '');
+    if (fromProd) return fromProd;
+
+    const firstColor = Array.isArray(product?.colorVariants) ? product.colorVariants[0] : null;
+    const firstPat = Array.isArray(product?.patternVariants) ? product.patternVariants[0] : null;
+    const firstCombo = Array.isArray(product?.comboVariants) ? product.comboVariants[0] : null;
+    return pick(firstColor?.imageUrl || firstColor?.image)
+        || pick(firstPat?.imageUrl || firstPat?.image)
+        || pick(firstCombo?.imageUrl || firstCombo?.image)
+        || '../Asset/images/logo.webp';
+}
+
+window.formatVndInputLive = function (inputEl) {
+    if (!inputEl) return;
+    const rawDigits = String(inputEl.value || '').replace(/[^\d]/g, '');
+    if (!rawDigits) {
+        inputEl.value = '';
+        return;
+    }
+    const num = parseInt(rawDigits, 10) || 0;
+    inputEl.value = new Intl.NumberFormat('vi-VN').format(num);
+};
+
 window.addDirectProductToOnlineCart = function (product, variantInfo = null) {
-    const img = variantInfo?.image || product.image || (Array.isArray(product.images) ? product.images[0] : '') || '';
+    const img = resolveOnlineProductImage(product, variantInfo);
     const price = variantInfo?.price !== undefined ? variantInfo.price : (getProductCurrentPrice ? getProductCurrentPrice(product) : (product.price || 0));
     const variantKey = variantInfo ? `${variantInfo.type}_${variantInfo.name}` : 'default';
     const variantText = variantInfo?.name || '';
@@ -11550,20 +12627,20 @@ window.openOnlineVariantModal = function (product) {
     let html = `<div style="display: flex; flex-direction: column; gap: 8px;">`;
 
     if (Array.isArray(product.colorVariants) && product.colorVariants.length > 0) {
-        html += `<div style="font-weight: 700; font-size: 0.82rem; color: #9C7156; margin-top: 4px;">Màu men gốm:</div>`;
+        html += `<div style="font-weight: 700; font-size: 0.82rem; color: #5030E5; margin-top: 4px;">Màu men gốm:</div>`;
         product.colorVariants.forEach((c, idx) => {
             const vStock = c.stock !== undefined ? c.stock : (product.stock || 0);
             const vPrice = c.price || (getProductCurrentPrice ? getProductCurrentPrice(product) : product.price);
-            const vImg = c.image || product.image || '';
+            const vImg = resolveOnlineProductImage(product, c);
             html += `
-                <div onclick="window.chooseVariantForOnlineCart('color', ${idx})" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #fff; border: 1px solid #E8CCB2; border-radius: 8px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='#9C7156'" onmouseout="this.style.borderColor='#E8CCB2'">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        ${vImg ? `<img src="${vImg}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px;">` : '<i class="ti ti-palette"></i>'}
-                        <span style="font-weight: 600; font-size: 0.86rem; color: #2B2928;">${escapeHTML(c.name)}</span>
+                <div onclick="window.chooseVariantForOnlineCart('color', ${idx})" style="display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; background: #fff; border: 1px solid #ECECF2; border-radius: 10px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='#5030E5'; this.style.background='#FAF9FF'" onmouseout="this.style.borderColor='#ECECF2'; this.style.background='#fff'">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <img src="${vImg}" onerror="this.src='../Asset/images/logo.webp'" style="width: 38px; height: 38px; object-fit: cover; border-radius: 8px; border: 1px solid #ECECF2;">
+                        <span style="font-weight: 600; font-size: 0.86rem; color: #0D062D;">${escapeHTML(c.name)}</span>
                     </div>
                     <div style="text-align: right;">
-                        <div style="font-weight: 700; color: #9C7156; font-size: 0.86rem;">${formatVND(vPrice)} đ</div>
-                        <div style="font-size: 0.72rem; color: #6E665D;">Kho: ${vStock}</div>
+                        <div style="font-weight: 700; color: #5030E5; font-size: 0.88rem;">${formatVND(vPrice)} đ</div>
+                        <div style="font-size: 0.72rem; color: #787486;">Kho: ${vStock}</div>
                     </div>
                 </div>
             `;
@@ -11571,20 +12648,20 @@ window.openOnlineVariantModal = function (product) {
     }
 
     if (Array.isArray(product.patternVariants) && product.patternVariants.length > 0) {
-        html += `<div style="font-weight: 700; font-size: 0.82rem; color: #9C7156; margin-top: 4px;">Họa tiết men:</div>`;
+        html += `<div style="font-weight: 700; font-size: 0.82rem; color: #5030E5; margin-top: 4px;">Họa tiết / Phân loại:</div>`;
         product.patternVariants.forEach((pat, idx) => {
             const vStock = pat.stock !== undefined ? pat.stock : (product.stock || 0);
             const vPrice = pat.price || (getProductCurrentPrice ? getProductCurrentPrice(product) : product.price);
-            const vImg = pat.image || product.image || '';
+            const vImg = resolveOnlineProductImage(product, pat);
             html += `
-                <div onclick="window.chooseVariantForOnlineCart('pattern', ${idx})" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #fff; border: 1px solid #E8CCB2; border-radius: 8px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='#9C7156'" onmouseout="this.style.borderColor='#E8CCB2'">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        ${vImg ? `<img src="${vImg}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px;">` : '<i class="ti ti-sparkles"></i>'}
-                        <span style="font-weight: 600; font-size: 0.86rem; color: #2B2928;">${escapeHTML(pat.name)}</span>
+                <div onclick="window.chooseVariantForOnlineCart('pattern', ${idx})" style="display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; background: #fff; border: 1px solid #ECECF2; border-radius: 10px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='#5030E5'; this.style.background='#FAF9FF'" onmouseout="this.style.borderColor='#ECECF2'; this.style.background='#fff'">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <img src="${vImg}" onerror="this.src='../Asset/images/logo.webp'" style="width: 38px; height: 38px; object-fit: cover; border-radius: 8px; border: 1px solid #ECECF2;">
+                        <span style="font-weight: 600; font-size: 0.86rem; color: #0D062D;">${escapeHTML(pat.name)}</span>
                     </div>
                     <div style="text-align: right;">
-                        <div style="font-weight: 700; color: #9C7156; font-size: 0.86rem;">${formatVND(vPrice)} đ</div>
-                        <div style="font-size: 0.72rem; color: #6E665D;">Kho: ${vStock}</div>
+                        <div style="font-weight: 700; color: #5030E5; font-size: 0.88rem;">${formatVND(vPrice)} đ</div>
+                        <div style="font-size: 0.72rem; color: #787486;">Kho: ${vStock}</div>
                     </div>
                 </div>
             `;
@@ -11592,20 +12669,20 @@ window.openOnlineVariantModal = function (product) {
     }
 
     if (product.isCombo && Array.isArray(product.comboVariants) && product.comboVariants.length > 0) {
-        html += `<div style="font-weight: 700; font-size: 0.82rem; color: #9C7156; margin-top: 4px;">Phân loại Combo:</div>`;
+        html += `<div style="font-weight: 700; font-size: 0.82rem; color: #5030E5; margin-top: 4px;">Phân loại Combo:</div>`;
         product.comboVariants.forEach((cmb, idx) => {
             const vStock = cmb.stock !== undefined ? cmb.stock : (product.stock || 0);
             const vPrice = cmb.price || (getProductCurrentPrice ? getProductCurrentPrice(product) : product.price);
-            const vImg = cmb.image || product.image || '';
+            const vImg = resolveOnlineProductImage(product, cmb);
             html += `
-                <div onclick="window.chooseVariantForOnlineCart('combo', ${idx})" style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: #fff; border: 1px solid #E8CCB2; border-radius: 8px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='#9C7156'" onmouseout="this.style.borderColor='#E8CCB2'">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        ${vImg ? `<img src="${vImg}" style="width: 32px; height: 32px; object-fit: cover; border-radius: 4px;">` : '<i class="ti ti-gift"></i>'}
-                        <span style="font-weight: 600; font-size: 0.86rem; color: #2B2928;">${escapeHTML(cmb.name)}</span>
+                <div onclick="window.chooseVariantForOnlineCart('combo', ${idx})" style="display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; background: #fff; border: 1px solid #ECECF2; border-radius: 10px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='#5030E5'; this.style.background='#FAF9FF'" onmouseout="this.style.borderColor='#ECECF2'; this.style.background='#fff'">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <img src="${vImg}" onerror="this.src='../Asset/images/logo.webp'" style="width: 38px; height: 38px; object-fit: cover; border-radius: 8px; border: 1px solid #ECECF2;">
+                        <span style="font-weight: 600; font-size: 0.86rem; color: #0D062D;">${escapeHTML(cmb.name)}</span>
                     </div>
                     <div style="text-align: right;">
-                        <div style="font-weight: 700; color: #9C7156; font-size: 0.86rem;">${formatVND(vPrice)} đ</div>
-                        <div style="font-size: 0.72rem; color: #6E665D;">Kho: ${vStock}</div>
+                        <div style="font-weight: 700; color: #5030E5; font-size: 0.88rem;">${formatVND(vPrice)} đ</div>
+                        <div style="font-size: 0.72rem; color: #787486;">Kho: ${vStock}</div>
                     </div>
                 </div>
             `;
@@ -11640,7 +12717,9 @@ window.chooseVariantForOnlineCart = function (type, idx) {
             type: type,
             name: variantObj.name,
             price: variantObj.price,
-            image: variantObj.image
+            image: resolveOnlineProductImage(product, variantObj),
+            imageUrl: variantObj.imageUrl,
+            thumbUrl: variantObj.thumbUrl
         });
     }
     window.closeOnlineVariantModal();
@@ -11679,33 +12758,33 @@ window.renderOnlineOrderCartTable = function () {
     let html = '';
     window.onlineOrderCart.forEach((item, idx) => {
         const lineTotal = (item.price || 0) * (item.quantity || 1);
-        const img = item.image || '../Asset/img/default-pottery.jpg';
+        const img = item.image || '../Asset/images/logo.webp';
         html += `
-            <tr style="border-bottom: 1px solid #f1f5f9;">
-                <td style="padding: 8px 10px; vertical-align: middle;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <img src="${img}" style="width: 36px; height: 36px; object-fit: cover; border-radius: 4px; border: 1px solid #E8CCB2;">
+            <tr style="border-bottom: 1px solid #F2F2F6;">
+                <td style="padding: 10px 12px; vertical-align: middle;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <img src="${img}" onerror="this.src='../Asset/images/logo.webp'" style="width: 40px; height: 40px; object-fit: cover; border-radius: 8px; border: 1px solid #ECECF2; flex-shrink: 0; background: #F5F5F7;">
                         <div>
-                            <div style="font-weight: 600; color: #2B2928;">${escapeHTML(item.name)}</div>
-                            ${item.variantText ? `<span style="font-size: 0.72rem; color: #9C7156; background: #FAF7F2; border: 1px solid #E8CCB2; border-radius: 4px; padding: 1px 6px;">${escapeHTML(item.variantText)}</span>` : ''}
+                            <div style="font-weight: 600; color: #0D062D; line-height: 1.3;">${escapeHTML(item.name)}</div>
+                            ${item.variantText ? `<span style="display: inline-block; margin-top: 3px; font-size: 0.72rem; color: #5030E5; background: rgba(80,48,229,0.08); border: 1px solid rgba(80,48,229,0.18); border-radius: 5px; padding: 1px 7px; font-weight: 600;">${escapeHTML(item.variantText)}</span>` : ''}
                         </div>
                     </div>
                 </td>
-                <td style="padding: 8px 10px; text-align: center; vertical-align: middle;">
-                    <div style="display: inline-flex; align-items: center; border: 1px solid #E8CCB2; border-radius: 6px; overflow: hidden; background: #fff;">
-                        <button type="button" style="width: 26px; height: 26px; border: none; background: #FAF8F5; cursor: pointer; font-weight: bold; color: #2B2928;" onclick="window.updateOnlineItemQty(${idx}, -1)">-</button>
-                        <input type="number" value="${item.quantity}" min="1" style="width: 40px; height: 26px; border: none; text-align: center; font-weight: 600; font-size: 0.85rem;" onchange="window.changeOnlineItemQty(${idx}, this.value)">
-                        <button type="button" style="width: 26px; height: 26px; border: none; background: #FAF8F5; cursor: pointer; font-weight: bold; color: #2B2928;" onclick="window.updateOnlineItemQty(${idx}, 1)">+</button>
+                <td style="padding: 10px 8px; text-align: center; vertical-align: middle;">
+                    <div style="display: inline-flex; align-items: center; border: 1px solid #E2E2EA; border-radius: 8px; overflow: hidden; background: #fff;">
+                        <button type="button" style="width: 26px; height: 28px; border: none; background: #F7F7FA; cursor: pointer; font-weight: 700; color: #0D062D;" onclick="window.updateOnlineItemQty(${idx}, -1)">-</button>
+                        <input type="number" value="${item.quantity}" min="1" style="width: 38px; height: 28px; border: none; text-align: center; font-weight: 600; font-size: 0.84rem; color: #0D062D;" onchange="window.changeOnlineItemQty(${idx}, this.value)">
+                        <button type="button" style="width: 26px; height: 28px; border: none; background: #F7F7FA; cursor: pointer; font-weight: 700; color: #0D062D;" onclick="window.updateOnlineItemQty(${idx}, 1)">+</button>
                     </div>
                 </td>
-                <td style="padding: 8px 10px; text-align: right; vertical-align: middle;">
-                    <input type="number" value="${item.price}" style="width: 85px; height: 26px; border: 1px solid #E8CCB2; border-radius: 4px; text-align: right; padding: 0 4px; font-size: 0.82rem; font-weight: 600; color: #9C7156;" onchange="window.changeOnlineItemPrice(${idx}, this.value)">
+                <td style="padding: 10px 8px; text-align: right; vertical-align: middle;">
+                    <input type="text" inputmode="numeric" value="${formatVND(item.price || 0)}" style="width: 92px; height: 30px; border: 1px solid #E2E2EA; border-radius: 6px; text-align: right; padding: 0 8px; font-size: 0.84rem; font-weight: 600; color: #5030E5; font-variant-numeric: tabular-nums; background: #FAFAFC;" oninput="window.formatVndInputLive(this)" onchange="window.changeOnlineItemPrice(${idx}, this.value)">
                 </td>
-                <td style="padding: 8px 10px; text-align: right; vertical-align: middle; font-weight: 700; color: #2B2928;">
+                <td style="padding: 10px 10px; text-align: right; vertical-align: middle; font-weight: 700; color: #0D062D; white-space: nowrap; font-variant-numeric: tabular-nums;">
                     ${formatVND(lineTotal)} đ
                 </td>
-                <td style="padding: 8px 8px; text-align: center; vertical-align: middle;">
-                    <button type="button" style="border: none; background: none; color: #dc2626; cursor: pointer; font-size: 0.9rem;" onclick="window.removeOnlineItem(${idx})" title="Xóa món"><i class="ti ti-trash"></i></button>
+                <td style="padding: 10px 8px; text-align: center; vertical-align: middle;">
+                    <button type="button" style="border: none; background: none; color: #D8727D; cursor: pointer; font-size: 0.95rem;" onclick="window.removeOnlineItem(${idx})" title="Xóa món"><i class="ti ti-trash"></i></button>
                 </td>
             </tr>
         `;
@@ -11733,7 +12812,8 @@ window.changeOnlineItemQty = function (idx, val) {
 
 window.changeOnlineItemPrice = function (idx, val) {
     if (!window.onlineOrderCart[idx]) return;
-    let p = parseFloat(val) || 0;
+    const rawDigits = String(val || '').replace(/[^\d]/g, '');
+    let p = parseInt(rawDigits, 10) || 0;
     if (p < 0) p = 0;
     window.onlineOrderCart[idx].price = p;
     window.renderOnlineOrderCartTable();
@@ -12331,6 +13411,12 @@ window.renderRentalOrdersFiltered = function () {
 
     renderRentalOrderRows(pageOrders, orderListTable);
 
+    // Đồng bộ Kanban Board chuẩn Figma cho Đơn thuê đồ Decor
+    window._lastFilteredRentals = filtered;
+    if (typeof window.renderRentalOrdersKanban === 'function') {
+        window.renderRentalOrdersKanban(filtered);
+    }
+
     if (pageInfo) pageInfo.innerText = `${window.currentRentalOrderPage} / ${totalPages}`;
     if (countInfo) countInfo.innerText = filtered.length > 0 ? `${startIndex + 1} - ${endIndex} trong ${filtered.length} đơn thuê` : '0 đơn thuê';
 
@@ -12338,6 +13424,651 @@ window.renderRentalOrdersFiltered = function () {
     if (firstBtn) firstBtn.disabled = window.currentRentalOrderPage <= 1;
     if (nextBtn) nextBtn.disabled = window.currentRentalOrderPage >= totalPages;
     if (lastBtn) lastBtn.disabled = window.currentRentalOrderPage >= totalPages;
+};
+
+// --- Figma Kanban Board & View Switcher cho Đơn thuê đồ Decor ---
+window.currentRentalViewMode = localStorage.getItem('tng_rental_view_mode') || 'kanban';
+
+window.ensureRentalViewSwitcherUI = function () {
+    const rentalSec = document.getElementById('rental-order-section');
+    if (!rentalSec) return;
+    const mainPanel = rentalSec.querySelector('.kiot-product-main');
+    const tableScroll = rentalSec.querySelector('.kiot-table-scroll-container');
+    if (!mainPanel || !tableScroll) return;
+
+    // Chuyển nút "+ Tạo mới đơn thuê" sang mở Modal tạo đơn thuê ngay trong Dashboard thay vì nhảy ra trang decor
+    const createRentalLink = rentalSec.querySelector('a[href*="trang-tri-su-kien"]');
+    if (createRentalLink && !createRentalLink.dataset.modalBound) {
+        createRentalLink.dataset.modalBound = '1';
+        createRentalLink.removeAttribute('target');
+        createRentalLink.setAttribute('href', 'javascript:void(0)');
+        createRentalLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            window.openCreateRentalOrderModal();
+        });
+    }
+
+    if (!document.getElementById('rental-kanban-board')) {
+        const boardEl = document.createElement('div');
+        boardEl.id = 'rental-kanban-board';
+        boardEl.className = 'pm-kanban-board';
+        boardEl.style.display = 'none';
+        mainPanel.insertBefore(boardEl, tableScroll);
+    }
+
+    if (!document.getElementById('btn-rental-view-kanban')) {
+        const toolbar = rentalSec.querySelector('.kiot-table-toolbar');
+        const actions = toolbar?.querySelector('.toolbar-actions') || toolbar;
+        if (actions) {
+            const switcher = document.createElement('div');
+            switcher.className = 'pm-view-switcher';
+            switcher.setAttribute('role', 'group');
+            switcher.setAttribute('aria-label', 'Chế độ xem đơn thuê');
+            switcher.innerHTML = `
+                <button type="button" id="btn-rental-view-kanban" class="pm-view-btn" title="Xem dạng Kanban Board (Figma)" onclick="window.setRentalViewMode('kanban')">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="5" height="14" rx="1.2"></rect>
+                        <rect x="10" y="4" width="5" height="9" rx="1.2"></rect>
+                        <rect x="17" y="4" width="4" height="16" rx="1.2"></rect>
+                    </svg>
+                </button>
+                <button type="button" id="btn-rental-view-table" class="pm-view-btn" title="Xem dạng Bảng danh sách" onclick="window.setRentalViewMode('table')">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="8" y1="6" x2="21" y2="6"></line>
+                        <line x1="8" y1="12" x2="21" y2="12"></line>
+                        <line x1="8" y1="18" x2="21" y2="18"></line>
+                        <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                        <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                        <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                    </svg>
+                </button>
+            `;
+            actions.appendChild(switcher);
+        }
+    }
+};
+
+window.setRentalViewMode = function (mode) {
+    window.ensureRentalViewSwitcherUI();
+    window.currentRentalViewMode = mode === 'table' ? 'table' : 'kanban';
+    localStorage.setItem('tng_rental_view_mode', window.currentRentalViewMode);
+
+    const rentalSec = document.getElementById('rental-order-section');
+    const boardEl = document.getElementById('rental-kanban-board');
+    const tableScroll = rentalSec?.querySelector('.kiot-table-scroll-container');
+    const pagBar = rentalSec?.querySelector('.kiot-pagination-bar');
+    const btnKanban = document.getElementById('btn-rental-view-kanban');
+    const btnTable = document.getElementById('btn-rental-view-table');
+
+    if (window.currentRentalViewMode === 'kanban') {
+        if (boardEl) boardEl.style.display = 'grid';
+        if (tableScroll) tableScroll.style.display = 'none';
+        if (pagBar) pagBar.style.display = 'none';
+        if (btnKanban) btnKanban.classList.add('active');
+        if (btnTable) btnTable.classList.remove('active');
+        if (window._lastFilteredRentals) window.renderRentalOrdersKanban(window._lastFilteredRentals);
+    } else {
+        if (boardEl) boardEl.style.display = 'none';
+        if (tableScroll) tableScroll.style.display = 'block';
+        if (pagBar) pagBar.style.display = 'flex';
+        if (btnKanban) btnKanban.classList.remove('active');
+        if (btnTable) btnTable.classList.add('active');
+    }
+};
+
+window.openRentalFromKanban = function (orderId) {
+    window.setRentalViewMode('table');
+    const list = window._lastFilteredRentals || [];
+    const idx = list.findIndex(o => o.id === orderId);
+    if (idx >= 0) {
+        const pageSize = window.currentRentalOrderPageSize || 15;
+        const targetPage = Math.floor(idx / pageSize) + 1;
+        if (window.currentRentalOrderPage !== targetPage) {
+            window.currentRentalOrderPage = targetPage;
+            window.renderRentalOrdersFiltered();
+        }
+    }
+    setTimeout(() => {
+        if (typeof window.toggleRentalQuickView === 'function') {
+            window.toggleRentalQuickView(orderId);
+        }
+        const row = document.querySelector(`tr.rental-order-row[data-rental-id="${orderId}"]`);
+        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+};
+
+window.renderRentalOrdersKanban = function (ordersList) {
+    window.ensureRentalViewSwitcherUI();
+    const rentalSec = document.getElementById('rental-order-section');
+    const board = document.getElementById('rental-kanban-board');
+    const tableScroll = rentalSec?.querySelector('.kiot-table-scroll-container');
+    const pagBar = rentalSec?.querySelector('.kiot-pagination-bar');
+    const btnKanban = document.getElementById('btn-rental-view-kanban');
+    const btnTable = document.getElementById('btn-rental-view-table');
+    if (!board) return;
+
+    if (window.currentRentalViewMode === 'table') {
+        board.style.display = 'none';
+        if (tableScroll) tableScroll.style.display = 'block';
+        if (pagBar) pagBar.style.display = 'flex';
+        if (btnKanban) btnKanban.classList.remove('active');
+        if (btnTable) btnTable.classList.add('active');
+        return;
+    }
+
+    board.style.display = 'grid';
+    if (tableScroll) tableScroll.style.display = 'none';
+    if (pagBar) pagBar.style.display = 'none';
+    if (btnKanban) btnKanban.classList.add('active');
+    if (btnTable) btnTable.classList.remove('active');
+
+    const cols = { pending: [], shipping: [], completed: [], cancelled: [] };
+    (ordersList || []).forEach(order => {
+        const st = order.status || 'Yêu cầu mới';
+        if (st === 'Đã hủy' || st === 'Hủy') {
+            cols.cancelled.push(order);
+        } else if (st === 'Đã thu hồi' || st === 'Hoàn thành' || st === 'Đã hoàn thành') {
+            cols.completed.push(order);
+        } else if (st === 'Đã xác nhận' || st === 'Đang setup' || st === 'Đang thuê' || st === 'Đang giao hàng') {
+            cols.shipping.push(order);
+        } else {
+            cols.pending.push(order);
+        }
+    });
+
+    const showCancelled = cols.cancelled.length > 0;
+    board.classList.toggle('has-4-cols', showCancelled);
+
+    const colDefs = [
+        { key: 'pending', title: 'Yêu cầu mới', targetStatus: 'Yêu cầu mới', items: cols.pending },
+        { key: 'shipping', title: 'Đang thuê / Setup', targetStatus: 'Đang setup', items: cols.shipping },
+        { key: 'completed', title: 'Đã thu hồi', targetStatus: 'Đã thu hồi', items: cols.completed }
+    ];
+    if (showCancelled) {
+        colDefs.push({ key: 'cancelled', title: 'Đã hủy', targetStatus: 'Đã hủy', items: cols.cancelled });
+    }
+
+    const esc = (str) => String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const nowMs = Date.now();
+
+    const renderCard = (order, colKey) => {
+        const rInfo = order.rentalInfo || {};
+        const items = Array.isArray(order.items) ? order.items : [];
+        const rentalDays = rInfo.rentalDays || 1;
+        const totalPrice = order.totalAmount || (items.reduce((s, i) => s + ((i.rentalPrice || i.price || 0) * (i.quantity || 1)), 0) * rentalDays);
+        const depositAmt = rInfo.depositAmount || order.deposit || 0;
+        const custName = rInfo.companyName || order.customerName || 'Khách thuê sự kiện';
+        const custPhone = rInfo.phone || order.customerPhone || '';
+        const eventName = rInfo.eventName || rInfo.address || 'Trang trí Sự kiện / Decor';
+
+        const startStr = rInfo.rentalDate ? new Date(rInfo.rentalDate).toLocaleDateString('vi-VN') : 'Chưa rõ';
+        const retDateObj = rInfo.returnDate ? new Date(rInfo.returnDate) : null;
+        const returnStr = retDateObj ? retDateObj.toLocaleDateString('vi-VN') : 'Chưa rõ';
+        const isOverdue = colKey === 'shipping' && retDateObj && retDateObj.getTime() < nowMs;
+
+        const tagHtml = isOverdue
+            ? `<span class="pm-kcard-tag cancelled">Quá hạn trả</span>`
+            : colKey === 'completed'
+                ? `<span class="pm-kcard-tag completed">Đã thu hồi</span>`
+                : colKey === 'cancelled'
+                    ? `<span class="pm-kcard-tag cancelled">Đã hủy</span>`
+                    : `<span class="pm-kcard-tag social">${esc(order.status || 'Yêu cầu mới')}</span>`;
+
+        const actionHtml = colKey === 'pending'
+            ? `<button type="button" class="pm-kcard-action-btn" onclick="event.stopPropagation(); window.updateOrderStatus('${esc(order.id)}', 'Đang setup')">Xác nhận <i class="ti ti-arrow-right"></i></button>`
+            : colKey === 'shipping'
+                ? `<button type="button" class="pm-kcard-action-btn" onclick="event.stopPropagation(); window.updateOrderStatus('${esc(order.id)}', 'Đã thu hồi')">Thu hồi <i class="ti ti-check"></i></button>`
+                : colKey === 'completed'
+                    ? `<span class="pm-kcard-done-pill"><i class="ti ti-check"></i> Hoàn tất</span>`
+                    : `<span class="pm-kcard-tag cancelled">Đã đóng</span>`;
+
+        return `
+            <div class="pm-kanban-card" draggable="true" data-drag-rental-id="${esc(order.id)}" onclick="window.openRentalFromKanban('${esc(order.id)}')">
+                <div class="pm-kcard-top">
+                    ${tagHtml}
+                    <span class="pm-kcard-time">${rentalDays} ngày</span>
+                </div>
+                <h4 class="pm-kcard-title">
+                    <span>#${esc(order.id)}</span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="#787486" style="flex-shrink: 0;">
+                        <circle cx="5" cy="12" r="1.7"></circle>
+                        <circle cx="12" cy="12" r="1.7"></circle>
+                        <circle cx="19" cy="12" r="1.7"></circle>
+                    </svg>
+                </h4>
+                <div class="pm-kcard-customer">
+                    <strong>${esc(custName)}</strong>
+                    <span>${esc(eventName)}</span>
+                    ${custPhone ? `<span><i class="ti ti-phone" style="font-size:0.76rem;"></i> ${esc(custPhone)}</span>` : ''}
+                </div>
+                <div class="pm-rental-dates-row ${isOverdue ? 'is-overdue' : ''}">
+                    <span>Thuê: ${esc(startStr)}</span>
+                    <span>→ Trả: ${esc(returnStr)}</span>
+                </div>
+                <div class="pm-kcard-footer">
+                    <div>
+                        <div class="pm-kcard-price">${formatVND(totalPrice)} đ</div>
+                        <div class="pm-rental-deposit">Cọc: ${formatVND(depositAmt)} đ</div>
+                    </div>
+                    ${actionHtml}
+                </div>
+            </div>
+        `;
+    };
+
+    board.innerHTML = colDefs.map(col => {
+        const cardsHtml = col.items.length > 0
+            ? col.items.slice(0, 40).map(o => renderCard(o, col.key)).join('')
+            : `<div class="pm-kanban-empty">Chưa có đơn thuê nào</div>`;
+
+        return `
+            <div class="pm-kanban-col" data-col="${col.key}" data-target-status="${col.targetStatus}">
+                <div class="pm-kanban-col-header">
+                    <div class="pm-kanban-col-title-wrap">
+                        <span class="pm-kanban-dot"></span>
+                        <h3 class="pm-kanban-col-title">${col.title}</h3>
+                        <span class="pm-kanban-count">${col.items.length}</span>
+                    </div>
+                </div>
+                <div class="pm-kanban-cards">${cardsHtml}</div>
+            </div>
+        `;
+    }).join('');
+
+    board.querySelectorAll('.pm-kanban-card[draggable="true"]').forEach(card => {
+        card.addEventListener('dragstart', (e) => {
+            e.dataTransfer.setData('text/plain', card.getAttribute('data-drag-rental-id'));
+            card.classList.add('is-dragging');
+        });
+        card.addEventListener('dragend', () => {
+            card.classList.remove('is-dragging');
+            board.querySelectorAll('.pm-kanban-col').forEach(c => c.classList.remove('drag-over'));
+        });
+    });
+
+    board.querySelectorAll('.pm-kanban-col').forEach(colEl => {
+        colEl.addEventListener('dragover', (e) => { e.preventDefault(); colEl.classList.add('drag-over'); });
+        colEl.addEventListener('dragleave', () => colEl.classList.remove('drag-over'));
+        colEl.addEventListener('drop', (e) => {
+            e.preventDefault();
+            colEl.classList.remove('drag-over');
+            const oid = e.dataTransfer.getData('text/plain');
+            const newStatus = colEl.getAttribute('data-target-status');
+            if (oid && newStatus && typeof window.updateOrderStatus === 'function') {
+                window.updateOrderStatus(oid, newStatus);
+            }
+        });
+    });
+};
+
+// --- Modal Tạo mới Đơn thuê đồ Decor ngay trong Admin Dashboard ---
+window._newRentalCart = [];
+
+window.ensureCreateRentalModal = function () {
+    let modal = document.getElementById('create-rental-order-modal');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'create-rental-order-modal';
+    modal.className = 'modal';
+    modal.onclick = (e) => { if (e.target === modal) window.closeCreateRentalOrderModal(); };
+    modal.innerHTML = `
+        <div class="modal-content" onclick="event.stopPropagation()" style="width: min(1120px, 95vw); max-width: 1120px; max-height: 92vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: #F5F5F7;">
+            <div style="background: linear-gradient(135deg, #5030E5 0%, #3E22C2 100%); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <div style="width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,0.18); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                        <i class="ti ti-calendar"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.06rem; font-weight: 700; color: #FFFFFF;">Tạo mới đơn thuê đồ Decor</h3>
+                        <div style="font-size: 0.76rem; color: rgba(255,255,255,0.88); margin-top: 2px;">
+                            Mã hợp đồng dự kiến: <strong id="new-rental-code-preview" style="background: rgba(255,255,255,0.18); padding: 1px 8px; border-radius: 6px;">RENT-...</strong>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" onclick="window.closeCreateRentalOrderModal()" style="width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.14); color: #fff; font-size: 1.35rem; line-height: 1; cursor: pointer;">&times;</button>
+            </div>
+
+            <div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 20px 24px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; align-items: start;">
+                    <!-- Cột 1: Thông tin khách thuê & lịch sự kiện -->
+                    <div style="background: #FFFFFF; border: 1px solid #ECECF2; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+                        <h4 style="margin: 0 0 4px 0; font-size: 0.94rem; font-weight: 700; color: #0D062D; padding-bottom: 10px; border-bottom: 1px solid #F2F2F6;">Thông tin khách thuê &amp; Sự kiện</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <div>
+                                <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Tên khách / Công ty <span style="color:#D8727D;">*</span></label>
+                                <input type="text" id="new-rental-company" class="kiot-filter-input" placeholder="Nhập tên khách hoặc đơn vị..." style="width:100%; height:40px;">
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Số điện thoại <span style="color:#D8727D;">*</span></label>
+                                <input type="tel" id="new-rental-phone" class="kiot-filter-input" placeholder="09xxxxxxxx" style="width:100%; height:40px;">
+                            </div>
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Tên sự kiện / Dự án Decor</label>
+                            <input type="text" id="new-rental-event" class="kiot-filter-input" placeholder="VD: Tiệc cưới, Workshop, Setup Showroom..." style="width:100%; height:40px;">
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Địa điểm giao &amp; setup</label>
+                            <input type="text" id="new-rental-address" class="kiot-filter-input" placeholder="Địa chỉ tổ chức sự kiện..." style="width:100%; height:40px;">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 90px; gap: 10px;">
+                            <div>
+                                <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Ngày thuê</label>
+                                <input type="date" id="new-rental-start" class="kiot-filter-input" style="width:100%; height:40px;" onchange="window.recalcNewRentalDays()">
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Ngày trả dự kiến</label>
+                                <input type="date" id="new-rental-end" class="kiot-filter-input" style="width:100%; height:40px;" onchange="window.recalcNewRentalDays()">
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Số ngày</label>
+                                <input type="number" id="new-rental-days" class="kiot-filter-input" min="1" value="1" style="width:100%; height:40px; text-align:center;" oninput="window.recalcNewRentalTotals()">
+                            </div>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                            <div>
+                                <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Trạng thái</label>
+                                <select id="new-rental-status" class="kiot-filter-select" style="width:100%; height:40px;">
+                                    <option value="Yêu cầu mới" selected>Yêu cầu mới</option>
+                                    <option value="Đã xác nhận">Đã xác nhận</option>
+                                    <option value="Đang setup">Đang setup</option>
+                                    <option value="Đã thu hồi">Đã thu hồi</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Thanh toán</label>
+                                <select id="new-rental-payment" class="kiot-filter-select" style="width:100%; height:40px;">
+                                    <option value="Chuyển khoản" selected>Chuyển khoản</option>
+                                    <option value="Tiền mặt">Tiền mặt</option>
+                                    <option value="COD">Thanh toán sau</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Tiền cọc (VNĐ)</label>
+                                <input type="text" inputmode="numeric" id="new-rental-deposit" class="kiot-filter-input" value="0" style="width:100%; height:40px; text-align:right; font-weight:600;" oninput="window.formatVndInputLive(this); window.recalcNewRentalTotals()">
+                            </div>
+                        </div>
+                        <div>
+                            <label style="display:block; font-size:0.78rem; font-weight:600; color:#787486; margin-bottom:5px;">Ghi chú hợp đồng</label>
+                            <textarea id="new-rental-note" class="kiot-filter-input" rows="2" placeholder="Yêu cầu setup, thời gian giao nhận, lưu ý vỡ hỏng..." style="width:100%;"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Cột 2: Chọn sản phẩm đồ Decor cho thuê -->
+                    <div style="background: #FFFFFF; border: 1px solid #ECECF2; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+                        <h4 style="margin: 0 0 4px 0; font-size: 0.94rem; font-weight: 700; color: #0D062D; padding-bottom: 10px; border-bottom: 1px solid #F2F2F6;">Danh sách đồ Decor cho thuê</h4>
+                        <div style="position: relative;">
+                            <input type="text" id="new-rental-prod-search" class="kiot-filter-input" placeholder="Tìm sản phẩm gốm / decor theo tên hoặc mã SP..." autocomplete="off" style="width:100%; height:40px;" oninput="window.searchNewRentalProducts(this.value)">
+                            <div id="new-rental-prod-dropdown" style="display:none; position:absolute; top:calc(100% + 6px); left:0; right:0; max-height:240px; overflow-y:auto; background:#fff; border:1px solid #ECECF2; border-radius:12px; box-shadow:0 14px 36px rgba(13,6,45,0.14); z-index:9999; padding:6px;"></div>
+                        </div>
+
+                        <div style="border: 1px solid #ECECF2; border-radius: 12px; overflow: hidden; max-height: 245px; overflow-y: auto;">
+                            <table style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+                                <thead>
+                                    <tr style="background:#FAFAFC; color:#787486; border-bottom:1px solid #ECECF2;">
+                                        <th style="padding:9px 10px; text-align:left;">Sản phẩm</th>
+                                        <th style="padding:9px 6px; text-align:center; width:90px;">SL</th>
+                                        <th style="padding:9px 8px; text-align:right; width:100px;">Giá thuê/ngày</th>
+                                        <th style="padding:9px 6px; text-align:center; width:34px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="new-rental-items-tbody"></tbody>
+                            </table>
+                        </div>
+
+                        <div style="background: #FAF9FF; border: 1px solid rgba(80,48,229,0.16); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 7px; font-size: 0.85rem; font-variant-numeric: tabular-nums;">
+                            <div style="display:flex; justify-content:space-between; color:#787486;">
+                                <span>Tổng giá thuê / ngày</span>
+                                <strong id="new-rental-daily-sum" style="color:#0D062D;">0 đ</strong>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; color:#787486;">
+                                <span>Số ngày thuê</span>
+                                <strong id="new-rental-days-display" style="color:#0D062D;">1 ngày</strong>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; color:#787486;">
+                                <span>Tiền cọc giữ đồ</span>
+                                <strong id="new-rental-deposit-display" style="color:#D58D49;">0 đ</strong>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; margin-top:4px; border-top:1px dashed rgba(80,48,229,0.24);">
+                                <strong style="color:#0D062D; font-size:0.94rem;">Tổng tiền thuê</strong>
+                                <strong id="new-rental-grand-total" style="color:#5030E5; font-size:1.3rem;">0 đ</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="background:#FFFFFF; border-top:1px solid #ECECF2; padding:14px 24px; display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-shrink:0;">
+                <button type="button" class="kiot-btn-outline" style="height:40px; padding:0 18px;" onclick="window.closeCreateRentalOrderModal()">Bỏ qua</button>
+                <button type="button" class="kiot-btn-primary" style="height:40px; padding:0 22px;" onclick="window.submitCreateRentalOrder()">
+                    <i class="ti ti-check"></i> Hoàn tất tạo đơn thuê
+                </button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    return modal;
+};
+
+window.openCreateRentalOrderModal = function () {
+    const modal = window.ensureCreateRentalModal();
+    window._newRentalCart = [];
+    const now = new Date();
+    const code = `RENT-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    window._currentNewRentalCode = code;
+
+    const elCode = document.getElementById('new-rental-code-preview');
+    if (elCode) elCode.innerText = code;
+
+    ['new-rental-company', 'new-rental-phone', 'new-rental-event', 'new-rental-address', 'new-rental-note', 'new-rental-prod-search'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    const todayIso = now.toISOString().split('T')[0];
+    const startEl = document.getElementById('new-rental-start');
+    const endEl = document.getElementById('new-rental-end');
+    const daysEl = document.getElementById('new-rental-days');
+    const depEl = document.getElementById('new-rental-deposit');
+    if (startEl) startEl.value = todayIso;
+    if (endEl) endEl.value = todayIso;
+    if (daysEl) daysEl.value = '1';
+    if (depEl) depEl.value = '0';
+
+    window.renderNewRentalCart();
+    modal.style.display = 'flex';
+    modal.classList.add('active');
+};
+
+window.closeCreateRentalOrderModal = function () {
+    const modal = document.getElementById('create-rental-order-modal');
+    if (modal) {
+        modal.style.display = 'none';
+        modal.classList.remove('active');
+    }
+};
+
+window.recalcNewRentalDays = function () {
+    const s = document.getElementById('new-rental-start')?.value;
+    const e = document.getElementById('new-rental-end')?.value;
+    const daysEl = document.getElementById('new-rental-days');
+    if (s && e && daysEl) {
+        const diff = Math.round((new Date(e) - new Date(s)) / (1000 * 60 * 60 * 24)) + 1;
+        daysEl.value = String(Math.max(1, diff));
+    }
+    window.recalcNewRentalTotals();
+};
+
+window.searchNewRentalProducts = function (query) {
+    const dd = document.getElementById('new-rental-prod-dropdown');
+    if (!dd) return;
+    const q = (query || '').trim().toLowerCase();
+    if (!q) { dd.style.display = 'none'; return; }
+    const pool = (typeof posProductsLocal !== 'undefined' && posProductsLocal.length > 0) ? posProductsLocal : (allProductsCache || []);
+    const matches = pool.filter(p => (p.name || '').toLowerCase().includes(q) || String(p.id || '').toLowerCase().includes(q)).slice(0, 10);
+    if (matches.length === 0) {
+        dd.innerHTML = '<div style="padding:12px; text-align:center; color:#787486; font-size:0.82rem;">Không tìm thấy sản phẩm</div>';
+    } else {
+        dd.innerHTML = matches.map(p => {
+            const img = resolveOnlineProductImage(p);
+            const rPrice = Number(p.rentalPrice) > 0 ? Number(p.rentalPrice) : Math.round((Number(p.price) || 0) * 0.3);
+            return `
+                <div onclick="window.addProductToNewRentalCart('${String(p.id).replace(/'/g, "\\'")}')" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border-radius:8px; cursor:pointer;" onmouseover="this.style.background='#FAF9FF'" onmouseout="this.style.background='transparent'">
+                    <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+                        <img src="${img}" onerror="this.src='../Asset/images/logo.webp'" style="width:34px; height:34px; object-fit:cover; border-radius:7px; border:1px solid #ECECF2;">
+                        <div style="min-width:0;">
+                            <div style="font-size:0.83rem; font-weight:600; color:#0D062D; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHTML(p.name)}</div>
+                            <div style="font-size:0.72rem; color:#787486;">${escapeHTML(p.id)} · Tồn: ${p.stock || 0}</div>
+                        </div>
+                    </div>
+                    <strong style="font-size:0.82rem; color:#5030E5; white-space:nowrap;">${formatVND(rPrice)} đ/ngày</strong>
+                </div>
+            `;
+        }).join('');
+    }
+    dd.style.display = 'block';
+};
+
+window.addProductToNewRentalCart = function (productId) {
+    const pool = (typeof posProductsLocal !== 'undefined' && posProductsLocal.length > 0) ? posProductsLocal : (allProductsCache || []);
+    const p = pool.find(x => String(x.id) === String(productId));
+    if (!p) return;
+    const exist = window._newRentalCart.find(i => i.id === p.id);
+    if (exist) {
+        exist.quantity += 1;
+    } else {
+        const rPrice = Number(p.rentalPrice) > 0 ? Number(p.rentalPrice) : Math.round((Number(p.price) || 0) * 0.3);
+        window._newRentalCart.push({
+            id: p.id,
+            name: p.name,
+            image: resolveOnlineProductImage(p),
+            rentalPrice: rPrice,
+            price: rPrice,
+            quantity: 1
+        });
+    }
+    const dd = document.getElementById('new-rental-prod-dropdown');
+    const inp = document.getElementById('new-rental-prod-search');
+    if (dd) dd.style.display = 'none';
+    if (inp) inp.value = '';
+    window.renderNewRentalCart();
+};
+
+window.renderNewRentalCart = function () {
+    const tbody = document.getElementById('new-rental-items-tbody');
+    if (!tbody) return;
+    if (window._newRentalCart.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:26px; color:#787486;">Chưa chọn món đồ decor nào.</td></tr>';
+    } else {
+        tbody.innerHTML = window._newRentalCart.map((it, idx) => `
+            <tr style="border-bottom:1px solid #F2F2F6;">
+                <td style="padding:8px 10px;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <img src="${it.image}" onerror="this.src='../Asset/images/logo.webp'" style="width:34px; height:34px; object-fit:cover; border-radius:7px; border:1px solid #ECECF2;">
+                        <span style="font-weight:600; color:#0D062D;">${escapeHTML(it.name)}</span>
+                    </div>
+                </td>
+                <td style="padding:8px 6px; text-align:center;">
+                    <div style="display:inline-flex; align-items:center; border:1px solid #E2E2EA; border-radius:999px; overflow:hidden;">
+                        <button type="button" style="width:24px; height:26px; border:none; background:#F7F7FA; cursor:pointer; font-weight:700;" onclick="window._newRentalCart[${idx}].quantity=Math.max(1,window._newRentalCart[${idx}].quantity-1); window.renderNewRentalCart();">−</button>
+                        <span style="min-width:24px; text-align:center; font-weight:600;">${it.quantity}</span>
+                        <button type="button" style="width:24px; height:26px; border:none; background:#F7F7FA; cursor:pointer; font-weight:700;" onclick="window._newRentalCart[${idx}].quantity+=1; window.renderNewRentalCart();">+</button>
+                    </div>
+                </td>
+                <td style="padding:8px 6px; text-align:right;">
+                    <input type="text" inputmode="numeric" value="${formatVND(it.rentalPrice)}" style="width:88px; height:30px; text-align:right; font-weight:600; color:#5030E5; border:1px solid #E2E2EA; border-radius:999px; padding:0 10px;" oninput="window.formatVndInputLive(this)" onchange="window._newRentalCart[${idx}].rentalPrice=parseInt(String(this.value).replace(/[^\\d]/g,''),10)||0; window._newRentalCart[${idx}].price=window._newRentalCart[${idx}].rentalPrice; window.recalcNewRentalTotals();">
+                </td>
+                <td style="padding:8px 6px; text-align:center;">
+                    <button type="button" style="border:none; background:none; color:#D8727D; cursor:pointer;" onclick="window._newRentalCart.splice(${idx},1); window.renderNewRentalCart();"><i class="ti ti-trash"></i></button>
+                </td>
+            </tr>
+        `).join('');
+    }
+    window.recalcNewRentalTotals();
+};
+
+window.recalcNewRentalTotals = function () {
+    const days = Math.max(1, parseInt(document.getElementById('new-rental-days')?.value, 10) || 1);
+    const depositRaw = String(document.getElementById('new-rental-deposit')?.value || '0').replace(/[^\d]/g, '');
+    const deposit = parseInt(depositRaw, 10) || 0;
+    const dailySum = window._newRentalCart.reduce((s, i) => s + ((Number(i.rentalPrice) || 0) * (Number(i.quantity) || 1)), 0);
+    const grandTotal = dailySum * days;
+
+    const elDaily = document.getElementById('new-rental-daily-sum');
+    const elDays = document.getElementById('new-rental-days-display');
+    const elDep = document.getElementById('new-rental-deposit-display');
+    const elGrand = document.getElementById('new-rental-grand-total');
+    if (elDaily) elDaily.innerText = `${formatVND(dailySum)} đ`;
+    if (elDays) elDays.innerText = `${days} ngày`;
+    if (elDep) elDep.innerText = `${formatVND(deposit)} đ`;
+    if (elGrand) elGrand.innerText = `${formatVND(grandTotal)} đ`;
+};
+
+window.submitCreateRentalOrder = async function () {
+    const companyName = document.getElementById('new-rental-company')?.value.trim() || '';
+    const phone = document.getElementById('new-rental-phone')?.value.trim() || '';
+    const eventName = document.getElementById('new-rental-event')?.value.trim() || 'Trang trí Sự kiện / Decor';
+    const address = document.getElementById('new-rental-address')?.value.trim() || '';
+    const rentalDate = document.getElementById('new-rental-start')?.value || '';
+    const returnDate = document.getElementById('new-rental-end')?.value || '';
+    const rentalDays = Math.max(1, parseInt(document.getElementById('new-rental-days')?.value, 10) || 1);
+    const status = document.getElementById('new-rental-status')?.value || 'Yêu cầu mới';
+    const paymentMethod = document.getElementById('new-rental-payment')?.value || 'Chuyển khoản';
+    const depositRaw = String(document.getElementById('new-rental-deposit')?.value || '0').replace(/[^\d]/g, '');
+    const depositAmount = parseInt(depositRaw, 10) || 0;
+    const note = document.getElementById('new-rental-note')?.value.trim() || '';
+
+    if (!companyName || !phone) {
+        showToast("Vui lòng nhập Tên khách/Công ty và Số điện thoại!", "error");
+        return;
+    }
+
+    const dailySum = window._newRentalCart.reduce((s, i) => s + ((Number(i.rentalPrice) || 0) * (Number(i.quantity) || 1)), 0);
+    const totalAmount = dailySum * rentalDays;
+    const orderId = window._currentNewRentalCode || ('RENT-' + Date.now());
+
+    const payload = {
+        id: orderId,
+        orderCode: orderId,
+        orderType: 'rental',
+        source: 'admin_rental',
+        channel: 'Decor / Sự kiện',
+        customerName: companyName,
+        customerPhone: phone,
+        userId: 'guest_rental',
+        status,
+        paymentMethod,
+        note,
+        items: window._newRentalCart,
+        totalAmount,
+        deposit: depositAmount,
+        rentalInfo: {
+            companyName,
+            phone,
+            eventName,
+            address,
+            rentalDate,
+            returnDate,
+            rentalDays,
+            depositAmount,
+            totalPrice: totalAmount
+        },
+        createdAt: serverTimestamp(),
+        orderDate: serverTimestamp()
+    };
+
+    try {
+        await setDoc(doc(db, 'orders', orderId), payload);
+        if (Array.isArray(allOrdersCache)) {
+            allOrdersCache.unshift({ ...payload, createdAt: new Date(), orderDate: new Date() });
+        }
+        window.closeCreateRentalOrderModal();
+        if (typeof window.renderRentalOrdersFiltered === 'function') window.renderRentalOrdersFiltered();
+        showToast(`Đã tạo đơn thuê #${orderId} thành công!`);
+    } catch (err) {
+        console.error("Lỗi tạo đơn thuê:", err);
+        showToast("Lỗi tạo đơn thuê: " + err.message, "error");
+    }
 };
 
 function renderRentalOrderRows(ordersList, tableElement) {
@@ -14604,6 +16335,7 @@ window.toggleUserQuickView = function (userId, event) {
                         <button type="button" class="qv-btn-text red" onclick="event.stopPropagation(); window.deleteUser('${userId}')"><i class="ti ti-trash"></i> Xóa khách hàng</button>
                     </div>
                     <div class="right-actions" style="display: flex; align-items: center; gap: 10px;">
+                        <button type="button" class="kiot-btn-outline" style="border-color: #0066cc; color: #0066cc; display: inline-flex; align-items: center; gap: 5px;" onclick="event.stopPropagation(); window.viewUserOrders('${userId}')"><i class="ti ti-shopping-bag"></i> Xem đơn hàng (${orderCount})</button>
                         <button type="button" class="kiot-btn-primary" onclick="event.stopPropagation(); window.viewAdminUserDetail('${userId}')"><i class="ti ti-pencil"></i> Chỉnh sửa hồ sơ</button>
                     </div>
                 </div>
@@ -16827,34 +18559,159 @@ window.posOpenVariantModal = async (productIdOrIndex, cartIndex = -1) => {
             }
         }
 
-        // Active combo / color / pattern selection highlight
-        if (selectedPOSComboVariant && comboList) {
-            const comboCard = Array.from(comboList.querySelectorAll('.pos-combo-card')).find(c => decodeURIComponent(c.getAttribute('data-variant-name') || '') === selectedPOSComboVariant);
-            if (comboCard) window.posOnComboCardClick(comboCard);
-        } else if (comboVariants.length > 0 && comboList) {
-            const firstComboCard = comboList.querySelector('.pos-combo-card');
-            if (firstComboCard) window.posOnComboCardClick(firstComboCard);
-        }
+        // Kích hoạt chế độ Chọn nhiều biến thể + Số lượng khi thêm mới (actualCartIndex === -1)
+        const isMultiMode = actualCartIndex < 0;
+        window._posMultiVariantQty = {};
 
-        if (selectedPOSColor && colorList) {
-            const colCard = Array.from(colorList.querySelectorAll('.pos-color-card')).find(c => decodeURIComponent(c.getAttribute('data-variant-name') || '') === selectedPOSColor);
-            if (colCard) window.posOnColorCardClick(colCard);
-        } else if (colorVariants.length > 0 && colorList) {
-            const firstColCard = colorList.querySelector('.pos-color-card');
-            if (firstColCard) window.posOnColorCardClick(firstColCard);
-        }
+        const updateMultiSummaryUI = () => {
+            const confirmBtnEl = document.getElementById('pos-btn-confirm-variant');
+            if (!confirmBtnEl) return;
+            const footerRow = confirmBtnEl.parentElement;
+            let summaryEl = document.getElementById('pos-variant-multi-summary');
+            if (isMultiMode && footerRow && !summaryEl) {
+                summaryEl = document.createElement('div');
+                summaryEl.id = 'pos-variant-multi-summary';
+                footerRow.insertBefore(summaryEl, footerRow.firstChild);
+            }
 
-        if (selectedPOSPattern && patternList) {
-            const patCard = Array.from(patternList.querySelectorAll('.pos-pattern-card')).find(c => decodeURIComponent(c.getAttribute('data-variant-name') || '') === selectedPOSPattern);
-            if (patCard) window.posOnPatternCardClick(patCard);
-        } else if (availablePatterns.length > 0 && patternList) {
-            const firstPatCard = patternList.querySelector('.pos-pattern-card');
-            if (firstPatCard) window.posOnPatternCardClick(firstPatCard);
+            if (!isMultiMode) {
+                if (summaryEl) summaryEl.style.display = 'none';
+                confirmBtnEl.innerText = 'Cập nhật biến thể';
+                return;
+            }
+
+            const entries = Object.values(window._posMultiVariantQty).filter(x => x.qty > 0);
+            const totalTypes = entries.length;
+            const totalQty = entries.reduce((s, x) => s + x.qty, 0);
+            const totalAmt = entries.reduce((s, x) => s + (x.qty * (Number(x.price) || 0)), 0);
+
+            if (summaryEl) {
+                summaryEl.style.display = 'flex';
+                summaryEl.innerHTML = totalQty > 0
+                    ? `<span>Đã chọn: <strong>${totalTypes}</strong> mẫu (<strong>${totalQty}</strong> SP)</span><span>•</span><span>Tạm tính: <strong>${typeof formatVND === 'function' ? formatVND(totalAmt) : totalAmt} đ</strong></span>`
+                    : `<span>Bấm vào các mẫu để chọn nhiều biến thể &amp; tăng số lượng</span>`;
+            }
+            confirmBtnEl.innerText = totalQty > 0 ? `Thêm vào đơn hàng (${totalQty})` : 'Thêm vào đơn hàng';
+        };
+
+        const attachMultiPickerToCards = (containerEl, typeKey) => {
+            if (!containerEl || !isMultiMode) return;
+            containerEl.querySelectorAll('.pos-variant-card').forEach(card => {
+                const vName = decodeURIComponent(card.getAttribute('data-variant-name') || '');
+                const vImg = decodeURIComponent(card.getAttribute('data-variant-img') || '') || p.imageUrl || p.thumbUrl || '';
+                const vPrice = parseFloat(card.getAttribute('data-variant-price') || 0) || currentPrice;
+                const mapKey = `${typeKey}::${vName}`;
+
+                // Bỏ check badge đơn cũ, thêm bộ tăng giảm số lượng (- qty +)
+                const oldChk = card.querySelector('.sel-check-badge');
+                if (oldChk) oldChk.style.display = 'none';
+
+                let stepper = card.querySelector('.pos-vqty-stepper');
+                if (!stepper) {
+                    stepper = document.createElement('div');
+                    stepper.className = 'pos-vqty-stepper';
+                    stepper.innerHTML = `
+                        <button type="button" class="pos-vqty-btn pos-vqty-dec" title="Giảm">−</button>
+                        <span class="pos-vqty-num">0</span>
+                        <button type="button" class="pos-vqty-btn pos-vqty-inc" title="Tăng">+</button>
+                    `;
+                    card.appendChild(stepper);
+                }
+
+                const numEl = stepper.querySelector('.pos-vqty-num');
+                const setCardQty = (nextQty) => {
+                    const q = Math.max(0, nextQty);
+                    if (q === 0) {
+                        delete window._posMultiVariantQty[mapKey];
+                        card.classList.remove('is-multi-selected');
+                    } else {
+                        window._posMultiVariantQty[mapKey] = { type: typeKey, name: vName, img: vImg, price: vPrice, qty: q };
+                        card.classList.add('is-multi-selected');
+                        if (imgEl && vImg && vImg !== 'undefined') imgEl.src = vImg;
+                        if (priceEl && vPrice > 0) priceEl.innerText = typeof formatVND === 'function' ? formatVND(vPrice) : (vPrice + 'đ');
+                    }
+                    if (numEl) numEl.innerText = String(q);
+                    updateMultiSummaryUI();
+                };
+
+                stepper.querySelector('.pos-vqty-dec').onclick = (e) => {
+                    e.stopPropagation();
+                    const cur = window._posMultiVariantQty[mapKey]?.qty || 0;
+                    setCardQty(cur - 1);
+                };
+                stepper.querySelector('.pos-vqty-inc').onclick = (e) => {
+                    e.stopPropagation();
+                    const cur = window._posMultiVariantQty[mapKey]?.qty || 0;
+                    setCardQty(cur + 1);
+                };
+
+                card.onclick = (e) => {
+                    if (e.target.closest('.pos-vqty-stepper')) return;
+                    const cur = window._posMultiVariantQty[mapKey]?.qty || 0;
+                    setCardQty(cur + 1);
+                };
+            });
+        };
+
+        if (isMultiMode) {
+            attachMultiPickerToCards(comboList, 'combo');
+            attachMultiPickerToCards(colorList, 'color');
+            attachMultiPickerToCards(patternList, 'pattern');
+            updateMultiSummaryUI();
+        } else {
+            // Chế độ sửa 1 dòng có sẵn trong giỏ hàng (giữ nguyên chọn đơn)
+            if (selectedPOSComboVariant && comboList) {
+                const comboCard = Array.from(comboList.querySelectorAll('.pos-combo-card')).find(c => decodeURIComponent(c.getAttribute('data-variant-name') || '') === selectedPOSComboVariant);
+                if (comboCard) window.posOnComboCardClick(comboCard);
+            } else if (comboVariants.length > 0 && comboList) {
+                const firstComboCard = comboList.querySelector('.pos-combo-card');
+                if (firstComboCard) window.posOnComboCardClick(firstComboCard);
+            }
+
+            if (selectedPOSColor && colorList) {
+                const colCard = Array.from(colorList.querySelectorAll('.pos-color-card')).find(c => decodeURIComponent(c.getAttribute('data-variant-name') || '') === selectedPOSColor);
+                if (colCard) window.posOnColorCardClick(colCard);
+            } else if (colorVariants.length > 0 && colorList) {
+                const firstColCard = colorList.querySelector('.pos-color-card');
+                if (firstColCard) window.posOnColorCardClick(firstColCard);
+            }
+
+            if (selectedPOSPattern && patternList) {
+                const patCard = Array.from(patternList.querySelectorAll('.pos-pattern-card')).find(c => decodeURIComponent(c.getAttribute('data-variant-name') || '') === selectedPOSPattern);
+                if (patCard) window.posOnPatternCardClick(patCard);
+            } else if (availablePatterns.length > 0 && patternList) {
+                const firstPatCard = patternList.querySelector('.pos-pattern-card');
+                if (firstPatCard) window.posOnPatternCardClick(firstPatCard);
+            }
+            updateMultiSummaryUI();
         }
 
         const confirmBtn = document.getElementById('pos-btn-confirm-variant');
         if (confirmBtn) {
             confirmBtn.onclick = () => {
+                // Xử lý thêm hàng loạt nhiều biến thể + số lượng cùng lúc
+                if (isMultiMode) {
+                    const selectedEntries = Object.values(window._posMultiVariantQty || {}).filter(x => x.qty > 0);
+                    if (selectedEntries.length === 0) {
+                        if (typeof showToast !== 'undefined') showToast("Vui lòng chọn ít nhất 1 biến thể!", "error");
+                        return;
+                    }
+                    let addedTotal = 0;
+                    selectedEntries.forEach(entry => {
+                        const colArg = entry.type === 'color' ? entry.name : null;
+                        const patArg = entry.type === 'pattern' ? entry.name : null;
+                        const cmbArg = entry.type === 'combo' ? entry.name : null;
+                        for (let i = 0; i < entry.qty; i++) {
+                            window.addToPOSCart(p.id, p.name, entry.price, entry.img || p.imageUrl || p.thumbUrl, p.category || 'khac', colArg, patArg, cmbArg);
+                            addedTotal++;
+                        }
+                    });
+                    if (typeof showToast !== 'undefined') {
+                        showToast(`Đã thêm ${addedTotal} sản phẩm (${selectedEntries.length} phân loại) vào hóa đơn!`);
+                    }
+                    window.posCloseVariantModal();
+                    return;
+                }
                 let vPrice = null;
                 let vSale = null;
                 let vSalePrice = null;
@@ -18065,21 +19922,43 @@ async function initFullReport() {
                 datasets: [{
                     label: 'Doanh thu (VND)',
                     data: revData,
-                    borderColor: '#2c3e50',
-                    backgroundColor: 'rgba(44, 62, 80, 0.08)',
+                    borderColor: '#5030E5',
+                    backgroundColor: 'rgba(80, 48, 229, 0.10)',
                     fill: true,
                     tension: 0.35,
-                    borderWidth: 2.5,
-                    pointBackgroundColor: '#2c3e50',
-                    pointRadius: 4
+                    borderWidth: 2.8,
+                    pointBackgroundColor: '#5030E5',
+                    pointBorderColor: '#FFFFFF',
+                    pointBorderWidth: 2,
+                    pointRadius: 4.5,
+                    pointHoverRadius: 6
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#0D062D',
+                        titleColor: '#FFFFFF',
+                        bodyColor: '#E4CCFD',
+                        padding: 10,
+                        cornerRadius: 8
+                    }
+                },
                 scales: {
+                    x: {
+                        border: { display: false },
+                        grid: { display: false },
+                        ticks: { color: '#787486', font: { family: 'Inter, sans-serif', size: 11 } }
+                    },
                     y: {
+                        border: { display: false },
+                        grid: { color: '#ECECF2' },
                         ticks: {
+                            color: '#787486',
+                            font: { family: 'Inter, sans-serif', size: 11 },
                             callback: (v) => v >= 1000000 ? (v / 1000000).toFixed(1) + 'M' : (v / 1000).toFixed(0) + 'k'
                         }
                     }
@@ -18107,20 +19986,25 @@ async function initFullReport() {
                     {
                         label: `Năm ${selectedYear}`,
                         data: compCurrentYear,
-                        borderColor: '#27ae60',
-                        backgroundColor: 'rgba(39, 174, 96, 0.05)',
+                        borderColor: '#5030E5',
+                        backgroundColor: 'rgba(80, 48, 229, 0.08)',
                         borderWidth: 3,
-                        tension: 0.3,
+                        tension: 0.35,
+                        pointBackgroundColor: '#5030E5',
+                        pointBorderColor: '#FFFFFF',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
                         fill: false
                     },
                     {
                         label: `Năm ${prevYear}`,
                         data: compPrevYear,
-                        borderColor: '#bdc3c7',
+                        borderColor: '#B8B5C4',
                         borderDash: [5, 5],
                         backgroundColor: 'transparent',
                         borderWidth: 2,
-                        tension: 0.3,
+                        tension: 0.35,
+                        pointRadius: 3,
                         fill: false
                     }
                 ]
@@ -18128,7 +20012,29 @@ async function initFullReport() {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { tooltip: { mode: 'index', intersect: false } }
+                plugins: {
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                        backgroundColor: '#0D062D',
+                        titleColor: '#FFFFFF',
+                        bodyColor: '#E4CCFD',
+                        padding: 10,
+                        cornerRadius: 8
+                    }
+                },
+                scales: {
+                    x: {
+                        border: { display: false },
+                        grid: { display: false },
+                        ticks: { color: '#787486', font: { family: 'Inter, sans-serif', size: 11 } }
+                    },
+                    y: {
+                        border: { display: false },
+                        grid: { color: '#ECECF2' },
+                        ticks: { color: '#787486', font: { family: 'Inter, sans-serif', size: 11 } }
+                    }
+                }
             }
         });
 
@@ -18142,7 +20048,7 @@ async function initFullReport() {
                 labels: pmLabels,
                 datasets: [{
                     data: pmData,
-                    backgroundColor: ['#9C7156', '#2B2928', '#D97706', '#C2410C', '#B91C1C', '#E8CCB2'],
+                    backgroundColor: ['#5030E5', '#D58D49', '#68B266', '#D8727D', '#76A5EA', '#9B87F5'],
                     borderColor: '#FFFFFF',
                     borderWidth: 2
                 }]
@@ -18150,7 +20056,18 @@ async function initFullReport() {
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { position: 'right' } }
+                cutout: '64%',
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: { color: '#2E2B3D', font: { family: 'Inter, sans-serif', size: 12 }, padding: 12 }
+                    },
+                    tooltip: {
+                        backgroundColor: '#0D062D',
+                        padding: 10,
+                        cornerRadius: 8
+                    }
+                }
             }
         });
 
@@ -19016,8 +20933,86 @@ async function exportStatsToExcel() {
 }
 
 // --- Quản lý Nhật ký kho ---
+function ensureInventoryLogUI() {
+    const sec = document.getElementById('inventory-log-section');
+    if (!sec || document.getElementById('admin-inventory-log-list')) return;
+
+    sec.innerHTML = `
+        <div class="kiot-card" style="display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #F0F0F4;">
+                <div>
+                    <h3 class="kiot-card-title" style="margin: 0;">Lịch sử biến động tồn kho (Realtime)</h3>
+                    <p style="margin: 4px 0 0 0; font-size: 0.8rem; color: #787486;">Theo dõi 200 lượt nhập/xuất và điều chỉnh tồn kho gần nhất từ Firestore</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <div style="background: #FAFAFC; border: 1px solid #ECECF2; border-radius: 10px; padding: 8px 14px; text-align: center; min-width: 105px;">
+                        <div style="font-size: 0.7rem; color: #787486; font-weight: 600;">Tổng lượt</div>
+                        <div id="inv-log-stat-count" style="font-size: 1.05rem; font-weight: 700; color: #0D062D; font-variant-numeric: tabular-nums;">0</div>
+                    </div>
+                    <div style="background: rgba(131,194,157,0.14); border: 1px solid rgba(104,178,102,0.28); border-radius: 10px; padding: 8px 14px; text-align: center; min-width: 105px;">
+                        <div style="font-size: 0.7rem; color: #3D8B3A; font-weight: 600;">Tổng nhập (+)</div>
+                        <div id="inv-log-stat-in" style="font-size: 1.05rem; font-weight: 700; color: #3D8B3A; font-variant-numeric: tabular-nums;">+0</div>
+                    </div>
+                    <div style="background: rgba(216,114,125,0.12); border: 1px solid rgba(216,114,125,0.28); border-radius: 10px; padding: 8px 14px; text-align: center; min-width: 105px;">
+                        <div style="font-size: 0.7rem; color: #C24150; font-weight: 600;">Tổng giảm (-)</div>
+                        <div id="inv-log-stat-out" style="font-size: 1.05rem; font-weight: 700; color: #C24150; font-variant-numeric: tabular-nums;">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <input type="search" id="log-filter-product-id" placeholder="Tìm theo tên sản phẩm, mã SP, email nhân viên..."
+                    style="flex: 1; min-width: 240px; height: 38px; padding: 0 12px; background: #FAFAFC; border: 1px solid #E2E2EA; border-radius: 8px; font-size: 0.85rem;">
+                <select id="log-filter-type" style="height: 38px; padding: 0 12px; background: #FAFAFC; border: 1px solid #E2E2EA; border-radius: 8px; font-size: 0.85rem;">
+                    <option value="all">Tất cả biến động</option>
+                    <option value="in">Chỉ nhập / tăng kho (+)</option>
+                    <option value="out">Chỉ xuất / giảm kho (-)</option>
+                </select>
+                <input type="date" id="log-filter-date" style="height: 38px; padding: 0 10px; background: #FAFAFC; border: 1px solid #E2E2EA; border-radius: 8px; font-size: 0.84rem;">
+                <button type="button" id="btn-reset-inv-log-filter" class="kiot-btn-outline" style="height: 38px; padding: 0 14px; font-size: 0.83rem;">Xóa lọc</button>
+            </div>
+
+            <div style="overflow-x: auto; max-height: 62vh; overflow-y: auto; border: 1px solid #ECECF2; border-radius: 12px;">
+                <table class="admin-table" style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr>
+                            <th style="width: 160px; text-align: left;">Thời gian</th>
+                            <th style="text-align: left;">Sản phẩm &amp; Mã SP</th>
+                            <th style="width: 120px; text-align: center;">Biến động</th>
+                            <th style="width: 160px; text-align: center;">Tồn kho (Trước → Sau)</th>
+                            <th style="width: 220px; text-align: left;">Người thực hiện / Ghi chú</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-inventory-log-list">
+                        <tr><td colspan="5" style="text-align:center; padding: 28px; color: #787486;">Đang tải dữ liệu nhật ký kho...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    document.getElementById('log-filter-product-id')?.addEventListener('input', renderInventoryLogTable);
+    document.getElementById('log-filter-type')?.addEventListener('change', renderInventoryLogTable);
+    document.getElementById('log-filter-date')?.addEventListener('change', renderInventoryLogTable);
+    document.getElementById('btn-reset-inv-log-filter')?.addEventListener('click', () => {
+        const s = document.getElementById('log-filter-product-id');
+        const t = document.getElementById('log-filter-type');
+        const d = document.getElementById('log-filter-date');
+        if (s) s.value = '';
+        if (t) t.value = 'all';
+        if (d) d.value = '';
+        renderInventoryLogTable();
+    });
+}
+
 function initInventoryLogListener() {
+    ensureInventoryLogUI();
     if (!db) return;
+    if (window._inventoryLogListenerStarted) {
+        renderInventoryLogTable();
+        return;
+    }
+    window._inventoryLogListenerStarted = true;
 
     // Lấy 200 bản ghi nhật ký mới nhất để phục vụ việc lọc local
     const q = query(collection(db, "inventory_logs"), orderBy("timestamp", "desc"), limit(200));
@@ -19025,43 +21020,94 @@ function initInventoryLogListener() {
     onSnapshot(q, (snapshot) => {
         inventoryLogsLocal = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         renderInventoryLogTable();
-    }, (error) => console.error("Log listener error:", error));
+    }, (error) => {
+        console.error("Log listener error:", error);
+        window._inventoryLogListenerStarted = false;
+        const list = document.getElementById('admin-inventory-log-list');
+        if (list) {
+            list.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 24px; color: #C24150;">Không thể tải nhật ký kho: ${error.message || 'Lỗi kết nối Firestore'}</td></tr>`;
+        }
+    });
 }
 
 function renderInventoryLogTable() {
+    ensureInventoryLogUI();
     const list = document.getElementById('admin-inventory-log-list');
     const idFilter = document.getElementById('log-filter-product-id')?.value.trim().toLowerCase() || '';
+    const typeFilter = document.getElementById('log-filter-type')?.value || 'all';
     const dateFilter = document.getElementById('log-filter-date')?.value || ''; // Định dạng YYYY-MM-DD
 
     if (!list) return;
 
-    const filtered = inventoryLogsLocal.filter(l => {
+    const filtered = (inventoryLogsLocal || []).filter(l => {
         const matchesSearch = !idFilter ||
             (l.productId || "").toLowerCase().includes(idFilter) ||
-            (l.productName || "").toLowerCase().includes(idFilter);
+            (l.productName || "").toLowerCase().includes(idFilter) ||
+            (l.adminEmail || "").toLowerCase().includes(idFilter) ||
+            (l.note || l.reason || "").toLowerCase().includes(idFilter);
+
+        const qty = Number(l.addedQuantity) || 0;
+        const matchesType = typeFilter === 'all' || (typeFilter === 'in' && qty > 0) || (typeFilter === 'out' && qty < 0);
 
         let matchesDate = true;
         if (dateFilter && l.timestamp) {
-            const logDate = l.timestamp.toDate().toISOString().split('T')[0]; // Chuyển timestamp sang YYYY-MM-DD
+            const dt = l.timestamp.toDate ? l.timestamp.toDate() : new Date(l.timestamp);
+            const logDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
             matchesDate = logDate === dateFilter;
         }
 
-        return matchesSearch && matchesDate;
+        return matchesSearch && matchesType && matchesDate;
     });
 
+    let totalIn = 0;
+    let totalOut = 0;
+    filtered.forEach(l => {
+        const q = Number(l.addedQuantity) || 0;
+        if (q > 0) totalIn += q;
+        else if (q < 0) totalOut += q;
+    });
+
+    const statCount = document.getElementById('inv-log-stat-count');
+    const statIn = document.getElementById('inv-log-stat-in');
+    const statOut = document.getElementById('inv-log-stat-out');
+    if (statCount) statCount.innerText = String(filtered.length);
+    if (statIn) statIn.innerText = `+${totalIn}`;
+    if (statOut) statOut.innerText = String(totalOut);
+
+    const esc = (str) => String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
     list.innerHTML = filtered.map(l => {
-        const time = l.timestamp ? new Date(l.timestamp.toDate()).toLocaleString('vi-VN') : '...';
-        const changeStyle = l.addedQuantity > 0 ? 'color: #27ae60; font-weight: bold;' : 'color: #e74c3c; font-weight: bold;';
-        const sign = l.addedQuantity > 0 ? '+' : '';
+        const dt = l.timestamp ? (l.timestamp.toDate ? l.timestamp.toDate() : new Date(l.timestamp)) : null;
+        const time = dt ? dt.toLocaleString('vi-VN') : '...';
+        const qty = Number(l.addedQuantity) || 0;
+        const isPositive = qty > 0;
+        const badgeStyle = isPositive
+            ? 'background: rgba(131,194,157,0.22); color: #3D8B3A;'
+            : 'background: rgba(216,114,125,0.16); color: #C24150;';
+        const sign = isPositive ? '+' : '';
+        const noteText = l.note || l.reason || l.variantName || '';
+
         return `
-                <tr>
-                    <td><small>${time}</small></td>
-                    <td><strong>${l.productName}</strong><br><small>${l.productId}</small></td>
-                    <td style="${changeStyle}">${sign}${l.addedQuantity}</td>
-                    <td>${l.previousStock} → ${l.newStock}</td>
-                    <td><small>${l.adminEmail}</small></td>
-                </tr>`;
-    }).join('') || '<tr><td colspan="5" style="text-align:center;">Không tìm thấy lịch sử phù hợp.</td></tr>';
+            <tr>
+                <td style="white-space: nowrap; color: #787486; font-size: 0.8rem;">${esc(time)}</td>
+                <td>
+                    <strong style="color: #0D062D; font-size: 0.86rem;">${esc(l.productName || 'Sản phẩm')}</strong>
+                    <div style="font-size: 0.75rem; color: #5030E5; font-weight: 600;">${esc(l.productId || '')}</div>
+                </td>
+                <td style="text-align: center;">
+                    <span style="display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 0.82rem; font-variant-numeric: tabular-nums; ${badgeStyle}">${sign}${qty}</span>
+                </td>
+                <td style="text-align: center; font-variant-numeric: tabular-nums; font-size: 0.84rem; color: #2E2B3D;">
+                    <span style="color: #787486;">${l.previousStock ?? '—'}</span>
+                    <span style="margin: 0 6px; color: #B8B5C4;">→</span>
+                    <strong style="color: #0D062D;">${l.newStock ?? '—'}</strong>
+                </td>
+                <td>
+                    <div style="font-size: 0.8rem; color: #2E2B3D; font-weight: 500;">${esc(l.adminEmail || 'Hệ thống')}</div>
+                    ${noteText ? `<div style="font-size: 0.74rem; color: #787486; margin-top: 2px;">${esc(noteText)}</div>` : ''}
+                </td>
+            </tr>`;
+    }).join('') || '<tr><td colspan="5" style="text-align:center; padding: 32px; color: #787486;">Chưa có lịch sử biến động tồn kho nào phù hợp.</td></tr>';
 }
 
 // --- Quản lý Cài đặt Bảo trì ---
@@ -20869,19 +22915,95 @@ window.resetNewsFilters = () => {
     window.setNewsStatusFilter('all');
 };
 
+function ensureNewsModalEditorMarkup() {
+    const form = document.getElementById('news-form');
+    if (!form || document.getElementById('tab-news-editor')) return;
+
+    const seoPane = document.getElementById('tab-news-seo');
+    const bodyEl = form.querySelector('.news-modal-body') || (() => {
+        const div = document.createElement('div');
+        div.className = 'news-modal-body';
+        if (seoPane && seoPane.parentNode) {
+            seoPane.parentNode.insertBefore(div, seoPane);
+            div.appendChild(seoPane);
+        } else {
+            form.appendChild(div);
+        }
+        return div;
+    })();
+
+    const editorPane = document.createElement('div');
+    editorPane.id = 'tab-news-editor';
+    editorPane.className = 'news-tab-pane active';
+    editorPane.innerHTML = `
+        <div class="news-editor-grid">
+            <div class="news-editor-main">
+                <div class="news-title-block">
+                    <label for="news-title">Tiêu đề bài viết <span class="news-required">*</span></label>
+                    <input type="text" id="news-title" class="news-title-input" required placeholder="Nhập tiêu đề bài viết hấp dẫn...">
+                    <div class="news-slug-bar">
+                        <i class="ti ti-link"></i>
+                        <span>Đường dẫn: https://tiemnhagom.vn/blog/</span>
+                        <strong id="news-slug-preview">bai-viet-moi</strong>
+                    </div>
+                </div>
+                <div class="news-content-card">
+                    <div class="news-content-card-head">
+                        <span><i class="ti ti-article"></i> Nội dung bài viết</span>
+                        <span id="news-editor-metrics" class="news-editor-hint">0 từ · ~1 phút đọc</span>
+                    </div>
+                    <div id="quill-editor"></div>
+                    <textarea id="news-content" style="display: none;"></textarea>
+                </div>
+            </div>
+            <div class="news-editor-sidebar">
+                <div class="news-side-card">
+                    <div class="news-side-card-head"><span><i class="ti ti-photo"></i> Ảnh bìa bài viết</span></div>
+                    <div id="news-cover-dropzone" class="news-cover-dropzone">
+                        <input type="file" id="news-image" accept="image/*" style="display: none;">
+                        <div id="news-cover-placeholder" class="news-cover-placeholder"
+                            style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px 12px; border: 1.5px dashed #cbd5e1; border-radius: 10px; cursor: pointer; text-align: center; color: #64748b;"
+                            onclick="document.getElementById('news-image')?.click()">
+                            <i class="ti ti-upload" style="font-size: 1.5rem; color: #5030E5;"></i>
+                            <strong style="font-size: 0.82rem; color: #0D062D;">Bấm để chọn hoặc kéo thả ảnh bìa</strong>
+                            <span style="font-size: 0.74rem;">PNG, JPG, WebP (khuyến nghị 1200×630)</span>
+                        </div>
+                        <div id="news-image-preview" class="news-image-preview" style="display: none;"></div>
+                    </div>
+                </div>
+                <div class="news-side-card">
+                    <div class="news-side-card-head">
+                        <span><i class="ti ti-align-left"></i> Mô tả ngắn (Excerpt)</span>
+                        <span id="news-excerpt-count" class="news-char-counter">0/200</span>
+                    </div>
+                    <div class="news-side-field" style="margin-bottom: 0;">
+                        <textarea id="news-excerpt" class="news-side-textarea" rows="3" placeholder="Tóm tắt ngắn gọn nội dung chính..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    bodyEl.insertBefore(editorPane, bodyEl.firstChild);
+}
+
 window.openNewsModal = () => {
     const modal = document.getElementById('news-modal');
     const form = document.getElementById('news-form');
     if (!modal || !form) return;
 
+    ensureNewsModalEditorMarkup();
     initQuillNewsEditor();
     isProgrammaticNewsLoad = true;
 
     form.reset();
-    document.getElementById('news-id').value = '';
-    document.getElementById('news-author').value = 'Tiệm Nhà Gốm';
-    document.getElementById('news-status').value = 'published';
-    document.getElementById('news-content').value = '';
+    const idEl = document.getElementById('news-id');
+    const authorEl = document.getElementById('news-author');
+    const statusEl = document.getElementById('news-status');
+    const contentEl = document.getElementById('news-content');
+    if (idEl) idEl.value = '';
+    if (authorEl) authorEl.value = 'Tiệm Nhà Gốm';
+    if (statusEl) statusEl.value = 'published';
+    if (contentEl) contentEl.value = '';
     isNewsSlugManuallyEdited = false;
 
     const seoFieldIds = [
@@ -21283,6 +23405,7 @@ window.editNews = async (id) => {
     const form = document.getElementById('news-form');
     if (!modal || !form) return;
 
+    ensureNewsModalEditorMarkup();
     initQuillNewsEditor();
 
     try {
@@ -21901,23 +24024,61 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 // --- POS Add Customer Modal Logic ---
+window.switchPosCustModalTab = (tabKey) => {
+    const key = tabKey === 'invoice' ? 'invoice' : 'buyer';
+    document.querySelectorAll('#pos-add-customer-modal .pos-cust-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-cust-tab') === key);
+    });
+    const buyerPane = document.getElementById('pos-cust-pane-buyer');
+    const invoicePane = document.getElementById('pos-cust-pane-invoice');
+    if (buyerPane) buyerPane.classList.toggle('active', key === 'buyer');
+    if (invoicePane) invoicePane.classList.toggle('active', key === 'invoice');
+};
+
+window.selectPosCustGender = (genderVal) => {
+    const hidden = document.getElementById('pos-new-cust-gender');
+    if (hidden) hidden.value = genderVal || '';
+    document.querySelectorAll('#pos-cust-gender-group .pos-cust-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-gender') === genderVal);
+    });
+};
+
+window.selectPosCustBizType = (bizType) => {
+    const val = bizType === 'hkd' ? 'hkd' : 'company';
+    const hidden = document.getElementById('pos-new-cust-biz-type');
+    if (hidden) hidden.value = val;
+    document.querySelectorAll('#pos-cust-biz-type-group .pos-cust-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-biz-type') === val);
+    });
+};
+
 window.posOpenAddCustomerModal = () => {
     const modal = document.getElementById('pos-add-customer-modal');
     if (modal) {
         modal.style.display = 'flex';
-        // Reset form
-        document.getElementById('pos-new-cust-code').value = '';
-        document.getElementById('pos-new-cust-name').value = '';
-        document.getElementById('pos-new-cust-phone').value = '';
-        document.getElementById('pos-new-cust-address').value = '';
-        document.getElementById('pos-new-cust-area').value = '';
-        document.getElementById('pos-new-cust-ward').value = '';
-        document.getElementById('pos-new-cust-email').value = '';
+        window.switchPosCustModalTab('buyer');
+
+        // Reset all buyer & invoice fields
+        const clearIds = [
+            'pos-new-cust-code', 'pos-new-cust-name', 'pos-new-cust-phone',
+            'pos-new-cust-address', 'pos-new-cust-area', 'pos-new-cust-ward',
+            'pos-new-cust-email', 'pos-new-cust-birthday',
+            'pos-new-cust-company-name', 'pos-new-cust-tax-code',
+            'pos-new-cust-invoice-email', 'pos-new-cust-company-address',
+            'pos-new-cust-biz-rep'
+        ];
+        clearIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        window.selectPosCustGender('');
+        window.selectPosCustBizType('company');
 
         // Auto-fill phone if there is search query
         const searchInput = document.getElementById('pos-customer-search');
         if (searchInput && searchInput.value && !isNaN(searchInput.value.trim())) {
-            document.getElementById('pos-new-cust-phone').value = searchInput.value.trim();
+            const phoneEl = document.getElementById('pos-new-cust-phone');
+            if (phoneEl) phoneEl.value = searchInput.value.trim();
         }
     }
 };
@@ -21929,29 +24090,70 @@ window.posCloseAddCustomerModal = () => {
 };
 
 window.posSaveNewCustomer = async () => {
-    const name = document.getElementById('pos-new-cust-name').value.trim();
-    const phone = document.getElementById('pos-new-cust-phone').value.trim();
-    const email = document.getElementById('pos-new-cust-email').value.trim();
-    const address = document.getElementById('pos-new-cust-address').value.trim();
+    const name = document.getElementById('pos-new-cust-name')?.value.trim() || '';
+    const rawPhone = document.getElementById('pos-new-cust-phone')?.value.trim() || '';
+    const phone = typeof formatPhoneNumber === 'function' ? formatPhoneNumber(rawPhone) : rawPhone;
+    const email = document.getElementById('pos-new-cust-email')?.value.trim() || '';
+    const address = document.getElementById('pos-new-cust-address')?.value.trim() || '';
+    const birthday = document.getElementById('pos-new-cust-birthday')?.value.trim() || '';
+    const gender = document.getElementById('pos-new-cust-gender')?.value.trim() || '';
+
+    // Thông tin xuất hóa đơn Doanh nghiệp / Hộ kinh doanh
+    const bizType = document.getElementById('pos-new-cust-biz-type')?.value || 'company';
+    const companyName = document.getElementById('pos-new-cust-company-name')?.value.trim() || '';
+    const taxCode = document.getElementById('pos-new-cust-tax-code')?.value.trim() || '';
+    const invoiceEmail = document.getElementById('pos-new-cust-invoice-email')?.value.trim() || '';
+    const companyAddress = document.getElementById('pos-new-cust-company-address')?.value.trim() || '';
+    const representative = document.getElementById('pos-new-cust-biz-rep')?.value.trim() || '';
 
     if (!name) {
+        window.switchPosCustModalTab('buyer');
         if (typeof showToast !== 'undefined') showToast("Vui lòng nhập tên khách hàng", "error");
         return;
     }
     if (!phone) {
+        window.switchPosCustModalTab('buyer');
         if (typeof showToast !== 'undefined') showToast("Vui lòng nhập số điện thoại", "error");
         return;
     }
 
     try {
         const newCustId = 'cust_' + Date.now();
+        const hasInvoiceInfo = !!(companyName || taxCode || companyAddress || invoiceEmail || representative);
+        const invoiceInfo = hasInvoiceInfo ? {
+            type: bizType, // 'company' | 'hkd'
+            companyName,
+            taxCode,
+            invoiceEmail: invoiceEmail || email,
+            companyAddress: companyAddress || address,
+            representative
+        } : null;
+
+        // Khớp 100% cấu trúc trường users/{uid} với Web Profile (js/profile.js), App & Admin Khách hàng
         const userData = {
             id: newCustId,
             displayName: name,
+            fullName: name,
             phone: phone,
             email: email,
             address: address,
-            identifiers: [phone, name.toLowerCase(), email],
+            ...(address ? {
+                addresses: [{
+                    id: 'addr_' + Date.now(),
+                    fullName: name,
+                    phone: phone,
+                    address: address,
+                    isDefault: true
+                }]
+            } : {}),
+            dob: birthday,
+            birthday: birthday,
+            gender: gender,
+            isCompany: hasInvoiceInfo,
+            ...(companyName ? { companyName } : {}),
+            ...(taxCode ? { taxCode } : {}),
+            ...(invoiceInfo ? { invoiceInfo } : {}),
+            identifiers: [phone, rawPhone, name.toLowerCase(), email.toLowerCase(), taxCode, companyName.toLowerCase()].filter(Boolean),
             role: 'user',
             createdAt: serverTimestamp ? serverTimestamp() : new Date()
         };

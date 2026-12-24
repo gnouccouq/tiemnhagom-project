@@ -67,7 +67,7 @@ export default function FlashSaleScreen() {
       const data = await fetchFlashSaleData('all', forceRefresh);
       setFlashSaleData(data);
     } catch (error) {
-      console.error('Lỗi nạp dữ liệu Flash Sale 12.12:', error);
+      console.error('Lỗi nạp dữ liệu Flash Sale Mùa Lễ Hội:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -317,7 +317,7 @@ export default function FlashSaleScreen() {
             cachePolicy="disk"
           />
           <LinearGradient
-            colors={['rgba(20, 14, 11, 0.62)', 'rgba(38, 22, 16, 0.72)', 'rgba(26, 19, 16, 0.96)']}
+            colors={['rgba(23, 6, 8, 0.62)', 'rgba(66, 15, 22, 0.72)', 'rgba(23, 6, 8, 0.96)']}
             locations={[0, 0.5, 1]}
             style={styles.heroVignette}
           />
@@ -326,16 +326,16 @@ export default function FlashSaleScreen() {
             <View style={styles.kickerRow}>
               <View style={[styles.liveDot, isRunning && styles.liveDotActive]} />
               <Text style={styles.kickerText}>
-                {isRunning ? 'ĐANG MỞ BÁN • DUY NHẤT NGÀY 12.12' : 'SỰ KIỆN NGÀY ĐÔI 12.12 • SẮP MỞ BÁN'}
+                {isRunning ? 'ĐANG MỞ BÁN • FLASH SALE MÙA LỄ HỘI' : 'MÙA LỄ HỘI GIÁNG SINH • SẮP MỞ BÁN'}
               </Text>
             </View>
 
-            <Text style={styles.dateEmblem}>12.12</Text>
+            <Text style={styles.dateEmblem}>NOEL 2026</Text>
 
-            <Text style={styles.heroTitle}>{status?.title || 'Ngày Đôi 12.12 — Siêu Sale Gốm'}</Text>
+            <Text style={styles.heroTitle}>{status?.title || 'Mùa Lễ Hội Ấm Áp — Săn Quà Gốm'}</Text>
             <Text style={styles.heroSubtitle}>
               {status?.subtitle ||
-                'Đại tiệc ưu đãi duy nhất 24h ngày 12/12. Lưu mẫu gốm yêu thích để săn deal đúng giờ mở bán!'}
+                'Đón Giáng Sinh & năm mới an yên cùng các tác phẩm gốm thủ công tinh tuyển. Miễn phí gói quà & thiệp cho đơn từ 120K!'}
             </Text>
 
             {/* Đồng hồ đếm ngược 4 ô trắng lớn */}
@@ -361,12 +361,12 @@ export default function FlashSaleScreen() {
 
             {/* Dòng đặc quyền tối giản không khung viền */}
             <Text style={styles.perksLine}>
-              Duy nhất 24h ngày 12/12  ·  Suất giới hạn  ·  Miễn phí gói quà
+              Mùa Lễ Hội 14/12 – 31/12  ·  Đóng gói 5 lớp  ·  Gói quà free từ 120K
             </Text>
 
             {/* Nút CTA chính cuộn xuống kệ sản phẩm */}
             <ScalePressable style={styles.heroPrimaryBtn} onPress={scrollToShowcase}>
-              <Text style={styles.heroPrimaryBtnText}>Xem kệ sản phẩm Sale 12.12</Text>
+              <Text style={styles.heroPrimaryBtnText}>Xem kệ ưu đãi Giáng Sinh</Text>
               <Ionicons name="arrow-down" size={16} color="#111111" />
             </ScalePressable>
           </View>
@@ -382,15 +382,15 @@ export default function FlashSaleScreen() {
           {renderFilterStripContent()}
         </View>
 
-        {/* 3. BANNER KỆ ĐỒNG GIÁ 12.12 */}
+        {/* 3. BANNER KỆ ĐỒNG GIÁ MÙA LỄ HỘI */}
         {priceGroups.length > 0 && (
           <LinearGradient
-            colors={['#2A211C', '#56291D', '#7E3524']}
+            colors={['#2D0A0E', '#5C1418', '#7A1C22']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.tierBanner}
           >
-            <Text style={styles.tierKicker}>SĂN GỐM ĐỒNG GIÁ • NGÀY ĐÔI 12.12</Text>
+            <Text style={styles.tierKicker}>SĂN GỐM ĐỒNG GIÁ • MÙA LỄ HỘI</Text>
             <Text style={styles.tierTitle}>
               {selectedPriceGroup !== null
                 ? `Kệ Đồng Giá ${selectedPriceGroup.toLocaleString('vi-VN')}đ`
@@ -447,7 +447,7 @@ export default function FlashSaleScreen() {
             <Ionicons name="pricetags-outline" size={38} color="#E8CCB2" />
             <Text style={styles.emptyTitle}>{t('noFlashSale')}</Text>
             <Text style={styles.emptySub}>
-              Các sản phẩm ưu đãi Ngày Đôi 12.12 đang được Tiệm cập nhật lên kệ.
+              Các sản phẩm ưu đãi Mùa Lễ Hội Giáng Sinh đang được Tiệm cập nhật lên kệ.
             </Text>
             <ScalePressable
               style={styles.heroPrimaryBtn}
@@ -467,7 +467,7 @@ export default function FlashSaleScreen() {
                   : stage.products.filter((p) => (p.category || '').trim() === activeSub);
 
               const boxColors: [string, string] =
-                stage.theme === 'kiln' ? ['#352923', '#241C18'] : ['#7E3524', '#5F2417'];
+                stage.theme === 'kiln' ? ['#2A1614', '#1B0E0D'] : ['#6A171E', '#4A0F14'];
 
               return (
                 <View
@@ -597,7 +597,7 @@ export default function FlashSaleScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#1A1310',
+    backgroundColor: '#170608',
   },
   fullscreenHero: {
     position: 'relative',
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    backgroundColor: '#1A1310',
+    backgroundColor: '#170608',
   },
   heroBgImage: {
     position: 'absolute',
@@ -650,12 +650,12 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
   },
   dateEmblem: {
-    fontSize: 58,
+    fontSize: 44,
     fontWeight: '800',
-    color: '#FAF0E4',
+    color: '#F7E7C6',
     letterSpacing: 3,
-    lineHeight: 64,
-    marginBottom: 6,
+    lineHeight: 52,
+    marginBottom: 8,
   },
   heroTitle: {
     fontSize: 22,
@@ -690,28 +690,28 @@ const styles = StyleSheet.create({
     width: 66,
     paddingVertical: 11,
     borderRadius: 15,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FAF6F0',
     borderWidth: 1.5,
-    borderColor: '#E8CCB2',
+    borderColor: '#E5C287',
     alignItems: 'center',
   },
   cdNum: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#231B15',
+    color: '#5C1418',
     lineHeight: 30,
   },
   cdLbl: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#7D563D',
+    color: '#8C5A2B',
     textTransform: 'uppercase',
     marginTop: 2,
   },
   cdSep: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#E8CCB2',
+    color: '#E5C287',
     marginTop: -10,
   },
   perksLine: {
@@ -745,9 +745,9 @@ const styles = StyleSheet.create({
     zIndex: 50,
   },
   fsHeaderSolid: {
-    backgroundColor: '#1B1410',
+    backgroundColor: '#24090D',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(232, 204, 178, 0.14)',
+    borderBottomColor: 'rgba(229, 194, 135, 0.2)',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.28,
@@ -806,9 +806,9 @@ const styles = StyleSheet.create({
   /* Filter Strip */
   filterStrip: {
     paddingVertical: 11,
-    backgroundColor: '#1B1410',
+    backgroundColor: '#24090D',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(232, 204, 178, 0.14)',
+    borderBottomColor: 'rgba(229, 194, 135, 0.2)',
     gap: 9,
   },
   quickJumpScroll: {

@@ -341,8 +341,8 @@ export default function PointsHistoryScreen() {
         points: bonusDiff,
         date: formatDisplayDate(new Date(fallbackTs)),
         dateTimestamp: fallbackTs,
-        orderCode: 'TAI-KHOAN',
-        store: 'Điểm thưởng tài khoản / Quản trị viên điều chỉnh',
+        orderCode: 'DIEM-THUONG',
+        store: 'Điểm cộng từ Tiệm Nhà Gốm',
         orderValue: `+${bonusDiff} Điểm Gốm`,
         badgeLabel: 'Điểm thưởng',
       });
@@ -771,41 +771,54 @@ export default function PointsHistoryScreen() {
                   <Text style={styles.cardInfoValue}>{item.date}</Text>
                 </View>
 
-                {/* DÒNG 2: MÃ ĐƠN HÀNG HOẶC MÃ QUÀ TẶNG */}
-                <View style={styles.cardInfoRow}>
-                  <Text style={styles.cardInfoLabel}>
-                    {item.badgeLabel && item.badgeLabel.includes('điểm')
-                      ? 'Mã quà tặng'
-                      : (t('orderCode') || 'Mã đơn hàng')}
-                  </Text>
-                  <Text style={styles.cardInfoValue} numberOfLines={1}>
-                    {item.orderCode}
-                  </Text>
-                </View>
+                {/* DÒNG 2: MÃ ĐƠN HÀNG HOẶC MÃ GIAO DỊCH */}
+                {(() => {
+                  const isGiftTx = item.id.startsWith('gift_');
+                  const isAccountTx = item.id.startsWith('acct_');
+                  const isNonOrderTx = isGiftTx || isAccountTx;
+                  return (
+                    <>
+                      <View style={styles.cardInfoRow}>
+                        <Text style={styles.cardInfoLabel}>
+                          {isGiftTx
+                            ? 'Mã quà tặng'
+                            : isAccountTx
+                            ? 'Mã giao dịch'
+                            : (t('orderCode') || 'Mã đơn hàng')}
+                        </Text>
+                        <Text style={styles.cardInfoValue} numberOfLines={1}>
+                          {item.orderCode}
+                        </Text>
+                      </View>
 
-                {/* DÒNG 3: CỬA HÀNG HOẶC CHI TIẾT */}
-                <View style={styles.cardInfoRow}>
-                  <Text style={styles.cardInfoLabel}>
-                    {item.badgeLabel && item.badgeLabel.includes('điểm')
-                      ? 'Nội dung'
-                      : (t('storeLabel') || 'Cửa hàng')}
-                  </Text>
-                  <Text style={styles.cardInfoValue} numberOfLines={1}>
-                    {item.store}
-                  </Text>
-                </View>
+                      {/* DÒNG 3: CỬA HÀNG HOẶC NGUỒN ĐIỂM */}
+                      <View style={styles.cardInfoRow}>
+                        <Text style={styles.cardInfoLabel}>
+                          {isAccountTx
+                            ? 'Nguồn điểm'
+                            : isGiftTx
+                            ? 'Nội dung'
+                            : (t('storeLabel') || 'Cửa hàng')}
+                        </Text>
+                        <Text style={styles.cardInfoValue} numberOfLines={2}>
+                          {item.store}
+                        </Text>
+                      </View>
 
-                {/* DÒNG 4: GIÁ TRỊ ĐƠN HÀNG HOẶC GIÁ TRỊ QUY ĐỔI */}
-                <View style={styles.cardInfoRow}>
-                  <Text style={styles.cardInfoLabel}>
-                    {item.badgeLabel && item.badgeLabel.includes('điểm')
-                      ? 'Giá trị quy đổi'
-                      : (t('orderValue') || 'Giá trị đơn hàng')}
-                  </Text>
-                  <Text style={styles.cardOrderValueHighlight}>
-                    {item.orderValue}
-                  </Text>
-                </View>
+                      {/* DÒNG 4: GIÁ TRỊ ĐƠN HÀNG HOẶC BIẾN ĐỘNG ĐIỂM */}
+                      <View style={styles.cardInfoRow}>
+                        <Text style={styles.cardInfoLabel}>
+                          {isNonOrderTx
+                            ? 'Biến động điểm'
+                            : (t('orderValue') || 'Giá trị đơn hàng')}
+                        </Text>
+                        <Text style={styles.cardOrderValueHighlight}>
+                          {item.orderValue}
+                        </Text>
+                      </View>
+                    </>
+                  );
+                })()}
               </View>
             );
           })

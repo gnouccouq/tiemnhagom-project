@@ -423,7 +423,7 @@ async function initFlashSaleSync() {
             initDynamicCountdown(startTime);
             fetchSaleProducts(true, settings); // Nạp danh sách xem trước (chỉ sản phẩm 9.9)
         } else {
-            if (shimmer) shimmer.innerHTML = `<i class="ti ti-flame-filled"></i> ${settings.title || "Flash Sale"} <img src="https://theme.hstatic.net/200000588671/1001020156/14/flashsale-hot.png?v=2949" alt="Hot" class="fire-icon">`;
+            if (shimmer) shimmer.innerHTML = `${settings.title || "Flash Sale"} <img src="https://theme.hstatic.net/200000588671/1001020156/14/flashsale-hot.png?v=2949" alt="Hot" class="fire-icon">`;
             if (subtitle) subtitle.innerText = settings.subtitle || "Cơ hội sở hữu những tác phẩm tinh xảo với mức giá tốt nhất";
             initDynamicCountdown(endTime);
             fetchSaleProducts(false, settings); // Nạp danh sách sale đang chạy

@@ -350,9 +350,15 @@ class NoelThemeEngine {
             widget.innerHTML = `
                 <div class="noel-sock-icon-wrap">
                     <span class="noel-sock-badge">Quà!</span>
-                    <span style="display:inline-block; transform: scaleX(-1);">🧦</span>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="3" y="10" width="18" height="11" rx="2" fill="#FEF08A" fill-opacity="0.18" stroke="#FEF08A" stroke-width="1.9"/>
+                        <rect x="2" y="6.5" width="20" height="4" rx="1.2" fill="#FEF08A" fill-opacity="0.24" stroke="#FEF08A" stroke-width="1.8"/>
+                        <line x1="12" y1="6.5" x2="12" y2="21" stroke="#FEF08A" stroke-width="1.9"/>
+                        <path d="M12 6.5C12 6.5 9.2 2.5 7 3.8C5.4 4.7 6.5 6.5 9 6.5H12Z" stroke="#FEF08A" stroke-width="1.8" stroke-linejoin="round"/>
+                        <path d="M12 6.5C12 6.5 14.8 2.5 17 3.8C18.6 4.7 17.5 6.5 15 6.5H12Z" stroke="#FEF08A" stroke-width="1.8" stroke-linejoin="round"/>
+                    </svg>
                 </div>
-                <span class="noel-sock-tag">Vớ Noel</span>
+                <span class="noel-sock-tag">Hộp Quà</span>
             `;
             document.body.appendChild(widget);
 
@@ -362,25 +368,35 @@ class NoelThemeEngine {
             modal.innerHTML = `
                 <div class="noel-sock-popup" role="dialog" aria-modal="true">
                     <button type="button" class="noel-sock-popup-close" id="btn-close-noel-sock">&times;</button>
-                    <div style="font-size:2.2rem; margin-bottom:4px;">🧦 🎄 ✨</div>
-                    <h3 style="font-family:var(--font-serif, 'Playfair Display', serif); font-size:1.35rem; color:#991b1b; margin:0 0 6px 0;">Món Quà Giáng Sinh May Mắn</h3>
-                    <p style="font-size:0.85rem; color:#57534e; margin:0 0 12px 0; line-height:1.45;">
-                        Tiệm Nhà Gốm gửi tặng bạn chiếc vớ may mắn cùng mã ưu đãi ấm áp mùa lễ hội:
+                    <div style="width:68px; height:68px; margin:0 auto 12px; border-radius:20px; background:linear-gradient(135deg, #FEF2F2 0%, #FEF3C7 100%); border:1px solid #FDE68A; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 20px rgba(153,27,27,0.12);">
+                        <svg width="38" height="38" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                            <rect x="6" y="17" width="28" height="17" rx="3.5" fill="#991B1B"/>
+                            <rect x="4" y="12" width="32" height="6.5" rx="2.2" fill="#B91C1C"/>
+                            <rect x="17.5" y="12" width="5" height="22" fill="#FCD34D"/>
+                            <rect x="6" y="22.5" width="28" height="3.2" fill="#FCD34D" fill-opacity="0.88"/>
+                            <path d="M20 12C20 12 15.2 5.2 11.4 7.4C8.7 9 10.6 12 14.8 12H20Z" fill="#FDE68A" stroke="#D97706" stroke-width="1.4" stroke-linejoin="round"/>
+                            <path d="M20 12C20 12 24.8 5.2 28.6 7.4C31.3 9 29.4 12 25.2 12H20Z" fill="#FDE68A" stroke="#D97706" stroke-width="1.4" stroke-linejoin="round"/>
+                            <circle cx="20" cy="12" r="2.2" fill="#F59E0B"/>
+                        </svg>
+                    </div>
+                    <h3 style="font-family:var(--font-serif, 'Playfair Display', serif); font-size:1.35rem; color:#991b1b; margin:0 0 6px 0;">Hộp Quà Giáng Sinh May Mắn</h3>
+                    <p style="font-size:0.85rem; color:#57534e; margin:0 0 14px 0; line-height:1.5;">
+                        Tiệm Nhà Gốm gửi tặng bạn hộp quà may mắn cùng mã ưu đãi ấm áp mùa lễ hội:
                     </p>
                     <div class="noel-coupon-box">
                         <div style="text-align:left;">
                             <div style="font-size:0.7rem; color:#78716c; font-weight:600; text-transform:uppercase;">Mã Voucher Noel</div>
                             <div class="noel-coupon-code" id="noel-modal-code">${voucherCode}</div>
                         </div>
-                        <button type="button" class="noel-coupon-copy-btn" id="btn-copy-noel-code">
+                        <button type="button" class="noel-coupon-copy-btn" id="btn-copy-noel-code" style="border-radius:999px;">
                             <i class="ti ti-copy"></i> <span id="copy-text-label">Sao chép</span>
                         </button>
                     </div>
-                    <div style="background:#fffbeb; border:1px solid #fef3c7; border-radius:8px; padding:8px 12px; margin-bottom:14px; font-size:0.82rem; color:#92400e; font-weight:600;" id="noel-modal-desc">
+                    <div style="background:#fffbeb; border:1px solid #fef3c7; border-radius:10px; padding:9px 12px; margin-bottom:14px; font-size:0.82rem; color:#92400e; font-weight:600;" id="noel-modal-desc">
                         <i class="ti ti-tag"></i> ${discountText}
                     </div>
                     <div style="display:flex; gap:10px;">
-                        <a href="${this.pathPrefix}noel/" class="btn-primary" style="flex:1; padding:9px 12px; border-radius:8px; text-decoration:none; font-size:0.85rem; font-weight:700; text-align:center; background:#991b1b; color:#fff; display:block;">
+                        <a href="${this.pathPrefix}noel/" class="btn-primary" style="flex:1; padding:11px 16px; border-radius:999px; text-decoration:none; font-size:0.86rem; font-weight:700; text-align:center; background:#991b1b; color:#fff; display:block;">
                             Khám Phá Gốm Noel
                         </a>
                     </div>

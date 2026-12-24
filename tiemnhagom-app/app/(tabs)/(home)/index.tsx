@@ -147,9 +147,9 @@ const CATEGORY_BG: Record<string, string> = {
 // Cấu hình 4 hạng thành viên đồng bộ chuẩn xác từ Website & Tab Ưu đãi
 const MEMBERSHIP_TIERS = [
   { id: 'null', name: 'Gốm Mộc', badge: '🪵', min: 0, color: '#8A5A2B' },
-  { id: 'new', name: 'Gốm Nung', badge: '🔥', min: 1000000, color: '#DC2626' },
-  { id: 'mem', name: 'Gốm Men', badge: '✨', min: 5000000, color: '#CA8A04' },
-  { id: 'vip', name: 'Gốm Độc Bản', badge: '👑', min: 10000000, color: '#EF4444' },
+  { id: 'new', name: 'Gốm Nung', badge: '🔥', min: 3000000, color: '#DC2626' },
+  { id: 'mem', name: 'Gốm Men', badge: '✨', min: 10000000, color: '#CA8A04' },
+  { id: 'vip', name: 'Gốm Độc Bản', badge: '👑', min: 25000000, color: '#EF4444' },
 ];
 
 export default function HomeScreen() {
@@ -625,9 +625,9 @@ export default function HomeScreen() {
             const fsProducts = homeFlashSale?.allProducts || [];
             if (fsProducts.length === 0) return null;
             const isUpcomingFs = Boolean(homeFlashSale?.status?.isUpcoming);
-            const startTimeText = homeFlashSale?.status?.startTime
+            const startTimeText = homeFlashSale?.status?.startTime && isUpcomingFs
               ? `Chính thức mở bán lúc ${homeFlashSale.status.startTime.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ${homeFlashSale.status.startTime.toLocaleDateString('vi-VN')} · Săn deal số lượng có hạn!`
-              : 'Săn deal gốm thủ công số lượng có hạn duy nhất Ngày Đôi 12.12!';
+              : 'Săn quà gốm thủ công ưu đãi Mùa Lễ Hội — Miễn phí gói quà từ 120K!';
 
             return (
               <View style={styles.homeFsEditorialWrap}>

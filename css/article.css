@@ -530,6 +530,14 @@ main {
     box-sizing: border-box;
 }
 
+.article-header {
+    text-align: left !important;
+}
+
+.article-title {
+    text-align: left !important;
+}
+
 .article-title,
 .article-breadcrumb .current,
 .article-toc-link,

@@ -167,17 +167,17 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = ({
           : 20;
 
   // 2. GIẢI PHÁP CHUẨN MỰC CHO ANDROID:
-  // Render một View duy nhất có nền kính mờ bán trong suốt (Liquid Frosted Glass).
+  // Đồng bộ 100% giao diện nút tròn/viên thuốc sắc nét (Dark: nền #121212 không viền, Light: nền #FFFFFF viền #E8E1D8).
   // Đặt elevation: 0 để tránh lỗi hardware outline clipping của Android (HWUI) biến hình tròn thành hình bát giác!
   if (Platform.OS === 'android') {
     const androidBg =
       customBg ||
-      (isDark ? 'rgba(26, 24, 22, 0.55)' : 'rgba(255, 255, 255, 0.45)');
+      (isDark ? '#121212' : '#FFFFFF');
     const androidBorderColor =
       customBorderColor ||
-      (isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.65)');
+      (isDark ? 'transparent' : '#E8E1D8');
     const androidBorderWidth =
-      customBorderWidth !== undefined ? customBorderWidth : 1;
+      customBorderWidth !== undefined ? customBorderWidth : (isDark ? 0 : 1);
 
     return (
       <View

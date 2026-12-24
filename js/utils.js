@@ -528,45 +528,120 @@ export function addCustomColorHex(colorName, hexCode) {
     }
 }
 
-// 1.1 Cấu hình hạng thành viên (Membership Tiers)
+// 1.1 Cấu hình hạng thành viên (Membership Tiers — Giảm giá theo Danh mục cha từ 0.5% đến 5%)
 export const MEMBERSHIP_TIERS = [
     {
         id: 'null', name: "Gốm Mộc", min: 0, discount: 0, color: '#95a5a6',
         icon: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
         freeShipping: false,
         categoryDiscounts: {},
+        serviceDiscountPercent: 0,
+        serviceDiscountMax: 0,
         tierUpVoucher: 0,
         birthdayVoucher: 0,
         friendVoucher: false
     },
     {
-        id: 'new', name: "Gốm Nung", min: 1000000, discount: 1, color: '#3498db',
+        id: 'new', name: "Gốm Nung", min: 3000000, discount: 2, color: '#3498db',
         icon: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
         freeShipping: false,
-        categoryDiscounts: { "KitchenWare": 0.5, "HomeDecor": 1 },
+        categoryDiscounts: {
+            "Value Packs": 0.5,
+            "Kitchenware": 0.5,
+            "Dining Decor": 1,
+            "Teatime & Drinks": 1,
+            "Home Decor": 2,
+            "Lifestyle": 2
+        },
+        serviceDiscountPercent: 5,
+        serviceDiscountMax: 100000,
         tierUpVoucher: 50000,
         birthdayVoucher: 50000,
         friendVoucher: false
     },
     {
-        id: 'mem', name: "Gốm Men", min: 5000000, discount: 3, color: '#f1c40f',
+        id: 'mem', name: "Gốm Men", min: 10000000, discount: 3, color: '#f1c40f',
         icon: '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>',
         freeShipping: true,
-        categoryDiscounts: { "Túi, móc khoá, lót ly": 0.5, "KitchenWare": 1, "HomeDecor": 3 },
+        categoryDiscounts: {
+            "Value Packs": 1,
+            "Kitchenware": 1,
+            "Dining Decor": 2,
+            "Teatime & Drinks": 2,
+            "Home Decor": 3,
+            "Lifestyle": 3
+        },
+        serviceDiscountPercent: 5,
+        serviceDiscountMax: 200000,
         tierUpVoucher: 100000,
         birthdayVoucher: 200000,
         friendVoucher: true
     },
     {
-        id: 'vip', name: "Gốm Độc Bản", min: 10000000, discount: 5, color: '#e74c3c',
+        id: 'vip', name: "Gốm Độc Bản", min: 25000000, discount: 5, color: '#e74c3c',
         icon: '<path d="M5 16L3 5l5.5 5L12 2l3.5 8L21 5l-2 11H5zm14 3c0 1.1-.9 2-2 2H7c-1.1 0-2-.9-2-2v-1h14v1z"/>',
         freeShipping: true,
-        categoryDiscounts: { "Túi, móc khoá, lót ly": 1, "KitchenWare": 3, "HomeDecor": 5 },
+        categoryDiscounts: {
+            "Value Packs": 2,
+            "Kitchenware": 2,
+            "Dining Decor": 3,
+            "Teatime & Drinks": 3,
+            "Home Decor": 5,
+            "Lifestyle": 5
+        },
+        serviceDiscountPercent: 5,
+        serviceDiscountMax: 300000,
         tierUpVoucher: 300000,
         birthdayVoucher: 500000,
         friendVoucher: true
     }
 ];
+
+/**
+ * Chuẩn hóa tên danh mục sản phẩm (hoặc danh mục con) về 1 trong 6 Danh mục cha chuẩn:
+ * Dining Decor | Teatime & Drinks | Home Decor | Kitchenware | Lifestyle | Value Packs
+ */
+export function resolveParentCategory(categoryInput) {
+    if (!categoryInput) return '';
+    const raw = typeof categoryInput === 'object'
+        ? (categoryInput.parentCategory || categoryInput.categoryGroup || categoryInput.category || '')
+        : String(categoryInput);
+    const norm = raw.trim().toLowerCase();
+    if (!norm) return '';
+
+    const groups = (Array.isArray(dynamicCategories) && dynamicCategories.length > 0)
+        ? dynamicCategories
+        : DEFAULT_PRODUCT_CATEGORIES;
+    for (const grp of groups) {
+        if (!grp?.name) continue;
+        if (grp.name.toLowerCase() === norm) return grp.name;
+        if (Array.isArray(grp.subs) && grp.subs.some(s => String(s).trim().toLowerCase() === norm)) {
+            return grp.name;
+        }
+    }
+
+    if (norm.includes('value pack') || norm.includes('combo') || norm.includes('set ')) return 'Value Packs';
+    if (norm.includes('kitchen') || norm.includes('nồi') || norm.includes('chảo') || norm.includes('dao') || norm.includes('thớt') || norm.includes('sơ chế')) return 'Kitchenware';
+    if (norm.includes('dining') || norm.includes('bàn ăn') || norm.includes('bát') || norm.includes('chén') || norm.includes('dĩa') || norm.includes('đĩa') || norm.includes('khay') || norm.includes('đũa') || norm.includes('muỗng') || norm.includes('thìa') || norm.includes('nước chấm')) return 'Dining Decor';
+    if (norm.includes('teatime') || norm.includes('drink') || norm.includes('trà') || norm.includes('ly') || norm.includes('tách') || norm.includes('cốc') || norm.includes('lót ly')) return 'Teatime & Drinks';
+    if (norm.includes('home decor') || norm.includes('homedecor') || norm.includes('lọ hoa') || norm.includes('bình hoa') || norm.includes('tượng') || norm.includes('đèn') || norm.includes('bánh mứt')) return 'Home Decor';
+    if (norm.includes('lifestyle') || norm.includes('túi') || norm.includes('móc khoá') || norm.includes('móc khóa') || norm.includes('phòng tắm') || norm.includes('tạp vật') || norm.includes('cá nhân')) return 'Lifestyle';
+    return '';
+}
+
+/**
+ * Lấy % chiết khấu hội viên theo Danh mục cha của sản phẩm (0.5% -> 5%)
+ */
+export function getCategoryDiscountPercent(tier, categoryOrProduct) {
+    if (!tier || !tier.categoryDiscounts || Object.keys(tier.categoryDiscounts).length === 0) return 0;
+    const parentCat = resolveParentCategory(categoryOrProduct);
+    if (parentCat) {
+        const matchedKey = Object.keys(tier.categoryDiscounts).find(k => k.toLowerCase() === parentCat.toLowerCase());
+        if (matchedKey) return Number(tier.categoryDiscounts[matchedKey]) || 0;
+    }
+    // Fallback cho sản phẩm chưa gắn danh mục cha rõ ràng: áp dụng mức nhóm chủ lực (Dining Decor)
+    return Number(tier.categoryDiscounts['Dining Decor'] ?? tier.categoryDiscounts['Value Packs'] ?? 0);
+}
 
 export function isCompletedOrderForLoyalty(order) {
     if (!order) return false;
@@ -656,7 +731,7 @@ export async function fetchUserMembershipInfo(userOrUid = null) {
 
         const profileSpent = Number(userData.totalSpent || userData.spentTotal || 0);
         const totalSpent = Math.max(orderSpent, profileSpent);
-        const tier = getMembershipTier(totalSpent, userData.membershipTier || userData.tier);
+        const tier = getMembershipTier(totalSpent, userData.manualTierOverride || null);
         const effectiveSpentForTier = Math.max(totalSpent, tier.min || 0);
 
         const earnedPoints = Math.floor(totalSpent / 10000);
@@ -842,7 +917,88 @@ export const revealObserver = (typeof IntersectionObserver !== 'undefined') ? ne
 // Gán vào window để các module nạp dữ liệu động (như main.js) có thể sử dụng
 if (revealObserver) window.revealObserver = revealObserver;
 
-export function getProductFlashSaleInfo(product, id, fsSettings = globalFlashSaleSettings) {
+export function getProductAllVariants(product) {
+    if (!product) return [];
+    const list = [];
+    const pushList = (arr, type, typeLabel) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach((v, idx) => {
+            if (!v) return;
+            const name = (typeof v === 'string' ? v : (v.name || v.color || v.pattern || v.label || `Mẫu ${idx + 1}`)).trim();
+            if (!name) return;
+            const key = `${type}:${name}`;
+            if (!list.some(item => item.key === key)) {
+                list.push({
+                    key,
+                    type,
+                    typeLabel,
+                    name,
+                    price: (typeof v === 'object' && v.price && Number(v.price) > 0) ? Number(v.price) : (Number(product.price) || 0),
+                    stock: (typeof v === 'object' && v.stock !== undefined && v.stock !== null && v.stock !== '') ? Number(v.stock) : (Number(product.stock) || 0),
+                    imageUrl: (typeof v === 'object' && (v.imageUrl || v.thumbUrl)) ? (v.imageUrl || v.thumbUrl) : (product.thumbUrl || product.imageUrl || '')
+                });
+            }
+        });
+    };
+    pushList(product.colorVariants, 'color', 'Màu');
+    pushList(product.patternVariants || product.patterns, 'pattern', 'Họa tiết');
+    pushList(product.comboVariants, 'combo', 'Combo');
+    return list;
+}
+
+export function isVariantEligibleForFlashSale(appliedVariants, variantContext) {
+    // Nếu không chọn biến thể nào (mảng rỗng hoặc undefined) -> áp dụng cho TẤT CẢ biến thể của sản phẩm
+    if (!Array.isArray(appliedVariants) || appliedVariants.length === 0) return true;
+    // Nếu không truyền biến thể cụ thể (hiển thị tổng quan sản phẩm) -> trả về true (sản phẩm có tham gia chương trình)
+    if (!variantContext) return true;
+
+    const normalizedSet = new Set(appliedVariants.map(v => String(v).trim().toLowerCase()).filter(Boolean));
+    if (normalizedSet.size === 0) return true;
+
+    const matchName = (type, name) => {
+        if (!name) return false;
+        const clean = String(name).trim().toLowerCase();
+        if (!clean) return false;
+        if (normalizedSet.has(clean)) return true;
+        if (type && normalizedSet.has(`${type}:${clean}`)) return true;
+        return false;
+    };
+
+    if (typeof variantContext === 'string') {
+        const parts = variantContext.split('/').map(s => s.trim()).filter(Boolean);
+        return parts.some(part => {
+            const lower = part.toLowerCase();
+            return normalizedSet.has(lower)
+                || normalizedSet.has(`color:${lower}`)
+                || normalizedSet.has(`pattern:${lower}`)
+                || normalizedSet.has(`combo:${lower}`);
+        });
+    }
+
+    if (typeof variantContext === 'object') {
+        if (variantContext.name) {
+            const type = variantContext.type || '';
+            if (matchName(type, variantContext.name)) return true;
+            if (!type && (matchName('color', variantContext.name) || matchName('pattern', variantContext.name) || matchName('combo', variantContext.name))) {
+                return true;
+            }
+            return false;
+        }
+        const hasSpecific = Boolean(variantContext.color || variantContext.pattern || variantContext.combo || variantContext.comboVariant || variantContext.variant);
+        if (!hasSpecific) return false;
+        if (variantContext.color && matchName('color', variantContext.color)) return true;
+        if (variantContext.pattern && matchName('pattern', variantContext.pattern)) return true;
+        if ((variantContext.combo || variantContext.comboVariant) && matchName('combo', variantContext.combo || variantContext.comboVariant)) return true;
+        if (variantContext.variant && typeof variantContext.variant === 'string') {
+            return isVariantEligibleForFlashSale(appliedVariants, variantContext.variant);
+        }
+        return false;
+    }
+
+    return true;
+}
+
+export function getProductFlashSaleInfo(product, id, fsSettings = globalFlashSaleSettings, variantContext = null) {
     if (!fsSettings || !fsSettings.isActive) return null;
     const now = new Date();
     const startTime = fsSettings.startTime?.toDate ? fsSettings.startTime.toDate() : (fsSettings.startTime ? new Date(fsSettings.startTime) : null);
@@ -860,6 +1016,13 @@ export function getProductFlashSaleInfo(product, id, fsSettings = globalFlashSal
             return {
                 isRunning: true,
                 isUpcoming: false,
+                dealType: 'sale',
+                isBogo: false,
+                isB2G1: false,
+                buyQty: 0,
+                getQty: 0,
+                appliedVariants: [],
+                isPartialVariants: false,
                 salePrice: product.flashSaleGroup,
                 limit: product.stock || 999,
                 sold: 0,
@@ -869,21 +1032,49 @@ export function getProductFlashSaleInfo(product, id, fsSettings = globalFlashSal
         return null;
     }
 
+    const appliedVariants = Array.isArray(itemConfig.appliedVariants) ? itemConfig.appliedVariants.filter(Boolean) : [];
+    const isPartialVariants = appliedVariants.length > 0;
+
+    // Nếu có truyền biến thể cụ thể mà sản phẩm chỉ áp dụng cho danh sách biến thể nhất định -> kiểm tra khớp
+    if (variantContext && isPartialVariants && !isVariantEligibleForFlashSale(appliedVariants, variantContext)) {
+        return null;
+    }
+
     const limit = itemConfig.limit !== undefined ? Number(itemConfig.limit) : 20;
     const sold = itemConfig.sold !== undefined ? Number(itemConfig.sold) : 0;
     const isSoldOut = limit > 0 && sold >= limit;
     const salePrice = Number(itemConfig.salePrice) || 0;
-    const dealType = itemConfig.dealType || 'sale'; // 'sale' | 'bogo_same' | 'bogo_custom'
-    const isBogo = dealType === 'bogo_same' || dealType === 'bogo_custom';
-    const giftProductId = itemConfig.giftProductId || (dealType === 'bogo_same' ? productId : '');
+    const dealType = itemConfig.dealType || 'sale'; // 'sale' | 'bogo_same' | 'bogo_custom' | 'b2g1_same' | 'b2g1_custom'
+    const isBogo1 = dealType === 'bogo_same' || dealType === 'bogo_custom';
+    const isB2G1 = dealType === 'b2g1_same' || dealType === 'b2g1_custom';
+    const isBogo = isBogo1 || isB2G1;
+    const buyQty = isB2G1 ? 2 : (isBogo1 ? 1 : 0);
+    const getQty = isBogo ? 1 : 0;
+    const isSameGift = dealType === 'bogo_same' || dealType === 'b2g1_same';
+    const giftProductId = itemConfig.giftProductId || (isSameGift ? productId : '');
+    const giftVariants = Array.isArray(itemConfig.giftVariants)
+        ? itemConfig.giftVariants.filter(Boolean)
+        : (itemConfig.giftVariant ? [itemConfig.giftVariant] : []);
+    const giftVariant = giftVariants.length === 1 ? giftVariants[0] : (itemConfig.giftVariant || '');
+    const dealBadgeText = isB2G1 ? 'MUA 2 TẶNG 1' : (isBogo1 ? 'TẶNG 1' : '');
+    const dealLabel = isB2G1 ? 'MUA 2 TẶNG 1' : (isBogo1 ? 'MUA 1 TẶNG 1' : '');
 
     return {
         isRunning,
         isUpcoming,
         dealType,
         isBogo,
+        isB2G1,
+        buyQty,
+        getQty,
+        dealBadgeText,
+        dealLabel,
         giftProductId,
-        salePrice: isBogo ? (product.price || 0) : salePrice,
+        giftVariant,
+        giftVariants,
+        appliedVariants,
+        isPartialVariants,
+        salePrice: salePrice > 0 ? salePrice : 0,
         limit,
         sold,
         isSoldOut,
@@ -892,8 +1083,8 @@ export function getProductFlashSaleInfo(product, id, fsSettings = globalFlashSal
     };
 }
 
-export function getProductCurrentPrice(product, fsSettings = globalFlashSaleSettings, id = null) {
-    const fsInfo = getProductFlashSaleInfo(product, id || product.id, fsSettings);
+export function getProductCurrentPrice(product, fsSettings = globalFlashSaleSettings, id = null, variantContext = null) {
+    const fsInfo = getProductFlashSaleInfo(product, id || product.id, fsSettings, variantContext);
     if (fsInfo && fsInfo.isRunning && !fsInfo.isSoldOut && fsInfo.salePrice > 0) {
         return fsInfo.salePrice;
     }
@@ -908,9 +1099,9 @@ export function getProductCurrentPrice(product, fsSettings = globalFlashSaleSett
     return product.price;
 }
 
-export function getProductEffectiveSale(product, fsSettings = globalFlashSaleSettings, id = null) {
-    const fsInfo = getProductFlashSaleInfo(product, id || product.id, fsSettings);
-    if (fsInfo && fsInfo.isRunning && !fsInfo.isSoldOut && fsInfo.salePrice > 0 && product.price > 0) {
+export function getProductEffectiveSale(product, fsSettings = globalFlashSaleSettings, id = null, variantContext = null) {
+    const fsInfo = getProductFlashSaleInfo(product, id || product.id, fsSettings, variantContext);
+    if (fsInfo && fsInfo.isRunning && !fsInfo.isSoldOut && fsInfo.salePrice > 0 && product.price > 0 && fsInfo.salePrice < product.price) {
         return Math.round((1 - fsInfo.salePrice / product.price) * 100);
     }
     return product.sale || 0;
@@ -1888,7 +2079,13 @@ export function updateMembershipPrices(tier) {
         containers.forEach(container => {
             const currentPrice = parseInt(container.getAttribute('data-price')) || 0;
             if (!currentPrice) return;
-            const memPrice = Math.round(currentPrice * (1 - effectiveTier.discount / 100));
+            const itemCat = container.getAttribute('data-category') || '';
+            const discPct = getCategoryDiscountPercent(effectiveTier, itemCat);
+            if (!discPct || discPct <= 0) {
+                container.innerHTML = '';
+                return;
+            }
+            const memPrice = Math.round(currentPrice * (1 - discPct / 100));
             const isDetail = Boolean(container.closest('.product-detail-info') || container.closest('#product-detail-container') || container.closest('.product-detail') || container.closest('.product-price-row'));
             if (isDetail) {
                 container.innerHTML = `
@@ -2202,9 +2399,10 @@ export function renderProductCard(product, id, favsList = [], linkBase = 'produc
         mockProduct.salePrice = null;
     }
 
-    const fsInfo = getProductFlashSaleInfo(mockProduct, id, globalFlashSaleSettings);
-    const currentPrice = getProductCurrentPrice(mockProduct, globalFlashSaleSettings, id);
-    const displaySale = getProductEffectiveSale(mockProduct, globalFlashSaleSettings, id);
+    const cardVariantContext = variantOverride ? { type: variantOverride.type, name: variantOverride.name } : null;
+    const fsInfo = getProductFlashSaleInfo(mockProduct, id, globalFlashSaleSettings, cardVariantContext);
+    const currentPrice = getProductCurrentPrice(mockProduct, globalFlashSaleSettings, id, cardVariantContext);
+    const displaySale = getProductEffectiveSale(mockProduct, globalFlashSaleSettings, id, cardVariantContext);
     const hasSale = displaySale > 0;
     let isOutOfStock = Boolean(product.manualOutOfStock) || Boolean(product.isOutOfStock) || (product.stock || 0) <= 0;
     if (product.isCombo && Array.isArray(product.comboVariants) && product.comboVariants.length > 0) {
@@ -2242,7 +2440,9 @@ export function renderProductCard(product, id, favsList = [], linkBase = 'produc
     const isNoelProduct = !isOutOfStock && Boolean(product.isNoel);
     const noelBadge = isNoelProduct ? `<div class="product-badge-circle badge-noel" title="Bộ sưu tập Giáng Sinh"><span style="font-size: 0.68rem; line-height: 1;"><i class="ti ti-christmas-tree"></i></span><span style="font-size: 0.6rem; font-weight: 800; text-transform: uppercase; line-height: 1.1; letter-spacing: 0.3px;">Noel</span></div>` : '';
 
-    const showCornerRibbon = isNoelProduct && (window.noelHolidaySettings ? window.noelHolidaySettings.showCornerRibbon !== false : true);
+    const isFsItem = fsInfo && fsInfo.isRunning && !fsInfo.isSoldOut;
+    const hasLeftBadge = isOutOfStock || (isFsItem && fsInfo.isBogo) || hasSale;
+    const showCornerRibbon = isNoelProduct && !hasLeftBadge && (window.noelHolidaySettings ? window.noelHolidaySettings.showCornerRibbon !== false : true);
     const cornerRibbonHtml = showCornerRibbon ? `
         <div class="noel-corner-ribbon-wrap">
             <div class="noel-corner-ribbon"><i class="ti ti-gift" style="font-size:0.6rem;"></i> Noel</div>
@@ -2276,11 +2476,12 @@ export function renderProductCard(product, id, favsList = [], linkBase = 'produc
         } else {
             const percentSold = fsInfo.limit > 0 ? Math.min(100, Math.round((fsInfo.sold / fsInfo.limit) * 100)) : 0;
             const statusText = percentSold >= 80 ? `<i class="ti ti-bolt-filled"></i> SẮP CHÁY HÀNG ${fsInfo.sold}/${fsInfo.limit}` : `<i class="ti ti-flame-filled"></i> ĐÃ BÁN ${fsInfo.sold}/${fsInfo.limit}`;
+            const textContrastStyle = percentSold < 45 ? 'color: #7C2D12; text-shadow: none;' : 'color: #FFFFFF;';
             flashSaleBarHtml = `
                 <div class="flashsale-progress-wrapper">
                     <div class="flashsale-progress-bar">
                         <div class="flashsale-progress-fill" style="width: ${percentSold}%;"></div>
-                        <span class="flashsale-progress-text">${statusText}</span>
+                        <span class="flashsale-progress-text" style="${textContrastStyle}">${statusText}</span>
                     </div>
                 </div>
             `;
@@ -2289,7 +2490,7 @@ export function renderProductCard(product, id, favsList = [], linkBase = 'produc
         flashSaleBarHtml = `
             <div class="flashsale-progress-wrapper">
                 <div class="flashsale-progress-bar" style="background: #FAF5EF; border-color: #E8CCB2;">
-                    <span class="flashsale-progress-text" style="color: #7D563D; text-shadow: none;"><i class="ti ti-alarm"></i> Sắp mở bán 12.12 (${fsInfo.limit} suất)</span>
+                    <span class="flashsale-progress-text" style="color: #7D563D; text-shadow: none;"><i class="ti ti-alarm"></i> Sắp mở bán Flash Sale (${fsInfo.limit} suất)</span>
                 </div>
             </div>
         `;
@@ -2304,25 +2505,27 @@ export function renderProductCard(product, id, favsList = [], linkBase = 'produc
             if (parsed && parsed.discount > 0) activeTier = parsed;
         }
         // Chỉ hiển thị giá thành viên nếu tài khoản thực tế đạt hạng có chiết khấu (> 0%)
-        if (activeTier && activeTier.discount > 0) {
-            const memPrice = Math.round(currentPrice * (1 - activeTier.discount / 100));
+        const cardCatAttr = escapeHTML(product.parentCategory || product.category || '');
+        const cardDiscPct = activeTier ? getCategoryDiscountPercent(activeTier, product) : 0;
+        if (activeTier && cardDiscPct > 0) {
+            const memPrice = Math.round(currentPrice * (1 - cardDiscPct / 100));
             memPriceHtml = `
-                <div class="dynamic-membership-price" data-price="${currentPrice}" style="margin-top: 3px; font-size: 0.76rem; color: #9C7156; font-weight: 600; display: flex; align-items: center; gap: 4px;">
-                    <span>Giá ${activeTier.name}</span>
+                <div class="dynamic-membership-price" data-price="${currentPrice}" data-category="${cardCatAttr}" style="margin-top: 3px; font-size: 0.76rem; color: #9C7156; font-weight: 600; display: flex; align-items: center; gap: 4px;">
+                    <span>Giá ${activeTier.name} (-${cardDiscPct}%)</span>
                     <strong style="color: #9C7156; font-weight: 800;">${new Intl.NumberFormat('vi-VN').format(memPrice)}đ</strong>
                 </div>
             `;
         } else {
-            memPriceHtml = `<div class="dynamic-membership-price" data-price="${currentPrice}"></div>`;
+            memPriceHtml = `<div class="dynamic-membership-price" data-price="${currentPrice}" data-category="${cardCatAttr}"></div>`;
         }
     } catch (e) { }
 
-    const isFsItem = fsInfo && fsInfo.isRunning && !fsInfo.isSoldOut;
     let saleBadge = '';
     if (isFsItem && fsInfo.isBogo) {
-        saleBadge = `<div class="sale-badge" style="background: linear-gradient(135deg, #9C7156, #2B2928); font-size: 0.68rem; font-weight: 800; padding: 3px 7px; letter-spacing: 0.5px;">TẶNG 1</div>`;
+        const badgeText = fsInfo.isB2G1 ? 'MUA 2 TẶNG 1' : 'TẶNG 1';
+        saleBadge = `<div class="sale-badge" style="background: linear-gradient(135deg, #9C7156, #2B2928); color: #FFFFFF; width: auto; height: auto; border-radius: 999px; font-size: 0.66rem; font-weight: 800; padding: 4px 9px; letter-spacing: 0.35px; white-space: nowrap;">${badgeText}</div>`;
     } else if (hasSale) {
-        saleBadge = `<div class="sale-badge" style="${isFsItem ? 'background: linear-gradient(135deg, #9C7156, #2B2928);' : ''}">-${displaySale}%</div>`;
+        saleBadge = `<div class="sale-badge" style="${isFsItem ? 'background: linear-gradient(135deg, #9C7156, #2B2928); color: #FFFFFF; font-weight: 800;' : ''}">-${displaySale}%</div>`;
     }
     const stockBadge = isOutOfStock ? `<div class="out-of-stock-badge">Hết hàng</div>` : '';
     const isFav = favsList.includes(id);
@@ -2556,64 +2759,169 @@ export async function addToCart(productData, options = {}) {
         cart = JSON.parse(localStorage.getItem('cart')) || [];
     }
 
-    // Kiểm tra cấu hình Flash Sale để áp dụng ưu đãi Mua 1 Tặng 1 (20/10)
-    let bogoGiftItem = null;
-    try {
-        const fsSettings = await fetchFlashSaleSettings();
-        const fsInfo = getProductFlashSaleInfo({ id: productData.id, price: productData.price }, productData.id, fsSettings);
-        if (fsInfo && fsInfo.isRunning && !fsInfo.isSoldOut && fsInfo.isBogo) {
-            productData.isBogoMain = true;
-            productData.dealNote = "Mua 1 Tặng 1 (20/10)";
-
-            // Xác định sản phẩm quà tặng (cùng loại hoặc sản phẩm khác)
-            let giftPid = fsInfo.giftProductId || productData.id;
-            let giftName = `${productData.name} (Quà tặng 20/10)`;
-            let giftImage = productData.image;
-
-            if (giftPid && giftPid !== productData.id) {
-                try {
-                    const giftSnap = await getDoc(doc(db, "products", giftPid));
-                    if (giftSnap.exists()) {
-                        const giftData = giftSnap.data();
-                        giftName = `${giftData.name} (Quà tặng 20/10)`;
-                        giftImage = giftData.thumbUrl || giftData.imageUrl || productData.image;
-                    }
-                } catch (e) {
-                    console.error("Lỗi lấy thông tin quà tặng BOGO:", e);
-                }
-            }
-
-            bogoGiftItem = {
-                id: `gift_${giftPid}_for_${productData.id}`,
-                realProductId: giftPid,
-                name: giftName,
-                price: 0,
-                originalPrice: productData.price,
-                image: giftImage,
-                quantity: productData.quantity,
-                variant: 'Quà tặng kèm (0đ)',
-                isGift: true,
-                parentProductId: productData.id,
-                category: productData.category || 'Gifts'
-            };
-        }
-    } catch (err) {
-        console.error("Lỗi kiểm tra BOGO khi thêm giỏ hàng:", err);
-    }
-
     const variantStr = productData.variant || '';
+    const itemVariantContext = {
+        color: productData.color || null,
+        pattern: productData.pattern || null,
+        comboVariant: productData.comboVariant || productData.combo || null,
+        variant: variantStr || null
+    };
     const existingItem = cart.find(item => item.id === productData.id && (item.variant || '') === variantStr && !item.isGift);
     if (existingItem) existingItem.quantity += productData.quantity;
     else cart.push(productData);
 
-    // Nếu có quà tặng BOGO, cập nhật quà tặng vào giỏ
-    if (bogoGiftItem) {
-        const existingGift = cart.find(item => item.id === bogoGiftItem.id);
-        if (existingGift) {
-            existingGift.quantity += bogoGiftItem.quantity;
-        } else {
-            cart.push(bogoGiftItem);
+    // Kiểm tra cấu hình Flash Sale để áp dụng ưu đãi Mua 1 Tặng 1 / Mua 2 Tặng 1
+    let bogoGiftAdded = false;
+    let bogoNeedMoreHint = '';
+    try {
+        const fsSettings = await fetchFlashSaleSettings();
+        const fsInfo = getProductFlashSaleInfo(
+            { id: productData.id, price: productData.price },
+            productData.id,
+            fsSettings,
+            itemVariantContext
+        );
+        if (fsInfo && fsInfo.isRunning && !fsInfo.isSoldOut && fsInfo.isBogo) {
+            const buyQty = fsInfo.buyQty || 1;
+            const getQty = fsInfo.getQty || 1;
+            const dealLabelText = fsInfo.isB2G1 ? 'Mua 2 Tặng 1' : 'Mua 1 Tặng 1';
+            const targetItem = existingItem || productData;
+            targetItem.isBogoMain = true;
+            targetItem.dealType = fsInfo.dealType;
+            targetItem.buyQty = buyQty;
+            targetItem.getQty = getQty;
+            targetItem.dealNote = dealLabelText;
+
+            // Tính tổng số lượng các item hợp lệ của sản phẩm này trong giỏ
+            const totalEligibleQty = cart
+                .filter(item => !item.isGift && item.id === productData.id && isVariantEligibleForFlashSale(fsInfo.appliedVariants, {
+                    color: item.color || null,
+                    pattern: item.pattern || null,
+                    comboVariant: item.comboVariant || item.combo || null,
+                    variant: item.variant || null
+                }))
+                .reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
+
+            const expectedGiftQty = Math.floor(totalEligibleQty / buyQty) * getQty;
+            const giftPid = fsInfo.giftProductId || productData.id;
+            const giftCartId = `gift_${giftPid}_for_${productData.id}`;
+            const existingGiftIdx = cart.findIndex(item => item.id === giftCartId || (item.isGift && item.parentProductId === productData.id));
+
+            if (expectedGiftQty > 0) {
+                if (existingGiftIdx > -1) {
+                    const existingGift = cart[existingGiftIdx];
+                    const prevQty = Number(existingGift.quantity) || 0;
+                    existingGift.quantity = expectedGiftQty;
+                    existingGift.dealType = fsInfo.dealType;
+                    existingGift.buyQty = buyQty;
+                    existingGift.getQty = getQty;
+                    existingGift.dealLabel = dealLabelText;
+                    if (Array.isArray(existingGift.giftSelections) && existingGift.giftSelections.length > 0) {
+                        const curSum = existingGift.giftSelections.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+                        if (expectedGiftQty > curSum) {
+                            existingGift.giftSelections[0].qty = (Number(existingGift.giftSelections[0].qty) || 0) + (expectedGiftQty - curSum);
+                        } else if (expectedGiftQty < curSum) {
+                            let excess = curSum - expectedGiftQty;
+                            for (let i = existingGift.giftSelections.length - 1; i >= 0 && excess > 0; i--) {
+                                const take = Math.min(existingGift.giftSelections[i].qty, excess);
+                                existingGift.giftSelections[i].qty -= take;
+                                excess -= take;
+                                if (existingGift.giftSelections[i].qty <= 0) existingGift.giftSelections.splice(i, 1);
+                            }
+                        }
+                    } else if (prevQty !== expectedGiftQty && existingGift.giftVariantKey) {
+                        existingGift.giftSelections = [{
+                            key: existingGift.giftVariantKey,
+                            type: existingGift.color ? 'color' : (existingGift.pattern ? 'pattern' : (existingGift.comboVariant ? 'combo' : '')),
+                            name: existingGift.color || existingGift.pattern || existingGift.comboVariant || 'Mặc định',
+                            imageUrl: existingGift.image || '',
+                            qty: expectedGiftQty
+                        }];
+                    }
+                } else {
+                    let giftName = `${productData.name} (Quà tặng ${dealLabelText})`;
+                    let giftImage = productData.image;
+                    let giftData = null;
+                    try {
+                        const giftSnap = await getDoc(doc(db, "products", giftPid));
+                        if (giftSnap.exists()) {
+                            giftData = giftSnap.data();
+                            giftName = `${giftData.name} (Quà tặng ${dealLabelText})`;
+                            giftImage = giftData.thumbUrl || giftData.imageUrl || productData.image;
+                        }
+                    } catch (e) {
+                        console.error("Lỗi lấy thông tin quà tặng BOGO:", e);
+                    }
+
+                    const allGiftVariants = giftData ? getProductAllVariants(giftData) : [];
+                    const allowedGiftKeys = Array.isArray(fsInfo.giftVariants)
+                        ? fsInfo.giftVariants.filter(Boolean)
+                        : (fsInfo.giftVariant ? [fsInfo.giftVariant] : []);
+                    const eligibleGiftVariants = allowedGiftKeys.length > 0
+                        ? allGiftVariants.filter(v => isVariantEligibleForFlashSale(allowedGiftKeys, { type: v.type, name: v.name }))
+                        : allGiftVariants;
+                    const allowGiftVariantChoice = eligibleGiftVariants.length > 1;
+                    let chosenGiftVar = null;
+
+                    if (eligibleGiftVariants.length > 0) {
+                        if (giftPid === productData.id) {
+                            chosenGiftVar = eligibleGiftVariants.find(v =>
+                                (productData.color && v.type === 'color' && v.name === productData.color) ||
+                                (productData.pattern && v.type === 'pattern' && v.name === productData.pattern) ||
+                                ((productData.comboVariant || productData.combo) && v.type === 'combo' && v.name === (productData.comboVariant || productData.combo))
+                            ) || null;
+                        }
+                        if (!chosenGiftVar) {
+                            chosenGiftVar = eligibleGiftVariants.find(v => (v.stock || 0) > 0) || eligibleGiftVariants[0];
+                        }
+                    }
+
+                    if (chosenGiftVar?.imageUrl) giftImage = chosenGiftVar.imageUrl;
+
+                    cart.push({
+                        id: giftCartId,
+                        realProductId: giftPid,
+                        name: giftName,
+                        price: 0,
+                        originalPrice: giftData?.price || productData.price,
+                        image: giftImage,
+                        quantity: expectedGiftQty,
+                        variant: chosenGiftVar ? `Quà tặng (0đ) · ${chosenGiftVar.name}` : 'Quà tặng kèm (0đ)',
+                        giftVariantKey: chosenGiftVar ? chosenGiftVar.key : '',
+                        giftSelections: chosenGiftVar ? [{
+                            key: chosenGiftVar.key,
+                            type: chosenGiftVar.type,
+                            name: chosenGiftVar.name,
+                            imageUrl: chosenGiftVar.imageUrl || giftImage,
+                            qty: expectedGiftQty
+                        }] : [],
+                        allowedGiftVariants: allowedGiftKeys,
+                        color: chosenGiftVar?.type === 'color' ? chosenGiftVar.name : null,
+                        pattern: chosenGiftVar?.type === 'pattern' ? chosenGiftVar.name : null,
+                        comboVariant: chosenGiftVar?.type === 'combo' ? chosenGiftVar.name : null,
+                        allowGiftVariantChoice,
+                        isGift: true,
+                        parentProductId: productData.id,
+                        dealType: fsInfo.dealType,
+                        dealLabel: dealLabelText,
+                        buyQty,
+                        getQty,
+                        category: giftData?.category || productData.category || 'Gifts'
+                    });
+                }
+                bogoGiftAdded = true;
+            } else {
+                if (existingGiftIdx > -1) {
+                    cart.splice(existingGiftIdx, 1);
+                }
+                if (buyQty > 1) {
+                    const needMore = buyQty - (totalEligibleQty % buyQty);
+                    bogoNeedMoreHint = ` — Mua thêm ${needMore} sản phẩm để nhận ngay 1 quà tặng 0đ (${dealLabelText})!`;
+                }
+            }
         }
+    } catch (err) {
+        console.error("Lỗi kiểm tra ưu đãi tặng quà khi thêm giỏ hàng:", err);
     }
 
     if (user) await setDoc(doc(db, "carts", user.uid), { items: cart });
@@ -2633,12 +2941,15 @@ export async function addToCart(productData, options = {}) {
 
     // Mở Drawer giỏ hàng sau khi sản phẩm bay tới đích để tạo cảm giác mượt mà
     setTimeout(() => {
+        if (bogoNeedMoreHint) {
+            showToast(`Đã thêm ${productData.name}${bogoNeedMoreHint}`);
+        }
         if (typeof openDrawerCart === 'function') {
             openDrawerCart();
         } else if (window.openDrawerCart) {
             window.openDrawerCart();
-        } else {
-            const giftNotice = bogoGiftItem ? ' (Kèm 1 quà tặng 0đ)' : '';
+        } else if (!bogoNeedMoreHint) {
+            const giftNotice = bogoGiftAdded ? ' (Kèm quà tặng 0đ)' : '';
             showToast(`Đã thêm ${productData.quantity} ${productData.name}${giftNotice} vào giỏ hàng!`);
         }
     }, 450);
@@ -3245,7 +3556,8 @@ export async function loadSharedComponents(pathPrefix = './') {
                 .replace(/href="return-refund-policy\.html"/g, `href="${pathPrefix}chinh-sach/return-refund-policy.html"`)
                 .replace(/href="chinh-sach-gia\.html"/g, `href="${pathPrefix}chinh-sach/chinh-sach-gia.html"`)
                 .replace(/href="giai-quyet-khieu-nai\.html"/g, `href="${pathPrefix}chinh-sach/giai-quyet-khieu-nai.html"`)
-                .replace(/href="ho-tro-truc-tuyen\.html"/g, `href="${pathPrefix}ho-tro-truc-tuyen.html"`);
+                .replace(/href="ho-tro-truc-tuyen\.html"/g, `href="${pathPrefix}ho-tro-truc-tuyen.html"`)
+                .replace(/href="download\.html"/g, `href="${pathPrefix}download.html"`);
         };
 
         if (h.ok) {

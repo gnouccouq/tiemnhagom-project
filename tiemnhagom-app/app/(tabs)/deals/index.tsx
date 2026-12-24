@@ -10,6 +10,7 @@ import {
   RefreshControl,
   Modal,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -19,12 +20,16 @@ import * as Haptics from 'expo-haptics';
 import { CeramicPointIcon } from '../../../src/components/CeramicPointIcon';
 import { Header } from '../../../src/components/Header';
 import { GlazeFluidCard } from '../../../src/components/GlazeFluidCard';
+import { DailyCheckInCard } from '../../../src/components/DailyCheckInCard';
+import { DealsLoyaltyHeroCard } from '../../../src/components/DealsLoyaltyHeroCard';
+import { HotDealsShowcase } from '../../../src/components/HotDealsShowcase';
+import { PointsInfoStationCard } from '../../../src/components/PointsInfoStationCard';
 import { AnimatedCenterModal } from '../../../src/components/AnimatedCenterModal';
 import { ScalePressable } from '../../../src/components/ScalePressable';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useDialog } from '../../../src/context/DialogContext';
 import { getUserOrders } from '../../../src/services/orderService';
-import { syncUserLoyaltyAndVouchers, calculateCeramicPoints } from '../../../src/services/loyaltyService';
+import { syncUserLoyaltyAndVouchers, calculateCeramicPoints, getCachedLoyalty } from '../../../src/services/loyaltyService';
 import { getActiveCoupons, CouponItem } from '../../../src/services/couponService';
 import {
   getDealsCatalog,
@@ -54,8 +59,8 @@ export const MEMBERSHIP_TIERS = [
   {
     id: 'new',
     name: 'Gốm Nung',
-    min: 1000000,
-    discount: 1,
+    min: 3000000,
+    discount: 2,
     badge: '🔥',
     gradientColors: ['#A31D1D', '#821414', '#520B0B'] as [string, string, ...string[]],
     watercolorBlobs: ['#DC2626', '#E11D48', '#D97706', '#991B1B'],
@@ -66,7 +71,7 @@ export const MEMBERSHIP_TIERS = [
   {
     id: 'mem',
     name: 'Gốm Men',
-    min: 5000000,
+    min: 10000000,
     discount: 3,
     badge: '✨',
     gradientColors: ['#B45309', '#92400E', '#5C2D07'] as [string, string, ...string[]],
@@ -78,7 +83,7 @@ export const MEMBERSHIP_TIERS = [
   {
     id: 'vip',
     name: 'Gốm Độc Bản',
-    min: 10000000,
+    min: 25000000,
     discount: 5,
     badge: '👑',
     gradientColors: ['#27272A', '#18181B', '#09090B'] as [string, string, ...string[]],
@@ -96,9 +101,19 @@ export default function DealsScreen() {
   const { user, userProfile, refreshProfile } = useAuth();
   const dialog = useDialog();
 
-  // Loyalty calculations
-  const [totalSpent, setTotalSpent] = useState<number>(() => Number(userProfile?.totalSpent || (userProfile as any)?.spentTotal || 0));
-  const [redeemedPoints, setRedeemedPoints] = useState<number>(0);
+  const effectiveUserId = userProfile?.uid || user?.uid || '';
+  const isLoggedIn = Boolean(effectiveUserId);
+
+  // Loyalty calculations (khởi tạo từ cache / userProfile để tránh nháy số điểm chưa trừ điểm đã dùng)
+  const initialCachedLoyalty = effectiveUserId ? getCachedLoyalty(effectiveUserId) : null;
+  const [totalSpent, setTotalSpent] = useState<number>(() =>
+    initialCachedLoyalty?.totalSpent ??
+    Number(userProfile?.totalSpent || (userProfile as any)?.spentTotal || 0)
+  );
+  const [redeemedPoints, setRedeemedPoints] = useState<number>(() =>
+    initialCachedLoyalty?.redeemedPoints ??
+    Number((userProfile as any)?.redeemedPoints || 0)
+  );
   const [, setLoadingLoyalty] = useState<boolean>(true);
 
   // Vouchers state from Firestore
@@ -121,7 +136,7 @@ export default function DealsScreen() {
 
   // 1. Tải tổng chi tiêu thực tế từ các đơn hàng hoàn thành & đồng bộ voucher thăng hạng
   const fetchLoyaltyData = useCallback(async () => {
-    if (!user) {
+    if (!effectiveUserId) {
       setTotalSpent(0);
       setRedeemedPoints(0);
       setLoadingLoyalty(false);
@@ -129,7 +144,7 @@ export default function DealsScreen() {
     }
 
     try {
-      const res = await syncUserLoyaltyAndVouchers(userProfile?.uid || user.uid, userProfile);
+      const res = await syncUserLoyaltyAndVouchers(effectiveUserId, userProfile);
       setRedeemedPoints(res.redeemedPoints);
       setTotalSpent(res.totalSpent);
     } catch {
@@ -137,7 +152,7 @@ export default function DealsScreen() {
     } finally {
       setLoadingLoyalty(false);
     }
-  }, [user, userProfile]);
+  }, [effectiveUserId, userProfile]);
 
   // 2. Tải danh sách Voucher (Kho quà) và Danh mục Đổi quà / Thu thập từ Firestore
   const fetchCouponsData = useCallback(async (forceRefresh = false) => {
@@ -231,7 +246,7 @@ export default function DealsScreen() {
   const handlePressDealAction = (deal: DealCatalogItem) => {
     if (processingDealId) return;
 
-    if (!user) {
+    if (!isLoggedIn) {
       dialog.confirm(
         'Yêu cầu đăng nhập',
         'Vui lòng đăng nhập tài khoản Tiệm Nhà Gốm để đổi quà và lưu voucher vào Kho quà của bạn.',
@@ -295,8 +310,8 @@ export default function DealsScreen() {
     }
   }
 
-  // Cứ 10.000đ = 1 điểm (kết hợp kiểm tra membershipTier / tier giống trang Profile)
-  const manualTierRaw = userProfile?.membershipTier || userProfile?.tier;
+  // Chỉ ghi đè hạng nếu admin gắn cờ manualTierOverride riêng (tránh kẹt hạng cũ khi nâng mốc chi tiêu 3tr/10tr/25tr)
+  const manualTierRaw = (userProfile as any)?.manualTierOverride;
   if (manualTierRaw && typeof manualTierRaw === 'string') {
     const cTier = manualTierRaw.toLowerCase().trim();
     let manualIdx = -1;
@@ -341,7 +356,7 @@ export default function DealsScreen() {
   const handleDailyCheckIn = async () => {
     if (checkingIn || checkInState.checkedInToday) return;
 
-    if (!user) {
+    if (!isLoggedIn) {
       dialog.confirm(
         'Yêu cầu đăng nhập',
         'Vui lòng đăng nhập tài khoản Tiệm Nhà Gốm để điểm danh chuỗi 7 ngày và tích lũy Điểm Gốm nhé!',
@@ -358,19 +373,21 @@ export default function DealsScreen() {
       const res = await dailyCheckInSecure();
       if (res.success && res.dateKey) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        const earned = res.pointsEarned || 10;
+        const streakVal = res.streak || 1;
         setLocalCheckInOverride({
           lastCheckInDate: res.dateKey,
-          checkInStreak: res.streak || 1,
-          bonusPoints: res.pointsEarned || 10,
+          checkInStreak: streakVal,
+          bonusPoints: earned,
         });
         // Đồng bộ nền về AuthContext + Firestore để không chặn thông báo thành công
         Promise.all([refreshProfile(), fetchLoyaltyData()]).catch(() => {});
-        const isDay7 = res.streak === 7;
+        const isDay7 = streakVal === 7;
         dialog.alert(
           isDay7 ? 'Chúc mừng chuỗi 7 ngày!' : 'Điểm danh thành công!',
           isDay7
-            ? `Tuyệt vời! Bạn vừa hoàn thành chuỗi 7 ngày liên tiếp và nhận ngay +${res.pointsEarned} Điểm Gốm vào tài khoản.`
-            : `Bạn vừa nhận +${res.pointsEarned} Điểm Gốm (Chuỗi ${res.streak}/7 ngày). Nhớ quay lại ngày mai để giữ chuỗi và nhận +50 điểm ở ngày thứ 7 nhé!`
+            ? `Tuyệt vời! Bạn vừa hoàn thành chuỗi 7 ngày liên tiếp và nhận ngay +${earned} Điểm Gốm vào tài khoản.`
+            : `Bạn vừa nhận +${earned} Điểm Gốm (Chuỗi ${streakVal}/7 ngày). Nhớ quay lại ngày mai để giữ chuỗi và nhận +50 điểm ở ngày thứ 7 nhé!`
         );
       } else {
         if (res.errorCode === 'ALREADY_CHECKED_IN' && res.dateKey) {
@@ -390,6 +407,8 @@ export default function DealsScreen() {
   };
 
   const [scrollY, setScrollY] = useState(0);
+  const scrollViewRef = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const dealsSectionYRef = React.useRef<number>(0);
 
   const Colors = useThemeColor();
   const isDark = Colors.cardBackground !== '#FFFFFF';
@@ -418,9 +437,16 @@ export default function DealsScreen() {
       />
 
       <ScrollView
+        ref={scrollViewRef}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 56 + 8 }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: insets.top + 56 + 8,
+            paddingBottom: Platform.OS === 'ios' ? Math.max(insets.bottom, 20) + 76 : 16,
+          },
+        ]}
         onScroll={(e) => {
           const y = e.nativeEvent.contentOffset.y;
           setScrollY((prev) => (y > 60 && prev > 60 ? prev : y));
@@ -435,472 +461,52 @@ export default function DealsScreen() {
           />
         }
       >
-        {/* ================= KHỐI TỔNG QUAN ĐẦU TRANG (HIỆU ỨNG DÒNG CHẢY MEN GỐM / MÀU NƯỚC LOANG) ================= */}
-        <View style={styles.topSummaryRow}>
-          {/* Card 1: Hạng thành viên & Điểm tích lũy */}
-          <ScalePressable
-            style={styles.tierPointsTouch}
-            activeScale={0.98}
-            onPress={() => router.push('/membership-privileges')}
-          >
-            <GlazeFluidCard
-              gradientColors={currentTier.gradientColors}
-              blobs={currentTier.watercolorBlobs}
-              borderRadius={20}
-              style={styles.tierPointsCard}
-            >
-              <View style={styles.tierPointsLeft}>
-                {/* Logo Tiệm Nhà Gốm đồng bộ chuẩn xác như trang chủ */}
-                <Image
-                  source={require('../../../assets/images/logongang.webp')}
-                  style={styles.headerBrandLogo}
-                  contentFit="contain"
-                  contentPosition="left"
-                  tintColor="#FFFFFF"
-                />
-
-                <Text style={styles.tierNameLabel}>
-                  {t('tier') || 'Hạng'} {getTierName(currentTier.id)}
-                </Text>
-
-                <View style={styles.pointsRow}>
-                  <Text style={styles.pointsNumber}>{points}</Text>
-                  {/* Icon bình gốm đặc (Điểm Gốm) */}
-                  <CeramicPointIcon
-                    size={18}
-                    color="#FFFFFF"
-                    style={styles.flameIcon}
-                  />
-                </View>
-              </View>
-
-              {/* Nút tròn xem QR / Mã vạch thẻ */}
-              <TouchableOpacity
-                style={styles.qrScanBtn}
-                activeOpacity={0.8}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  setQrModalVisible(true);
-                }}
-              >
-                <Ionicons name="qr-code-outline" size={22} color="#FFFFFF" />
-              </TouchableOpacity>
-            </GlazeFluidCard>
-          </ScalePressable>
-
-          {/* Card 2: Kho quà (Hiệu ứng dòng chảy men gốm đồng bộ, chuyển sang /vouchers) */}
-          <ScalePressable
-            style={styles.giftVaultTouch}
-            activeScale={0.98}
-            onPress={() => router.push('/vouchers')}
-          >
-            <GlazeFluidCard
-              gradientColors={currentTier.gradientColors}
-              blobs={currentTier.watercolorBlobs}
-              borderRadius={20}
-              style={styles.giftVaultCard}
-            >
-              <Text style={styles.giftVaultTitle}>{t('giftVault')}</Text>
-
-              {/* Hàng số lượng quà: Sử dụng icon quà phẳng vector đồng bộ */}
-              <View style={styles.giftVaultCountRow}>
-                <Text style={styles.giftVaultCount}>{coupons.length || 0}</Text>
-                <Ionicons name="gift-outline" size={17} color="#FFFFFF" style={styles.giftFlatIcon} />
-                <Ionicons name="chevron-forward" size={14} color="#FFFFFF" />
-              </View>
-            </GlazeFluidCard>
-          </ScalePressable>
-        </View>
+        {/* ================= KHỐI TỔNG QUAN ĐIỂM GỐM & 4 PHÍM TẮT (ĐỒNG BỘ BỐ CỤC HERO) ================= */}
+        <DealsLoyaltyHeroCard
+          points={points}
+          tierName={getTierName(currentTier.id)}
+          tierDiscount={currentTier.discount}
+          gradientColors={currentTier.gradientColors}
+          couponsCount={coupons.length || 0}
+          onPressRedeem={() => router.push('/redeem-deals')}
+          onPressGiftVault={() => router.push('/vouchers')}
+          onPressQr={() => setQrModalVisible(true)}
+          onPressHistory={() => router.push('/points-history')}
+          onPressIntro={() => router.push('/points-intro')}
+          onPressTier={() => router.push('/membership-privileges')}
+          Colors={Colors}
+          isDark={isDark}
+          t={t}
+        />
 
         {/* ================= KHỐI ĐIỂM DANH CHUỖI 7 NGÀY NHẬN ĐIỂM GỐM ================= */}
-        <View style={styles.checkInCard}>
-          <View style={styles.checkInHeaderRow}>
-            <View style={styles.checkInHeaderLeft}>
-              <View
-                style={[
-                  styles.checkInIconCircle,
-                  { backgroundColor: isDark ? '#33281D' : '#F4E4CE' },
-                ]}
-              >
-                <Ionicons
-                  name="calendar"
-                  size={19}
-                  color={isDark ? '#E8CCB2' : '#7C5332'}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.checkInTitle} numberOfLines={1}>Điểm danh hằng ngày</Text>
-                <Text style={styles.checkInSubtitle} numberOfLines={1}>
-                  {checkInState.streakBroken
-                    ? 'Chuỗi trước đã ngắt · Bắt đầu lại'
-                    : 'Chuỗi 7 ngày · Ngày 7 +50 điểm'}
-                </Text>
-              </View>
-            </View>
-            <View style={styles.checkInStreakPill}>
-              <Text style={styles.checkInStreakPillText}>
-                {checkInState.completedDays}/7 ngày
-              </Text>
-            </View>
-          </View>
+        <DailyCheckInCard
+          checkInState={checkInState}
+          checkingIn={checkingIn}
+          onCheckIn={handleDailyCheckIn}
+          Colors={Colors}
+          isDark={isDark}
+          t={t}
+        />
 
-          {/* 7 ô mốc ngày liên tiếp (Ngày 1..6: +10 điểm, Ngày 7: +50 điểm) */}
-          <View style={styles.checkInDaysRow}>
-            {[1, 2, 3, 4, 5, 6, 7].map((dayNum) => {
-              const isDay7 = dayNum === 7;
-              const rewardAmt = isDay7 ? 50 : 10;
-              const isDone = dayNum <= checkInState.completedDays;
-              const isTodayTarget = !checkInState.checkedInToday && dayNum === checkInState.nextDay;
+        {/* ================= KHỐI DEAL HOT !!! (CÁC ƯU ĐÃI ĐƯỢC ĐỔI NHIỀU — BẤM > XEM TẤT CẢ) ================= */}
+        <HotDealsShowcase
+          deals={dealsCatalog}
+          loading={loadingDeals}
+          processingDealId={processingDealId}
+          onPressSeeAll={() => router.push('/redeem-deals')}
+          onPressDeal={handlePressDealAction}
+          Colors={Colors}
+          isDark={isDark}
+          t={t}
+        />
 
-              return (
-                <View key={dayNum} style={styles.checkInDayCol}>
-                  <View
-                    style={[
-                      styles.checkInDayCell,
-                      isDay7 && !isDone && styles.checkInDayCellSpecial,
-                      isTodayTarget && styles.checkInDayCellToday,
-                      isDone && styles.checkInDayCellDone,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.checkInDayReward,
-                        isDay7 && !isDone && styles.checkInDayRewardSpecial,
-                        isDone && styles.checkInDayRewardDone,
-                      ]}
-                    >
-                      +{rewardAmt}
-                    </Text>
-                    <View style={styles.checkInDayIconSlot}>
-                      {isDone ? (
-                        <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" />
-                      ) : isDay7 ? (
-                        <Ionicons
-                          name="gift"
-                          size={15}
-                          color={isDark ? '#F0D095' : '#96681B'}
-                        />
-                      ) : (
-                        <CeramicPointIcon
-                          size={14}
-                          color={
-                            isTodayTarget
-                              ? '#9C7156'
-                              : isDark
-                              ? '#A8A29E'
-                              : '#8C847B'
-                          }
-                        />
-                      )}
-                    </View>
-                  </View>
-                  <Text
-                    style={[
-                      styles.checkInDayLabel,
-                      (isDone || isTodayTarget) && styles.checkInDayLabelActive,
-                    ]}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.78}
-                  >
-                    Ngày {dayNum}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-
-          <ScalePressable
-            style={[
-              styles.checkInActionBtn,
-              checkInState.checkedInToday && styles.checkInActionBtnDone,
-            ]}
-            activeScale={0.97}
-            disabled={checkingIn || checkInState.checkedInToday}
-            onPress={handleDailyCheckIn}
-          >
-            {checkingIn ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : checkInState.checkedInToday ? (
-              <>
-                <Ionicons
-                  name="checkmark-circle"
-                  size={17}
-                  color={isDark ? '#E8CCB2' : '#7C5332'}
-                />
-                <Text style={styles.checkInActionTextDone}>
-                  Đã điểm danh hôm nay
-                </Text>
-              </>
-            ) : (
-              <>
-                <CeramicPointIcon size={15} color="#FFFFFF" />
-                <Text style={styles.checkInActionText}>
-                  Điểm danh ngày {checkInState.nextDay} (+{checkInState.nextRewardPoints} Điểm Gốm)
-                </Text>
-              </>
-            )}
-          </ScalePressable>
-        </View>
-
-        {/* ================= PHÂN MỤC: ĐỔI QUÀ & THU THẬP ƯU ĐÃI (LIÊN KẾT VOUCHER DASHBOARD) ================= */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>{t('newDealsTitle') || 'Ưu đãi mới'}</Text>
-          {dealsCatalog.length > 0 && (
-            <Text style={styles.sectionCountLabel}>{filteredDeals.length} ưu đãi</Text>
-          )}
-        </View>
-
-        {/* Bộ lọc nhanh theo loại ưu đãi */}
-        {dealsCatalog.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.dealFilterRow}
-          >
-            {[
-              { key: 'all' as const, label: 'Tất cả' },
-              { key: 'collect' as const, label: 'Thu thập miễn phí' },
-              { key: 'voucher' as const, label: 'Đổi Voucher' },
-              { key: 'gift' as const, label: 'Đổi Quà gốm' },
-            ].map((tab) => {
-              const active = dealFilter === tab.key;
-              return (
-                <TouchableOpacity
-                  key={tab.key}
-                  style={[styles.dealFilterChip, active && styles.dealFilterChipActive]}
-                  activeOpacity={0.8}
-                  onPress={() => setDealFilter(tab.key)}
-                >
-                  <Text
-                    style={[styles.dealFilterText, active && styles.dealFilterTextActive]}
-                  >
-                    {tab.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
-
-        {loadingDeals && dealsCatalog.length === 0 ? (
-          <View style={styles.dealsLoadingBox}>
-            <ActivityIndicator size="small" color="#9C7156" />
-          </View>
-        ) : filteredDeals.length > 0 ? (
-          <View style={styles.dealsListWrap}>
-            {filteredDeals.map((deal) => {
-              const isBusy = processingDealId === deal.id;
-              const isCollect = deal.claimMode === 'collect_free';
-              const isCeramicGift = deal.rewardKind === 'ceramic_gift';
-              const canAfford = isCollect || points >= deal.pointsCost;
-
-              const valueHeadline = isCeramicGift
-                ? 'Quà tặng gốm thủ công'
-                : deal.type === 'percent'
-                ? `Giảm ${deal.value}%${deal.maxDiscount ? ` (tối đa ${formatCurrency(deal.maxDiscount)})` : ''}`
-                : deal.type === 'free_ship'
-                ? 'Miễn phí vận chuyển'
-                : `Giảm ${formatCurrency(deal.value)}`;
-
-              return (
-                <View key={deal.id} style={styles.dealCard}>
-                  {/* Cột trái: Ảnh sản phẩm gốm hoặc vòng tròn icon pastel men gốm */}
-                  {deal.rewardImageUrl ? (
-                    <Image
-                      source={{ uri: deal.rewardImageUrl }}
-                      style={styles.dealThumbImg}
-                      contentFit="cover"
-                    />
-                  ) : (
-                    <View
-                      style={[
-                        styles.dealIconCircle,
-                        {
-                          backgroundColor: isDark
-                            ? isCeramicGift
-                              ? '#352B1E'
-                              : isCollect
-                              ? '#33281D'
-                              : '#382522'
-                            : isCeramicGift
-                            ? '#F5E4C4'
-                            : isCollect
-                            ? '#F4E4CE'
-                            : '#F6DDD7',
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={isCeramicGift ? 'gift' : isCollect ? 'sparkles' : 'pricetag'}
-                        size={24}
-                        color={
-                          isDark
-                            ? isCeramicGift
-                              ? '#F0D095'
-                              : isCollect
-                              ? '#E8CCB2'
-                              : '#EEA898'
-                            : isCeramicGift
-                            ? '#96681B'
-                            : isCollect
-                            ? '#7C5332'
-                            : '#B5482B'
-                        }
-                      />
-                    </View>
-                  )}
-
-                  {/* Cột giữa & phải: Thông tin + Nút hành động */}
-                  <View style={styles.dealBody}>
-                    <View style={styles.dealBadgeRow}>
-                      <View
-                        style={[
-                          styles.dealKindBadge,
-                          isCollect
-                            ? styles.dealKindBadgeCollect
-                            : isCeramicGift
-                            ? styles.dealKindBadgeGift
-                            : styles.dealKindBadgePoints,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.dealKindBadgeText,
-                            isCollect
-                              ? styles.dealKindBadgeTextCollect
-                              : isCeramicGift
-                              ? styles.dealKindBadgeTextGift
-                              : styles.dealKindBadgeTextPoints,
-                          ]}
-                        >
-                          {isCollect
-                            ? 'Thu thập miễn phí'
-                            : isCeramicGift
-                            ? 'Đổi quà gốm'
-                            : 'Đổi Voucher'}
-                        </Text>
-                      </View>
-                      {deal.userClaimedCount > 0 && !deal.isClaimed ? (
-                        <Text style={styles.dealSlotsText}>
-                          Đã đổi {deal.userClaimedCount}/{deal.maxPerUser}
-                        </Text>
-                      ) : deal.remainingSlots !== null && !deal.isOutOfStock ? (
-                        <Text style={styles.dealSlotsText}>
-                          Còn {deal.remainingSlots} lượt
-                        </Text>
-                      ) : null}
-                    </View>
-
-                    <Text style={styles.dealTitle} numberOfLines={2}>
-                      {deal.name}
-                    </Text>
-
-                    <Text style={styles.dealSubtitle} numberOfLines={2}>
-                      {deal.conditions || valueHeadline}
-                    </Text>
-
-                    <View style={styles.dealBottomRow}>
-                      <View style={styles.dealMetaCol}>
-                        {deal.expiryDate ? (
-                          <Text style={styles.dealExpiryText}>
-                            HSD: {deal.expiryDate}
-                          </Text>
-                        ) : (
-                          <Text style={styles.dealExpiryText}>
-                            {deal.minOrder && deal.minOrder > 0
-                              ? `Đơn từ ${formatCurrency(deal.minOrder)}`
-                              : 'Áp dụng mọi đơn'}
-                          </Text>
-                        )}
-                      </View>
-
-                      <ScalePressable
-                        style={[
-                          styles.dealActionBtn,
-                          deal.isClaimed && styles.dealActionBtnClaimed,
-                          deal.isOutOfStock && styles.dealActionBtnDisabled,
-                          !deal.isClaimed && !deal.isOutOfStock && !canAfford && styles.dealActionBtnLocked,
-                        ]}
-                        activeScale={0.95}
-                        disabled={isBusy || deal.isOutOfStock}
-                        onPress={() => handlePressDealAction(deal)}
-                      >
-                        {isBusy ? (
-                          <ActivityIndicator size="small" color="#FFFFFF" />
-                        ) : deal.isClaimed ? (
-                          <>
-                            <Ionicons
-                              name="checkmark-circle"
-                              size={15}
-                              color={isDark ? '#E8CCB2' : '#7C5332'}
-                            />
-                            <Text style={styles.dealActionTextClaimed}>
-                              {isCollect ? 'Đã thu thập' : 'Đã đổi'}
-                            </Text>
-                          </>
-                        ) : deal.isOutOfStock ? (
-                          <Text style={styles.dealActionTextDisabled}>Hết lượt</Text>
-                        ) : isCollect ? (
-                          <Text style={styles.dealActionText}>Thu thập</Text>
-                        ) : (
-                          <>
-                            <CeramicPointIcon size={14} color="#FFFFFF" />
-                            <Text style={styles.dealActionText}>
-                              Đổi {deal.pointsCost}
-                            </Text>
-                          </>
-                        )}
-                      </ScalePressable>
-                    </View>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        ) : (
-          /* Khối trạng thái rỗng khi chưa có ưu đãi nào trong danh mục đang chọn */
-          <View style={styles.comingSoonCenterCard}>
-            <View style={[styles.comingSoonIconCircle, { backgroundColor: isDark ? '#382522' : '#F6DDD7' }]}>
-              <Ionicons name="gift" size={36} color={isDark ? '#EEA898' : '#B5482B'} />
-            </View>
-
-            <Text style={styles.comingSoonMainTitle}>{t('comingSoonTitle')}</Text>
-
-            <Text style={styles.comingSoonSubDesc}>
-              {t('dealsComingSoonDesc')}
-            </Text>
-
-            {/* Badge hiển thị điểm gốm khả dụng */}
-            <View style={styles.userPointsBadge}>
-              <CeramicPointIcon size={16} color={currentTier.gradientColors[0]} />
-              <Text style={styles.userPointsBadgeText}>
-                {t('youHavePointsAvailable', { points })}
-              </Text>
-            </View>
-
-            <ScalePressable
-              style={[
-                styles.explorePrivilegesBtn,
-                { backgroundColor: currentTier.gradientColors[0] || '#9C7156' },
-              ]}
-              activeScale={0.97}
-              onPress={() => router.push('/membership-privileges')}
-            >
-              <View style={styles.explorePrivilegesContent}>
-                <Text
-                  style={styles.explorePrivilegesText}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.82}
-                >
-                  {t('exploreTierPrivileges', { tier: getTierName(currentTier.id) })}
-                </Text>
-                <Ionicons name="arrow-forward" size={16} color="#FFFFFF" style={{ flexShrink: 0 }} />
-              </View>
-            </ScalePressable>
-          </View>
-        )}
+        {/* ================= TRẠM THÔNG TIN (FAQ ĐIỂM GỐM & HỘI VIÊN) ================= */}
+        <PointsInfoStationCard
+          Colors={Colors}
+          isDark={isDark}
+          t={t}
+        />
       </ScrollView>
 
       {/* ================= MODAL: MÃ THÀNH VIÊN SỐ (QR & BARCODE) ================= */}
@@ -981,7 +587,7 @@ const getStyles = (Colors: any, isDark: boolean) =>
       backgroundColor: Colors.background,
     },
     scrollContent: {
-      paddingBottom: 110,
+      paddingBottom: 16,
     },
 
     // ================= KHỐI TỔNG QUAN ĐẦU TRANG =================
@@ -1358,149 +964,6 @@ const getStyles = (Colors: any, isDark: boolean) =>
       fontSize: 14,
       fontWeight: '700',
       color: '#FFFFFF',
-    },
-
-    // Khối Điểm danh chuỗi 7 ngày nhận Điểm Gốm
-    checkInCard: {
-      marginHorizontal: 16,
-      marginBottom: 22,
-      padding: 16,
-      borderRadius: 20,
-      backgroundColor: isDark ? '#121212' : '#FFFFFF',
-      borderWidth: isDark ? 0 : 1,
-      borderColor: isDark ? 'transparent' : '#EFEAE3',
-      shadowColor: '#000000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: isDark ? 0 : 0.04,
-      shadowRadius: 8,
-      elevation: isDark ? 0 : 2,
-    },
-    checkInHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 10,
-      marginBottom: 14,
-    },
-    checkInHeaderLeft: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
-    checkInIconCircle: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    checkInTitle: {
-      fontSize: 15,
-      fontWeight: '700',
-      color: Colors.textPrimary,
-      marginBottom: 1,
-    },
-    checkInSubtitle: {
-      fontSize: 11.5,
-      color: Colors.textMuted,
-    },
-    checkInStreakPill: {
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 12,
-      backgroundColor: isDark ? '#2B221A' : '#F4E4CE',
-    },
-    checkInStreakPillText: {
-      fontSize: 11.5,
-      fontWeight: '700',
-      color: isDark ? '#E8CCB2' : '#7C5332',
-    },
-    checkInDaysRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: 5,
-      marginBottom: 14,
-    },
-    checkInDayCol: {
-      flex: 1,
-      alignItems: 'center',
-      gap: 5,
-    },
-    checkInDayCell: {
-      width: '100%',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 9,
-      paddingHorizontal: 2,
-      borderRadius: 12,
-      backgroundColor: isDark ? '#1B1A19' : '#FAF7F2',
-      borderWidth: 1,
-      borderColor: isDark ? 'transparent' : '#EFEAE3',
-    },
-    checkInDayCellSpecial: {
-      backgroundColor: isDark ? '#2C2318' : '#F5E4C4',
-      borderColor: isDark ? 'transparent' : '#E8CFA2',
-    },
-    checkInDayCellToday: {
-      borderWidth: 1.5,
-      borderColor: '#9C7156',
-      backgroundColor: isDark ? '#261E18' : '#FDF5EE',
-    },
-    checkInDayCellDone: {
-      backgroundColor: '#9C7156',
-      borderColor: '#9C7156',
-    },
-    checkInDayReward: {
-      fontSize: 11,
-      fontWeight: '700',
-      color: Colors.textPrimary,
-    },
-    checkInDayRewardSpecial: {
-      color: isDark ? '#F0D095' : '#96681B',
-      fontWeight: '800',
-    },
-    checkInDayRewardDone: {
-      color: '#FFFFFF',
-    },
-    checkInDayIconSlot: {
-      height: 22,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginVertical: 2,
-    },
-    checkInDayLabel: {
-      fontSize: 10.5,
-      fontWeight: '600',
-      color: Colors.textMuted,
-      textAlign: 'center',
-    },
-    checkInDayLabelActive: {
-      color: isDark ? '#E8CCB2' : '#9C7156',
-      fontWeight: '700',
-    },
-    checkInActionBtn: {
-      height: 44,
-      borderRadius: 22,
-      backgroundColor: '#9C7156',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 7,
-    },
-    checkInActionBtnDone: {
-      backgroundColor: isDark ? '#2B221A' : '#F4E4CE',
-    },
-    checkInActionText: {
-      fontSize: 14,
-      fontWeight: '700',
-      color: '#FFFFFF',
-    },
-    checkInActionTextDone: {
-      fontSize: 13.5,
-      fontWeight: '700',
-      color: isDark ? '#E8CCB2' : '#7C5332',
     },
 
     // Danh mục Đổi quà & Thu thập ưu đãi

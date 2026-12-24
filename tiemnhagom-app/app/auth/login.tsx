@@ -12,6 +12,9 @@ import {
   Dimensions,
   ScrollView,
   KeyboardAvoidingView,
+  NativeModules,
+  TurboModuleRegistry,
+  Animated as RNAnimated,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -72,6 +75,128 @@ const validatePasswordRules = (pw: string = '') => ({
   special: /[^A-Za-z0-9\s]/.test(pw),
 });
 
+interface FloatingAuthInputProps {
+  label: string;
+  required?: boolean;
+  icon: keyof typeof Ionicons.glyphMap;
+  value: string;
+  onChangeText: (text: string) => void;
+  hasError?: boolean;
+  rightSlot?: React.ReactNode;
+  secureTextEntry?: boolean;
+  keyboardType?: any;
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  autoCorrect?: boolean;
+  textContentType?: any;
+  autoComplete?: any;
+  maxLength?: number;
+}
+
+function FloatingAuthInput({
+  label,
+  required = true,
+  icon,
+  value,
+  onChangeText,
+  hasError = false,
+  rightSlot,
+  secureTextEntry,
+  keyboardType,
+  autoCapitalize,
+  autoCorrect,
+  textContentType,
+  autoComplete,
+  maxLength,
+}: FloatingAuthInputProps) {
+  const inputRef = useRef<any>(null);
+  const [focused, setFocused] = useState(false);
+  const labelAnim = useRef(new RNAnimated.Value(value.length > 0 ? 1 : 0)).current;
+
+  useEffect(() => {
+    RNAnimated.timing(labelAnim, {
+      toValue: focused || value.length > 0 ? 1 : 0,
+      duration: 180,
+      useNativeDriver: false,
+    }).start();
+  }, [focused, value, labelAnim]);
+
+  return (
+    <TouchableOpacity
+      activeOpacity={1}
+      onPress={() => inputRef.current?.focus()}
+      style={[
+        styles.phoneFloatingBox,
+        focused && styles.phoneFloatingBoxFocused,
+        hasError && styles.authInputError,
+      ]}
+    >
+      <RNAnimated.Text
+        pointerEvents="none"
+        numberOfLines={1}
+        style={[
+          styles.phoneFloatingLabel,
+          {
+            top: labelAnim.interpolate({ inputRange: [0, 1], outputRange: [17, 7] }),
+            left: labelAnim.interpolate({ inputRange: [0, 1], outputRange: [48, 20] }),
+            fontSize: labelAnim.interpolate({ inputRange: [0, 1], outputRange: [15, 11.5] }),
+            color: labelAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: ['rgba(255, 255, 255, 0.65)', '#E8CCB2'],
+            }),
+          },
+        ]}
+      >
+        {label}
+        {required ? <Text style={{ color: '#F28B82' }}> *</Text> : null}
+      </RNAnimated.Text>
+
+      <RNAnimated.View
+        style={[
+          styles.phoneInputInnerRow,
+          rightSlot ? { paddingRight: 32 } : undefined,
+          {
+            transform: [
+              {
+                translateY: labelAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, 9],
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        <Ionicons
+          name={icon}
+          size={18}
+          color={focused ? '#E8CCB2' : 'rgba(255, 255, 255, 0.72)'}
+          style={{ marginRight: 10 }}
+        />
+        <TextInput
+          ref={inputRef}
+          style={styles.phoneFloatingInput}
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          secureTextEntry={secureTextEntry}
+          keyboardType={keyboardType}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={autoCorrect}
+          textContentType={textContentType}
+          autoComplete={autoComplete}
+          maxLength={maxLength}
+        />
+      </RNAnimated.View>
+      {rightSlot ? (
+        <View style={styles.floatingRightSlot} pointerEvents="box-none">
+          {rightSlot}
+        </View>
+      ) : null}
+    </TouchableOpacity>
+  );
+}
+
 export default function LoginScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -112,13 +237,35 @@ export default function LoginScreen() {
 
   // Phone OTP ref & states
   const phoneAuthRef = useRef<FirebasePhoneAuthWebViewHandle>(null);
-  const otpInputRef = useRef<TextInput>(null);
+  const nativeConfirmationRef = useRef<any>(null);
+  const otpInputRef = useRef<any>(null);
+  const phoneInputRef = useRef<any>(null);
   const [phone, setPhone] = useState('');
+  const [isPhoneFocused, setIsPhoneFocused] = useState(false);
+  const phoneLabelAnim = useRef(new RNAnimated.Value(0)).current;
   const [verificationId, setVerificationId] = useState('');
   const [otp, setOtp] = useState('');
   const [isOtpFocused, setIsOtpFocused] = useState(false);
   const [isOtpMode, setIsOtpMode] = useState(false);
   const [otpCountdown, setOtpCountdown] = useState(0);
+
+  const isVnPhoneValid = /^0(3|5|7|8|9)\d{8}$/.test(phone);
+
+  useEffect(() => {
+    RNAnimated.timing(phoneLabelAnim, {
+      toValue: isPhoneFocused || phone.length > 0 ? 1 : 0,
+      duration: 180,
+      useNativeDriver: false,
+    }).start();
+  }, [isPhoneFocused, phone, phoneLabelAnim]);
+
+  const handlePhoneChange = (raw: string) => {
+    let digits = raw.replace(/\D/g, '');
+    if (digits.startsWith('84') && digits.length >= 10) {
+      digits = '0' + digits.slice(2);
+    }
+    setPhone(digits.slice(0, 10));
+  };
 
   // Email form fields (đồng bộ quy tắc Email, độ mạnh mật khẩu & xác nhận mật khẩu như bản Web)
   const [email, setEmail] = useState('');
@@ -147,7 +294,7 @@ export default function LoginScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/(tabs)');
+      router.replace('/(tabs)' as any);
     }
   };
 
@@ -304,11 +451,42 @@ export default function LoginScreen() {
     }
   }, [response]);
 
-  // Xử lý gửi mã xác thực OTP qua số điện thoại (giống bản web)
+  // Lấy Firebase Native Auth SDK an toàn (trả về null nếu chạy trên Expo Go hoặc bản build cũ chưa có native module)
+  const getNativeFirebaseAuth = () => {
+    if (Platform.OS === 'web') return null;
+    try {
+      const hasNativeRNFB = Boolean(
+        TurboModuleRegistry?.get?.('NativeRNFBTurboApp') ||
+        NativeModules?.RNFBAppModule
+      );
+      if (!hasNativeRNFB) return null;
+
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const rnfbAuth = require('@react-native-firebase/auth');
+      const authInstance = typeof rnfbAuth.getAuth === 'function'
+        ? rnfbAuth.getAuth()
+        : (typeof rnfbAuth.default === 'function' ? rnfbAuth.default() : null);
+      if (authInstance && typeof (rnfbAuth.signInWithPhoneNumber || authInstance.signInWithPhoneNumber) === 'function') {
+        return { rnfbAuth, authInstance };
+      }
+    } catch {
+      // Chưa có native module -> fallback về WebView
+    }
+    return null;
+  };
+
+  // Xử lý gửi mã xác thực OTP qua số điện thoại (ưu tiên Firebase Native Auth: Play Integrity / Silent APNs, không reCAPTCHA)
   const handleSendOtp = async () => {
     const rawPhone = phone.trim();
     if (!rawPhone) {
       dialog.alert(t('notification') || 'Thông báo', t('phoneRequiredError') || 'Vui lòng nhập số điện thoại');
+      return;
+    }
+    if (!/^0(3|5|7|8|9)\d{8}$/.test(rawPhone)) {
+      dialog.alert(
+        t('notification') || 'Thông báo',
+        t('vnPhoneInvalidAlert')
+      );
       return;
     }
 
@@ -320,8 +498,31 @@ export default function LoginScreen() {
       return;
     }
 
+    const e164Phone = rawPhone.startsWith('0') ? `+84${rawPhone.slice(1)}` : (rawPhone.startsWith('+') ? rawPhone : `+84${rawPhone}`);
+
     setLoading(true);
+    nativeConfirmationRef.current = null;
     try {
+      const nativeAuth = getNativeFirebaseAuth();
+      if (nativeAuth) {
+        const confirmation = typeof nativeAuth.rnfbAuth.signInWithPhoneNumber === 'function'
+          ? await nativeAuth.rnfbAuth.signInWithPhoneNumber(nativeAuth.authInstance, e164Phone)
+          : await nativeAuth.authInstance.signInWithPhoneNumber(e164Phone);
+
+        nativeConfirmationRef.current = confirmation;
+        if (confirmation?.verificationId) {
+          setVerificationId(confirmation.verificationId);
+        }
+        setIsOtpMode(true);
+        setOtpCountdown(60);
+        setOtp('');
+        setTimeout(() => {
+          otpInputRef.current?.focus();
+        }, 250);
+        return;
+      }
+
+      // Fallback WebView khi chạy trên Expo Go / bản binary cũ chưa build kèm @react-native-firebase/auth
       const res = await phoneAuthRef.current?.sendOtp(rawPhone);
       if (res?.success) {
         if (res.verificationId) {
@@ -330,7 +531,6 @@ export default function LoginScreen() {
         setIsOtpMode(true);
         setOtpCountdown(60);
         setOtp('');
-        // Mở bàn phím ngay lập tức
         setTimeout(() => {
           otpInputRef.current?.focus();
         }, 250);
@@ -341,7 +541,14 @@ export default function LoginScreen() {
         );
       }
     } catch (err: any) {
-      dialog.alert(t('error') || 'Lỗi', err.message || t('genericError'));
+      const code = err?.code || '';
+      let msg = err?.message || t('genericError') || 'Không thể gửi mã xác thực.';
+      if (code === 'auth/too-many-requests') {
+        msg = 'Bạn đã yêu cầu mã OTP quá nhiều lần. Vui lòng thử lại sau ít phút.';
+      } else if (code === 'auth/invalid-phone-number') {
+        msg = t('vnPhoneInvalidAlert') || 'Số điện thoại không hợp lệ.';
+      }
+      dialog.alert(t('error') || 'Lỗi', msg);
     } finally {
       setLoading(false);
     }
@@ -359,8 +566,16 @@ export default function LoginScreen() {
     try {
       let phoneUid = '';
 
-      // 1. Xác thực native trực tiếp vào Firebase Auth qua PhoneAuthProvider credential
-      if (verificationId) {
+      // 1. Ưu tiên xác thực qua Firebase Native Auth confirmation (nếu gửi bằng Native SDK)
+      if (nativeConfirmationRef.current && typeof nativeConfirmationRef.current.confirm === 'function') {
+        const userCred = await nativeConfirmationRef.current.confirm(cleanOtp);
+        if (userCred?.user?.uid) {
+          phoneUid = userCred.user.uid;
+        }
+      }
+
+      // 2. Xác thực JS SDK PhoneAuthProvider credential (nếu chưa có phoneUid từ Native)
+      if (!phoneUid && verificationId) {
         try {
           const credential = PhoneAuthProvider.credential(verificationId, cleanOtp);
           const cred = await signInWithCredential(auth, credential);
@@ -368,11 +583,11 @@ export default function LoginScreen() {
             phoneUid = cred.user.uid;
           }
         } catch (credErr: any) {
-          console.warn('Native signInWithCredential attempt failed, trying WebView fallback:', credErr);
+          console.warn('JS signInWithCredential attempt failed, trying WebView fallback:', credErr);
         }
       }
 
-      // 2. Dự phòng bằng WebView xác thực nếu chưa lấy được phoneUid
+      // 3. Dự phòng bằng WebView xác thực nếu chưa lấy được phoneUid
       if (!phoneUid) {
         const res = await phoneAuthRef.current?.verifyOtp(cleanOtp);
         if (res?.success && res.uid) {
@@ -382,8 +597,9 @@ export default function LoginScreen() {
         }
       }
 
-      // 3. Đồng bộ UserProfile & phân quyền
+      // 4. Đồng bộ UserProfile & phân quyền
       await signInWithPhoneResult(phoneUid, phone.trim());
+      nativeConfirmationRef.current = null;
       dialog.showDialog({
         title: t('success') || 'Thành công',
         message: t('loginSuccess') || 'Đăng nhập thành công!',
@@ -397,10 +613,14 @@ export default function LoginScreen() {
         ],
       });
     } catch (err: any) {
-      dialog.alert(
-        t('error') || 'Lỗi',
-        err.message || t('invalidOtpError') || 'Mã OTP không chính xác hoặc đã hết hạn.'
-      );
+      const code = err?.code || '';
+      let msg = err?.message || t('invalidOtpError') || 'Mã OTP không chính xác hoặc đã hết hạn.';
+      if (code === 'auth/invalid-verification-code') {
+        msg = 'Mã OTP không chính xác. Vui lòng kiểm tra lại.';
+      } else if (code === 'auth/code-expired' || code === 'auth/session-expired') {
+        msg = 'Mã OTP đã hết hạn. Vui lòng bấm Gửi lại mã.';
+      }
+      dialog.alert(t('error') || 'Lỗi', msg);
     } finally {
       setLoading(false);
     }
@@ -588,9 +808,11 @@ export default function LoginScreen() {
     }
   };
 
+  const StatusBarComp = StatusBar as any;
+
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <StatusBarComp barStyle="light-content" translucent backgroundColor="transparent" />
 
       {/* FULLSCREEN BACKGROUND IMAGE */}
       <Image
@@ -646,23 +868,23 @@ export default function LoginScreen() {
               {/* CHẾ ĐỘ 1: ĐĂNG KÝ (ĐỒNG BỘ QUY TẮC EMAIL, ĐỘ MẠNH MẬT KHẨU & XÁC NHẬN MẬT KHẨU NHƯ WEB) */}
               {isSignUpMode ? (
                 <>
-                  <View style={styles.authInputGroup}>
-                    <TextInput
-                      style={[
-                        styles.authInput,
-                        trimmedEmail.length > 0 && !emailValid && styles.authInputError,
-                      ]}
-                      placeholder={t('newEmailPlaceholder')}
-                      placeholderTextColor="#A0A0A0"
-                      value={email}
-                      onChangeText={setEmail}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      textContentType="emailAddress"
-                      autoComplete="email"
-                    />
-                  </View>
+                  <FloatingAuthInput
+                    label={t('emailLabel') || 'Email'}
+                    icon="mail-outline"
+                    value={email}
+                    onChangeText={setEmail}
+                    hasError={trimmedEmail.length > 0 && !emailValid}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    textContentType="emailAddress"
+                    autoComplete="email"
+                    rightSlot={
+                      emailValid ? (
+                        <Ionicons name="checkmark-circle" size={19} color="#E8CCB2" style={{ marginLeft: 6 }} />
+                      ) : undefined
+                    }
+                  />
                   {trimmedEmail.length > 0 && (
                     <View style={styles.authHintRow}>
                       <Ionicons
@@ -681,79 +903,79 @@ export default function LoginScreen() {
                     </View>
                   )}
 
-                  <View style={styles.authInputGroup}>
-                    <TextInput
-                      style={[styles.authInput, { paddingRight: 48 }]}
-                      placeholder={t('newPasswordPlaceholder')}
-                      placeholderTextColor="#A0A0A0"
-                      value={password}
-                      onChangeText={setPassword}
-                      secureTextEntry={!showPassword}
-                      textContentType="newPassword"
-                      autoComplete="password-new"
-                    />
-                    <TouchableOpacity
-                      style={styles.authPasswordToggle}
-                      onPress={() => setShowPassword(!showPassword)}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons
-                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                        size={19}
-                        color="#FFF"
-                      />
-                    </TouchableOpacity>
-                  </View>
-
-                  <View style={styles.authRulesCard}>
-                    {[
-                      { key: 'email', valid: emailValid, label: t('authRuleEmail') },
-                      { key: 'length', valid: passwordRules.length, label: t('authRuleLength') },
-                      { key: 'upper', valid: passwordRules.upper, label: t('authRuleUpper') },
-                      { key: 'number', valid: passwordRules.number, label: t('authRuleNumber') },
-                      { key: 'special', valid: passwordRules.special, label: t('authRuleSpecial') },
-                    ].map((rule) => (
-                      <View key={rule.key} style={styles.authRuleRow}>
+                  <FloatingAuthInput
+                    label={t('newPasswordPlaceholder') || 'Mật khẩu mới'}
+                    icon="lock-closed-outline"
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={!showPassword}
+                    textContentType="newPassword"
+                    autoComplete="password-new"
+                    rightSlot={
+                      <TouchableOpacity
+                        onPress={() => setShowPassword(!showPassword)}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{ marginLeft: 8 }}
+                      >
                         <Ionicons
-                          name={rule.valid ? 'checkmark-circle' : 'ellipse-outline'}
-                          size={15}
-                          color={rule.valid ? '#E8CCB2' : 'rgba(255, 255, 255, 0.45)'}
-                          style={{ marginTop: 1 }}
+                          name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={19}
+                          color="rgba(255, 255, 255, 0.85)"
                         />
-                        <Text style={[styles.authRuleText, rule.valid && styles.authRuleTextValid]}>
-                          {rule.label}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
+                      </TouchableOpacity>
+                    }
+                  />
 
-                  <View style={styles.authInputGroup}>
-                    <TextInput
-                      style={[
-                        styles.authInput,
-                        { paddingRight: 48 },
-                        confirmPassword.length > 0 && !isPasswordMatched && styles.authInputError,
-                      ]}
-                      placeholder={t('confirmPasswordPlaceholder')}
-                      placeholderTextColor="#A0A0A0"
-                      value={confirmPassword}
-                      onChangeText={setConfirmPassword}
-                      secureTextEntry={!showConfirmPassword}
-                      textContentType="newPassword"
-                      autoComplete="password-new"
-                    />
-                    <TouchableOpacity
-                      style={styles.authPasswordToggle}
-                      onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons
-                        name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
-                        size={19}
-                        color="#FFF"
-                      />
-                    </TouchableOpacity>
-                  </View>
+                  {password.length > 0 && (
+                    <View style={styles.passwordChipsWrap}>
+                      {[
+                        { key: 'length', valid: passwordRules.length, label: '6+ ký tự' },
+                        { key: 'upper', valid: passwordRules.upper, label: 'Chữ hoa A-Z' },
+                        { key: 'number', valid: passwordRules.number, label: 'Số 0-9' },
+                        { key: 'special', valid: passwordRules.special, label: 'Ký tự đặc biệt' },
+                      ].map((rule) => (
+                        <View
+                          key={rule.key}
+                          style={[styles.passwordChip, rule.valid && styles.passwordChipValid]}
+                        >
+                          <Ionicons
+                            name={rule.valid ? 'checkmark-circle' : 'ellipse-outline'}
+                            size={12}
+                            color={rule.valid ? '#E8CCB2' : 'rgba(255, 255, 255, 0.45)'}
+                          />
+                          <Text style={[styles.passwordChipText, rule.valid && styles.passwordChipTextValid]}>
+                            {rule.label}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
+                  <FloatingAuthInput
+                    label={t('confirmPasswordPlaceholder') || 'Xác nhận mật khẩu'}
+                    icon="lock-closed-outline"
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    hasError={confirmPassword.length > 0 && !isPasswordMatched}
+                    secureTextEntry={!showConfirmPassword}
+                    textContentType="newPassword"
+                    autoComplete="password-new"
+                    rightSlot={
+                      <TouchableOpacity
+                        onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{ marginLeft: 8 }}
+                      >
+                        <Ionicons
+                          name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={19}
+                          color="rgba(255, 255, 255, 0.85)"
+                        />
+                      </TouchableOpacity>
+                    }
+                  />
                   {confirmPassword.length > 0 && (
                     <View style={styles.authHintRow}>
                       <Ionicons
@@ -812,10 +1034,7 @@ export default function LoginScreen() {
                     {loading ? (
                       <ActivityIndicator color="#111" size="small" />
                     ) : (
-                      <>
-                        <Text style={styles.btnAuthSubmitText}>{t('createAccount')}</Text>
-                        <Ionicons name="arrow-forward" size={18} color="#111" style={{ marginLeft: 6 }} />
-                      </>
+                      <Text style={styles.btnAuthSubmitText}>{t('createAccount')}</Text>
                     )}
                   </TouchableOpacity>
 
@@ -834,16 +1053,98 @@ export default function LoginScreen() {
                 <>
                   {!isOtpMode ? (
                     <>
-                      <View style={styles.authInputGroup}>
-                        <TextInput
-                          style={styles.authInput}
-                          placeholder={t('phonePlaceholder') || '+84 123 456 789'}
-                          placeholderTextColor="#A0A0A0"
-                          value={phone}
-                          onChangeText={setPhone}
-                          keyboardType="phone-pad"
-                        />
-                      </View>
+                      <TouchableOpacity
+                        activeOpacity={1}
+                        onPress={() => phoneInputRef.current?.focus()}
+                        style={[
+                          styles.phoneFloatingBox,
+                          isPhoneFocused && styles.phoneFloatingBoxFocused,
+                          phone.length > 0 && !isVnPhoneValid && styles.authInputError,
+                        ]}
+                      >
+                        <RNAnimated.Text
+                          pointerEvents="none"
+                          style={[
+                            styles.phoneFloatingLabel,
+                            {
+                              top: phoneLabelAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [17, 7],
+                              }),
+                              left: phoneLabelAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [48, 20],
+                              }),
+                              fontSize: phoneLabelAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [15, 11.5],
+                              }),
+                              color: phoneLabelAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: ['rgba(255, 255, 255, 0.65)', '#E8CCB2'],
+                              }),
+                            },
+                          ]}
+                        >
+                          {t('phoneNumberLabel')}{' '}
+                          <Text style={{ color: '#F28B82' }}>*</Text>
+                        </RNAnimated.Text>
+
+                        <RNAnimated.View
+                          style={[
+                            styles.phoneInputInnerRow,
+                            isVnPhoneValid ? { paddingRight: 32 } : undefined,
+                            {
+                              transform: [
+                                {
+                                  translateY: phoneLabelAnim.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [0, 9],
+                                  }),
+                                },
+                              ],
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name="call-outline"
+                            size={18}
+                            color={isPhoneFocused ? '#E8CCB2' : 'rgba(255, 255, 255, 0.72)'}
+                            style={{ marginRight: 10 }}
+                          />
+                          <TextInput
+                            ref={phoneInputRef}
+                            style={styles.phoneFloatingInput}
+                            value={phone}
+                            onChangeText={handlePhoneChange}
+                            onFocus={() => setIsPhoneFocused(true)}
+                            onBlur={() => setIsPhoneFocused(false)}
+                            keyboardType="phone-pad"
+                            maxLength={10}
+                            textContentType="telephoneNumber"
+                            autoComplete="tel"
+                          />
+                        </RNAnimated.View>
+                        {isVnPhoneValid && (
+                          <View style={styles.floatingRightSlot} pointerEvents="none">
+                            <Ionicons name="checkmark-circle" size={19} color="#E8CCB2" />
+                          </View>
+                        )}
+                      </TouchableOpacity>
+
+                      {phone.length > 0 && !isVnPhoneValid && (
+                        <View style={styles.authHintRow}>
+                          <Ionicons
+                            name="alert-circle-outline"
+                            size={14}
+                            color="#F2A28C"
+                            style={{ marginTop: 1 }}
+                          />
+                          <Text style={styles.authHintTextError}>
+                            {t('vnPhoneInvalidShort')}
+                          </Text>
+                        </View>
+                      )}
 
                       {/* NÚT GỬI MÃ XÁC THỰC */}
                       <TouchableOpacity
@@ -855,10 +1156,7 @@ export default function LoginScreen() {
                         {loading ? (
                           <ActivityIndicator color="#111" size="small" />
                         ) : (
-                          <>
-                            <Text style={styles.btnAuthSubmitText}>{t('sendOtp')}</Text>
-                            <Ionicons name="arrow-forward" size={18} color="#111" style={{ marginLeft: 6 }} />
-                          </>
+                          <Text style={styles.btnAuthSubmitText}>{t('continue') || 'Tiếp tục'}</Text>
                         )}
                       </TouchableOpacity>
                     </>
@@ -981,37 +1279,27 @@ export default function LoginScreen() {
                       </View>
                     </>
                   )}
-
-                  {/* CHUYỂN SANG ĐĂNG KÝ */}
-                  <View style={styles.switchModeRow}>
-                    <TouchableOpacity
-                      onPress={() => switchAuthMode(true)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={styles.switchModeText}>{t('dontHaveAccount')}</Text>
-                    </TouchableOpacity>
-                  </View>
                 </>
               ) : (
                 /* CHẾ ĐỘ 3: ĐĂNG NHẬP EMAIL (GIỐNG BẢN WEB) */
                 <>
-                  <View style={styles.authInputGroup}>
-                    <TextInput
-                      style={[
-                        styles.authInput,
-                        trimmedEmail.length > 0 && !emailValid && styles.authInputError,
-                      ]}
-                      placeholder={t('emailPlaceholder') || 'example@gmail.com'}
-                      placeholderTextColor="#A0A0A0"
-                      value={email}
-                      onChangeText={setEmail}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      textContentType="emailAddress"
-                      autoComplete="email"
-                    />
-                  </View>
+                  <FloatingAuthInput
+                    label={t('emailLabel') || 'Email'}
+                    icon="mail-outline"
+                    value={email}
+                    onChangeText={setEmail}
+                    hasError={trimmedEmail.length > 0 && !emailValid}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    textContentType="emailAddress"
+                    autoComplete="email"
+                    rightSlot={
+                      emailValid ? (
+                        <Ionicons name="checkmark-circle" size={19} color="#E8CCB2" style={{ marginLeft: 6 }} />
+                      ) : undefined
+                    }
+                  />
                   {trimmedEmail.length > 0 && !emailValid && (
                     <View style={styles.authHintRow}>
                       <Ionicons
@@ -1028,29 +1316,29 @@ export default function LoginScreen() {
                     </View>
                   )}
 
-                  <View style={styles.authInputGroup}>
-                    <TextInput
-                      style={[styles.authInput, { paddingRight: 48 }]}
-                      placeholder={t('passwordPlaceholder') || '******'}
-                      placeholderTextColor="#A0A0A0"
-                      value={password}
-                      onChangeText={setPassword}
-                      secureTextEntry={!showPassword}
-                      textContentType="password"
-                      autoComplete="password"
-                    />
-                    <TouchableOpacity
-                      style={styles.authPasswordToggle}
-                      onPress={() => setShowPassword(!showPassword)}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons
-                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                        size={19}
-                        color="#FFF"
-                      />
-                    </TouchableOpacity>
-                  </View>
+                  <FloatingAuthInput
+                    label={t('passwordLabel') || 'Mật khẩu'}
+                    icon="lock-closed-outline"
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={!showPassword}
+                    textContentType="password"
+                    autoComplete="password"
+                    rightSlot={
+                      <TouchableOpacity
+                        onPress={() => setShowPassword(!showPassword)}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        style={{ marginLeft: 8 }}
+                      >
+                        <Ionicons
+                          name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={19}
+                          color="rgba(255, 255, 255, 0.85)"
+                        />
+                      </TouchableOpacity>
+                    }
+                  />
 
                   {/* NÚT ĐĂNG NHẬP EMAIL */}
                   <View style={styles.actionRowWithBiometric}>
@@ -1067,10 +1355,7 @@ export default function LoginScreen() {
                       {loading ? (
                         <ActivityIndicator color="#111" size="small" />
                       ) : (
-                        <>
-                          <Text style={styles.btnAuthSubmitText}>{t('login')}</Text>
-                          <Ionicons name="arrow-forward" size={18} color="#111" style={{ marginLeft: 6 }} />
-                        </>
+                        <Text style={styles.btnAuthSubmitText}>{t('login')}</Text>
                       )}
                     </TouchableOpacity>
 
@@ -1196,29 +1481,6 @@ export default function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      {/* NÚT QUAY LẠI TRANG GIỚI THIỆU (Đặt sau KeyboardAvoidingView để luôn nhận chạm trên cùng) */}
-      <TouchableOpacity
-        style={{
-          position: 'absolute',
-          top: Math.max(insets.top, Platform.OS === 'android' ? 28 : 44) + 8,
-          left: 16,
-          zIndex: 99,
-          elevation: 12,
-          width: 42,
-          height: 42,
-          borderRadius: 21,
-          backgroundColor: 'rgba(24, 22, 21, 0.56)',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-        activeOpacity={0.75}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        onPress={() => router.replace('/onboarding')}
-        accessibilityLabel="Quay lại trang giới thiệu"
-      >
-        <Ionicons name="chevron-back" size={22} color="#FFFFFF" style={{ marginLeft: -2 }} />
-      </TouchableOpacity>
 
       {/* MODAL QUÊN MẬT KHẨU */}
       <AnimatedCenterModal
@@ -1401,7 +1663,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 20,
+    marginBottom: 14,
   },
   authModalTitle: {
     flex: 1,
@@ -1518,8 +1780,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 8,
-    marginBottom: 6,
+    marginTop: 4,
+    marginBottom: 4,
     width: '100%',
   },
   btnAuthSubmit: {
@@ -1602,7 +1864,7 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   switchModeRow: {
-    marginTop: 14,
+    marginTop: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1614,8 +1876,8 @@ const styles = StyleSheet.create({
   dividerContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 18,
-    marginBottom: 18,
+    marginTop: 14,
+    marginBottom: 14,
   },
   dividerLine: {
     flex: 1,
@@ -1625,20 +1887,20 @@ const styles = StyleSheet.create({
   dividerText: {
     fontSize: 13.5,
     color: 'rgba(255, 255, 255, 0.65)',
-    marginHorizontal: 16,
+    marginHorizontal: 14,
     fontWeight: '500',
   },
   socialButtonsRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 16,
-    marginBottom: 10,
+    gap: 14,
+    marginBottom: 6,
   },
   socialCircleBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1660,7 +1922,7 @@ const styles = StyleSheet.create({
     marginTop: -2,
   },
   authFooterLinks: {
-    marginTop: 12,
+    marginTop: 10,
     alignItems: 'center',
   },
   btnForgotPassword: {
@@ -1750,6 +2012,79 @@ const styles = StyleSheet.create({
   },
   authInputError: {
     borderColor: 'rgba(242, 162, 140, 0.78)',
+  },
+  phoneFloatingBox: {
+    width: '100%',
+    height: 56,
+    backgroundColor: '#1A1817',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 28,
+    paddingHorizontal: 20,
+    marginBottom: 10,
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  phoneFloatingBoxFocused: {
+    borderColor: '#E8CCB2',
+    backgroundColor: '#221F1D',
+  },
+  phoneFloatingLabel: {
+    position: 'absolute',
+    fontWeight: '600',
+    zIndex: 2,
+  },
+  phoneInputInnerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  floatingRightSlot: {
+    position: 'absolute',
+    right: 18,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  phoneFloatingInput: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    paddingVertical: 0,
+    letterSpacing: 0.5,
+  },
+  passwordChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: -4,
+    marginBottom: 14,
+    paddingHorizontal: 4,
+  },
+  passwordChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  passwordChipValid: {
+    backgroundColor: 'rgba(232, 204, 178, 0.16)',
+    borderColor: 'rgba(232, 204, 178, 0.45)',
+  },
+  passwordChipText: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.65)',
+  },
+  passwordChipTextValid: {
+    color: '#E8CCB2',
+    fontWeight: '600',
   },
   authHintRow: {
     flexDirection: 'row',
@@ -1950,10 +2285,10 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   loginLegalNotice: {
-    marginTop: 18,
+    marginTop: 12,
     paddingHorizontal: 8,
-    fontSize: 12,
-    lineHeight: 17.5,
+    fontSize: 10.5,
+    lineHeight: 15.5,
     color: 'rgba(255, 255, 255, 0.68)',
     textAlign: 'center',
   },

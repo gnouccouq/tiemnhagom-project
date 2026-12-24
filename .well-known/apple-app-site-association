@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "APPLE_TEAM_ID.vn.tiemnhagom.app",
+        "paths": [
+          "/product/*",
+          "/order-detail",
+          "/order-detail/*",
+          "/cart/thank-you.html*"
+        ]
+      }
+    ]
+  }
+}

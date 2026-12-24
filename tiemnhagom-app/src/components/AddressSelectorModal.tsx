@@ -91,9 +91,14 @@ export const AddressSelectorModal: React.FC<AddressSelectorModalProps> = ({
           </View>
         ) : (
           savedAddresses.map((addr, index) => {
-            const isSelected =
-              selectedAddress?.id === addr.id ||
-              (selectedAddress?.address === addr.address && selectedAddress?.phone === addr.phone);
+            const hasSameId = Boolean(selectedAddress?.id && addr.id && selectedAddress.id === addr.id);
+            const firstContentIdx = savedAddresses.findIndex(
+              (a) =>
+                (a.address || '') === (selectedAddress?.address || '') &&
+                (a.phone || '') === (selectedAddress?.phone || '') &&
+                (a.fullName || '') === (selectedAddress?.fullName || '')
+            );
+            const isSelected = hasSameId || (!selectedAddress?.id && firstContentIdx === index);
 
             const displayFullLoc = addr.locationName ||
               (addr.wardName && addr.provinceName ? `${addr.wardName}, ${addr.provinceName}` : addr.provinceName || '');
@@ -159,7 +164,9 @@ export const AddressSelectorModal: React.FC<AddressSelectorModalProps> = ({
           activeOpacity={0.88}
         >
           <Ionicons name="add" size={20} color="#9C7156" style={{ marginRight: 6 }} />
-          <Text style={styles.addNewBtnText}>{t('addNewAddressBtn') || '+ Thêm địa chỉ mới'}</Text>
+          <Text style={styles.addNewBtnText}>
+            {(t('addNewAddressBtn') || 'Thêm địa chỉ mới').replace(/^\+\s*/, '')}
+          </Text>
         </TouchableOpacity>
       </View>
     </AnimatedBottomSheetModal>

@@ -768,6 +768,7 @@
         import {
             db, auth, initHeader, showToast, escapeHTML, showModalConfirm, showModalAlert, updateCartCount, openDrawerCart
         } from "./js/utils.js";
+        import { renderOrderTrackingSection } from "./js/order-tracking-widget.js";
         import {
             doc, getDoc, setDoc, collection, query, where, getDocs, limit
         } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
@@ -1149,6 +1150,9 @@
                             </div>
                         </div>
                     ` : ''}
+
+                    <!-- 2B. Thông tin vận chuyển & Hành trình đơn hàng chi tiết (17TRACK / Live Map) -->
+                    ${renderOrderTrackingSection(order, orderId)}
 
                     <!-- 3. Danh sách sản phẩm -->
                     <div class="od-card">

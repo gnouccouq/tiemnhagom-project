@@ -18,6 +18,8 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
   ({ onChallengeStateChange }, ref) => {
     const webViewRef = useRef<WebView>(null);
     const [challengeVisible, setChallengeVisible] = useState(false);
+    const isWebViewReadyRef = useRef(false);
+    const pendingPhoneRef = useRef<string | null>(null);
 
     // Resolvers for asynchronous send & verify
     const sendOtpPromiseRef = useRef<{
@@ -57,8 +59,13 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
             authPhone = '+84' + authPhone;
           }
 
-          const jsCode = `if (typeof window.sendOtp === 'function') { window.sendOtp('${authPhone}'); } else { console.warn('sendOtp not ready'); } true;`;
-          webViewRef.current?.injectJavaScript(jsCode);
+          const jsCode = `if (typeof window.sendOtp === 'function') { window.sendOtp('${authPhone}'); } else { window.__pendingPhone = '${authPhone}'; } true;`;
+          if (isWebViewReadyRef.current) {
+            webViewRef.current?.injectJavaScript(jsCode);
+          } else {
+            pendingPhoneRef.current = authPhone;
+            webViewRef.current?.injectJavaScript(jsCode);
+          }
         });
       },
 
@@ -90,10 +97,32 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
       try {
         const data = JSON.parse(event.nativeEvent.data);
 
-        if (data.type === 'CHALLENGE_STATE') {
+        if (data.type === 'READY') {
+          isWebViewReadyRef.current = true;
+          if (pendingPhoneRef.current) {
+            const phoneToSend = pendingPhoneRef.current;
+            pendingPhoneRef.current = null;
+            webViewRef.current?.injectJavaScript(`if (typeof window.sendOtp === 'function') { window.sendOtp('${phoneToSend}'); } true;`);
+          }
+        } else if (data.type === 'CHALLENGE_STATE') {
           const isVis = Boolean(data.visible);
           setChallengeVisible(isVis);
           onChallengeStateChange?.(isVis);
+          // Nếu đang hiện reCAPTCHA cho người dùng bấm -> gia hạn timeout lên 90 giây
+          if (isVis && sendOtpPromiseRef.current) {
+            clearTimeout(sendOtpPromiseRef.current.timer);
+            sendOtpPromiseRef.current.timer = setTimeout(() => {
+              if (sendOtpPromiseRef.current) {
+                setChallengeVisible(false);
+                onChallengeStateChange?.(false);
+                sendOtpPromiseRef.current.resolve({
+                  success: false,
+                  error: 'Quá thời gian xác minh bảo mật. Vui lòng thử lại.',
+                });
+                sendOtpPromiseRef.current = null;
+              }
+            }, 90000);
+          }
         } else if (data.type === 'RECAPTCHA_SOLVED') {
           setChallengeVisible(false);
           onChallengeStateChange?.(false);
@@ -257,9 +286,17 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
     // Monitor for visible reCAPTCHA challenge modal (chỉ khi đang gửi OTP và bframe thực sự hiện trên màn hình)
     var observer = new MutationObserver(checkChallengeVisibility);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+    setInterval(function() {
+      if (isSendingOtp) checkChallengeVisibility();
+    }, 350);
 
     window.onload = function() {
       initRecaptcha();
+      if (window.__pendingPhone) {
+        var p = window.__pendingPhone;
+        window.__pendingPhone = null;
+        setTimeout(function() { window.sendOtp(p); }, 300);
+      }
     };
 
     window.sendOtp = function(phoneNumber) {
@@ -316,7 +353,21 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
           {challengeVisible && (
             <View style={styles.modalHeader}>
               <Text style={styles.modalHeaderText}>Xác minh bảo mật (reCAPTCHA)</Text>
-              <TouchableOpacity onPress={() => setChallengeVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  setChallengeVisible(false);
+                  onChallengeStateChange?.(false);
+                  if (sendOtpPromiseRef.current) {
+                    clearTimeout(sendOtpPromiseRef.current.timer);
+                    sendOtpPromiseRef.current.resolve({
+                      success: false,
+                      error: 'Bạn đã đóng xác minh bảo mật. Vui lòng thử lại.',
+                    });
+                    sendOtpPromiseRef.current = null;
+                  }
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
                 <Ionicons name="close" size={22} color="#111" />
               </TouchableOpacity>
             </View>
@@ -343,16 +394,16 @@ export const FirebasePhoneAuthWebView = forwardRef<FirebasePhoneAuthWebViewHandl
 
 const styles = StyleSheet.create({
   hiddenContainer: {
-    width: 1,
-    height: 1,
+    width: 360,
+    height: 520,
     position: 'absolute',
     opacity: 0,
-    top: -500,
-    left: -500,
+    top: -1200,
+    left: -1200,
   },
   webViewHidden: {
-    width: 1,
-    height: 1,
+    width: 360,
+    height: 520,
     backgroundColor: 'transparent',
   },
   visibleContainer: {

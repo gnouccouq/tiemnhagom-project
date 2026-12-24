@@ -1599,7 +1599,7 @@ async function fetchOrderHistory(userId, authUser = null) {
                     <div>
                         <div class="member-label">MEMBER TIER</div>
                         <div class="tier-name">${currentTier.name}</div>
-                        <div class="tier-discount">Ưu đãi: Giảm ${currentTier.discount}% đơn hàng</div>
+                        <div class="tier-discount">${currentTier.discount > 0 ? `Ưu đãi: Giảm đến ${currentTier.discount}% theo danh mục` : 'Hạng khởi đầu'}</div>
                         <div class="tier-points" style="margin-top: 5px; font-size: 0.85rem; font-weight: 600; color: #fff; opacity: 0.95;"><i class="ti ti-diamond"></i> Điểm tích lũy: ${points} điểm</div>
                         ${memberSinceWeb ? `<div style="margin-top: 8px; font-size: 0.75rem; color: rgba(255,255,255,0.85); font-style: italic;"><i class="ti ti-calendar"></i> Thành viên từ: ${memberSinceWeb}</div>` : ''}
                     </div>

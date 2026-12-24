@@ -324,14 +324,39 @@
 
             function getTierBenefitsHtml(tier) {
                 if (tier.id === 'null') {
-                    return `<li>Hạng thành viên khởi đầu khi đăng ký tài khoản</li><li>Tích lũy chi tiêu để nhận chiết khấu và quà tặng hấp dẫn</li>`;
+                    return `<li>Hạng thành viên khởi đầu khi đăng ký tài khoản</li><li>Tích lũy chi tiêu đơn hàng lẻ (không tính đơn B2B) để thăng hạng tự động</li>`;
                 }
                 let html = ``;
-                if (tier.discount > 0) html += `<li>Giảm giá trực tiếp <strong>${tier.discount}%</strong> mọi đơn hàng</li>`;
+                if (tier.friendVoucher) html += `<li><strong>Đặc quyền người thân:</strong> Tặng voucher <strong>10% tối đa 150K</strong> cho bạn bè chưa từng mua hàng tại Tiệm</li>`;
+                if (tier.freeShipping) {
+                    html += tier.id === 'vip'
+                        ? `<li><strong>Miễn phí giao hàng toàn quốc</strong> mọi đơn hàng (bao gồm ưu tiên <strong>Giao nhanh 4 Giờ</strong> TP.HCM)</li>`
+                        : `<li><strong>Miễn phí giao hàng toàn quốc</strong> áp dụng cho mọi đơn hàng</li>`;
+                }
                 if (tier.tierUpVoucher > 0) html += `<li>Tặng voucher <strong>${tier.tierUpVoucher / 1000}K</strong> khi lên hạng</li>`;
-                if (tier.friendVoucher) html += `<li><strong>Đặc quyền tặng voucher</strong> cho người thân</li>`;
-                if (tier.freeShipping) html += `<li><strong>Miễn phí giao hàng</strong> toàn quốc</li>`;
-                if (tier.birthdayVoucher > 0) html += `<li><strong>Ưu đãi sinh nhật:</strong> Voucher <strong>${new Intl.NumberFormat('vi-VN').format(tier.birthdayVoucher)}đ</strong></li>`;
+                if (tier.categoryDiscounts) {
+                    const vp = tier.categoryDiscounts['Value Packs'];
+                    const dd = tier.categoryDiscounts['Dining Decor'];
+                    const hd = tier.categoryDiscounts['Home Decor'];
+                    if (vp) html += `<li>Giảm <strong>${vp}%</strong> nhóm <strong>Value Packs &amp; Kitchenware</strong></li>`;
+                    if (dd) html += `<li>Giảm <strong>${dd}%</strong> nhóm <strong>Dining Decor &amp; Teatime &amp; Drinks</strong></li>`;
+                    if (hd) html += `<li>Giảm <strong>${hd}%</strong> nhóm <strong>Home Decor &amp; Lifestyle</strong></li>`;
+                }
+                if (tier.serviceDiscountMax > 0) {
+                    const svcLabel = tier.id === 'new' ? 'Hoa Nhà Gốm hoặc gói quà thủ công cao cấp' : 'Hoa Nhà Gốm hoặc Trang trí sự kiện';
+                    html += `<li>Giảm thêm <strong>${tier.serviceDiscountPercent || 5}% (tối đa ${new Intl.NumberFormat('vi-VN').format(tier.serviceDiscountMax)}đ)</strong> dịch vụ ${svcLabel}</li>`;
+                }
+                if (tier.birthdayVoucher > 0) {
+                    const minOrder = tier.birthdayVoucher * 2;
+                    html += `<li><strong>Ưu đãi sinh nhật:</strong> Voucher <strong>${new Intl.NumberFormat('vi-VN').format(tier.birthdayVoucher)}đ</strong> (áp dụng đơn từ ${new Intl.NumberFormat('vi-VN').format(minOrder)}đ)</li>`;
+                }
+                if (tier.id === 'mem') {
+                    html += `<li>Miễn phí gói quà thủ công &amp; thiệp viết tay theo yêu cầu</li>`;
+                }
+                if (tier.id === 'vip') {
+                    html += `<li><strong>Đặt trước gốm độc bản / BST mới không cần đặt cọc</strong> (giữ hàng ưu tiên 24h–48h)</li>`;
+                    html += `<li><strong>Chăm sóc &amp; tư vấn phối gốm 1-1 ưu tiên</strong>, miễn phí gói quà thủ công &amp; thiệp viết tay</li>`;
+                }
                 return html;
             }
 
@@ -343,7 +368,7 @@
                         <div>
                             <div class="member-label">MEMBER TIER</div>
                             <div class="tier-name">${tier.name}</div>
-                            <div class="tier-discount">${tier.discount > 0 ? `Giảm ${tier.discount}% toàn bộ đơn hàng` : 'Hạng khởi đầu'}</div>
+                            <div class="tier-discount">${tier.discount > 0 ? `Giảm đến ${tier.discount}% theo danh mục` : 'Hạng khởi đầu'}</div>
                         </div>
                     </div>
                     <div class="tier-info-box">
@@ -446,7 +471,7 @@
                         <div>
                             <div class="member-label">MEMBER TIER</div>
                             <div class="tier-name">${currentTier.name}</div>
-                            <div class="tier-discount">Ưu đãi: Giảm ${currentTier.discount}% đơn hàng</div>
+                            <div class="tier-discount">${currentTier.discount > 0 ? `Ưu đãi: Giảm đến ${currentTier.discount}% theo danh mục` : 'Hạng khởi đầu'}</div>
                         </div>
                     </div>
                     ${progressHtml}`;

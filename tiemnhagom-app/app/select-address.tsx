@@ -51,21 +51,41 @@ export default function SelectAddressScreen() {
         ]
       : [];
 
-  const [tempSelected, setTempSelected] = useState<UserAddress | null>(selectedAddress);
+  const findMatchingIndex = (list: UserAddress[], target: UserAddress | null): number => {
+    if (!list.length) return -1;
+    if (target) {
+      if (target.id) {
+        const byId = list.findIndex((a) => a.id && a.id === target.id);
+        if (byId >= 0) return byId;
+      }
+      const byContent = list.findIndex(
+        (a) =>
+          (a.address || '') === (target.address || '') &&
+          (a.phone || '') === (target.phone || '') &&
+          (a.fullName || '') === (target.fullName || '')
+      );
+      if (byContent >= 0) return byContent;
+    }
+    const defIdx = list.findIndex((a) => a.isDefault);
+    return defIdx >= 0 ? defIdx : 0;
+  };
+
+  const [selectedIndex, setSelectedIndex] = useState<number>(() =>
+    findMatchingIndex(savedAddresses, selectedAddress)
+  );
 
   useEffect(() => {
-    if (selectedAddress) {
-      setTempSelected(selectedAddress);
-    }
-  }, [selectedAddress]);
+    setSelectedIndex(findMatchingIndex(savedAddresses, selectedAddress));
+  }, [selectedAddress, savedAddresses.length]);
 
-  const handleSelectAddress = (addr: UserAddress) => {
-    setTempSelected(addr);
+  const handleSelectAddress = (index: number) => {
+    setSelectedIndex(index);
   };
 
   const handleConfirm = () => {
-    if (tempSelected) {
-      setSelectedAddress(tempSelected);
+    const chosen = savedAddresses[selectedIndex];
+    if (chosen) {
+      setSelectedAddress(chosen);
     }
     router.back();
   };
@@ -116,9 +136,7 @@ export default function SelectAddressScreen() {
           </View>
         ) : (
           savedAddresses.map((addr, index) => {
-            const isSelected =
-              tempSelected?.id === addr.id ||
-              (tempSelected?.address === addr.address && tempSelected?.phone === addr.phone);
+            const isSelected = index === selectedIndex;
 
             const displayFullLoc =
               addr.locationName ||
@@ -130,7 +148,7 @@ export default function SelectAddressScreen() {
               <TouchableOpacity
                 key={addr.id || `addr_${index}`}
                 style={[styles.addressCard, isSelected && styles.addressCardSelected]}
-                onPress={() => handleSelectAddress(addr)}
+                onPress={() => handleSelectAddress(index)}
                 activeOpacity={0.85}
               >
                 <View style={[styles.iconBox, { backgroundColor: isSelected ? (isDark ? '#33281D' : '#F4E4CE') : (isDark ? '#2F2A26' : '#EDE5DC') }]}>
@@ -181,7 +199,9 @@ export default function SelectAddressScreen() {
           activeOpacity={0.85}
         >
           <Ionicons name="add" size={20} color="#9C7156" style={{ marginRight: 6 }} />
-          <Text style={styles.addNewBtnText}>{t('addNewAddressBtn') || '+ Thêm địa chỉ mới'}</Text>
+          <Text style={styles.addNewBtnText}>
+            {(t('addNewAddressBtn') || 'Thêm địa chỉ mới').replace(/^\+\s*/, '')}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
 

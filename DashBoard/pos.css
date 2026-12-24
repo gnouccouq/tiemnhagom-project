@@ -1,0 +1,805 @@
+/* ==========================================================================
+   Tiệm Nhà Gốm — Standalone POS Terminal (Figma #5030E5 + App-Style Pill UI)
+   ========================================================================== */
+
+:root {
+    --pos-primary: #5030E5;
+    --pos-primary-hover: #4224CC;
+    --pos-primary-tint: rgba(80, 48, 229, 0.09);
+    --pos-ink: #0D062D;
+    --pos-text: #2E2B3D;
+    --pos-muted: #787486;
+    --pos-bg: #F5F5F7;
+    --pos-surface: #FFFFFF;
+    --pos-border: #ECECF2;
+    --pos-green: #3D8B3A;
+    --pos-amber: #D58D49;
+    --pos-coral: #D8727D;
+}
+
+html,
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    background: var(--pos-bg) !important;
+    color: var(--pos-ink) !important;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   1. TOPBAR (Figma Purple Gradient + Pill Search + Pill Invoice Tabs)
+   ========================================================================== */
+.kiot-pos-topbar {
+    height: 58px !important;
+    background: linear-gradient(135deg, #5030E5 0%, #3E22C2 100%) !important;
+    padding: 0 16px !important;
+    gap: 14px !important;
+    box-shadow: 0 4px 18px rgba(80, 48, 229, 0.22);
+}
+
+.kiot-pos-top-left {
+    gap: 8px !important;
+}
+
+.kiot-pos-search-box {
+    width: 340px !important;
+    height: 38px !important;
+    border-radius: 999px !important;
+    padding: 0 16px !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 2px 8px rgba(13, 6, 45, 0.08);
+}
+
+.kiot-pos-search-box input {
+    font-family: 'Inter', sans-serif !important;
+    font-size: 0.88rem !important;
+    color: var(--pos-ink) !important;
+}
+
+.kiot-pos-barcode-btn {
+    width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    background: rgba(255, 255, 255, 0.18) !important;
+    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+}
+
+.kiot-pos-barcode-btn:hover {
+    background: rgba(255, 255, 255, 0.30) !important;
+}
+
+/* Pill Invoice Tabs */
+.kiot-pos-tabs-wrapper {
+    gap: 8px !important;
+}
+
+.pos-tab {
+    height: 34px !important;
+    padding: 0 14px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 0.84rem !important;
+    font-weight: 600 !important;
+}
+
+.pos-tab:hover {
+    background: rgba(255, 255, 255, 0.25) !important;
+}
+
+.pos-tab.active {
+    background: #FFFFFF !important;
+    color: var(--pos-primary) !important;
+    border-color: #FFFFFF !important;
+    box-shadow: 0 4px 12px rgba(13, 6, 45, 0.14) !important;
+}
+
+.kiot-pos-tab-add {
+    width: 32px !important;
+    height: 32px !important;
+    background: rgba(255, 255, 255, 0.22) !important;
+    border: 1px solid rgba(255, 255, 255, 0.26) !important;
+}
+
+.kiot-pos-icon-link {
+    width: 36px !important;
+    height: 36px !important;
+    justify-content: center !important;
+    background: rgba(255, 255, 255, 0.12) !important;
+    transition: background 0.15s ease, transform 0.15s ease !important;
+}
+
+.kiot-pos-icon-link:hover {
+    background: rgba(255, 255, 255, 0.26) !important;
+    transform: translateY(-1px);
+}
+
+/* Search Suggestions Dropdowns */
+#pos-product-suggestions,
+#pos-customer-suggestions {
+    border-radius: 14px !important;
+    border: 1px solid var(--pos-border) !important;
+    box-shadow: 0 18px 42px rgba(13, 6, 45, 0.16) !important;
+    padding: 6px !important;
+}
+
+.suggestion-item {
+    border-radius: 10px !important;
+}
+
+.suggestion-item.highlighted,
+.suggestion-item:hover {
+    background-color: #FAF9FF !important;
+}
+
+/* ==========================================================================
+   2. MIDDLE WORKSPACE (Left Cart + Right Checkout Panel)
+   ========================================================================== */
+.kiot-pos-middle-content {
+    padding: 14px !important;
+    gap: 14px !important;
+    background: var(--pos-bg) !important;
+}
+
+.kiot-pos-left-container {
+    gap: 12px !important;
+}
+
+.kiot-pos-cart-card {
+    border-radius: 18px !important;
+    border: 1px solid var(--pos-border) !important;
+    box-shadow: 0 2px 10px rgba(13, 6, 45, 0.03) !important;
+    padding: 16px !important;
+}
+
+.kiot-pos-note-card {
+    height: 46px !important;
+    border-radius: 999px !important;
+    border: 1px solid var(--pos-border) !important;
+    padding: 0 18px !important;
+    box-shadow: 0 2px 8px rgba(13, 6, 45, 0.03) !important;
+}
+
+.kiot-pos-note-card:focus-within {
+    border-color: var(--pos-primary) !important;
+    box-shadow: 0 0 0 3px var(--pos-primary-tint) !important;
+}
+
+/* Right Checkout Panel */
+.kiot-pos-right-container {
+    width: 396px !important;
+    border-radius: 18px !important;
+    border: 1px solid var(--pos-border) !important;
+    box-shadow: 0 4px 16px rgba(13, 6, 45, 0.04) !important;
+    padding: 18px 20px !important;
+    gap: 14px !important;
+}
+
+/* Customer Search Pill (F4) */
+.pos-customer-search-box {
+    background: #FAFAFC !important;
+    border: 1px solid #E2E2EA !important;
+    border-radius: 999px !important;
+    padding: 4px 8px 4px 16px !important;
+    height: 42px !important;
+}
+
+.pos-customer-search-box:focus-within {
+    background: #FFFFFF !important;
+    border-color: var(--pos-primary) !important;
+    box-shadow: 0 0 0 3px var(--pos-primary-tint) !important;
+}
+
+.pos-customer-search-box button {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 50% !important;
+    background: var(--pos-primary-tint) !important;
+    color: var(--pos-primary) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pos-customer-search-box button:hover {
+    background: var(--pos-primary) !important;
+    color: #FFFFFF !important;
+}
+
+.pos-selected-customer {
+    background: #FAF9FF !important;
+    border: 1px solid rgba(80, 48, 229, 0.22) !important;
+    border-radius: 12px !important;
+    padding: 9px 12px !important;
+}
+
+/* Financial Totals & Pill Inputs */
+#pos-subtotal,
+#pos-total-amount,
+#pos-change-amount {
+    font-variant-numeric: tabular-nums;
+}
+
+#pos-total-amount {
+    color: var(--pos-primary) !important;
+    font-size: 1.55rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em;
+}
+
+#pos-change-amount {
+    color: var(--pos-green) !important;
+    font-weight: 700 !important;
+}
+
+#pos-bill-discount-input,
+#pos-cash-given {
+    border-radius: 999px !important;
+    border: 1px solid #E2E2EA !important;
+    background: #FAFAFC !important;
+    padding: 6px 14px !important;
+    height: 36px !important;
+    font-family: 'Inter', sans-serif !important;
+    font-variant-numeric: tabular-nums;
+    color: var(--pos-ink) !important;
+}
+
+#pos-bill-discount-input:focus,
+#pos-cash-given:focus {
+    background: #FFFFFF !important;
+    border-color: var(--pos-primary) !important;
+    box-shadow: 0 0 0 3px var(--pos-primary-tint) !important;
+}
+
+/* Fast Cash Suggestion Pills */
+#pos-fast-cash-container {
+    gap: 8px !important;
+}
+
+#pos-fast-cash-container button {
+    border-radius: 999px !important;
+    background: #FAFAFC !important;
+    border: 1px solid #E2E2EA !important;
+    padding: 7px 6px !important;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    color: var(--pos-text) !important;
+    font-variant-numeric: tabular-nums;
+}
+
+#pos-fast-cash-container button:hover {
+    background: var(--pos-primary-tint) !important;
+    color: var(--pos-primary) !important;
+    border-color: var(--pos-primary) !important;
+    box-shadow: 0 4px 10px rgba(80, 48, 229, 0.14) !important;
+}
+
+/* Payment Method Radio Pills */
+.pos-payment-methods {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin-top: 4px !important;
+}
+
+.pos-payment-methods label {
+    justify-content: center !important;
+    padding: 9px 8px !important;
+    border-radius: 999px !important;
+    background: #FAFAFC !important;
+    border: 1.5px solid #E2E2EA !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    color: var(--pos-text) !important;
+    transition: all 0.15s ease !important;
+    white-space: nowrap;
+}
+
+.pos-payment-methods label:hover {
+    border-color: rgba(80, 48, 229, 0.45) !important;
+    background: #FAF9FF !important;
+}
+
+.pos-payment-methods label:has(input:checked) {
+    background: var(--pos-primary-tint) !important;
+    border-color: var(--pos-primary) !important;
+    color: var(--pos-primary) !important;
+}
+
+.pos-payment-methods input[type="radio"] {
+    accent-color: var(--pos-primary) !important;
+}
+
+/* Big Primary Checkout Pill CTA */
+.kiot-pos-checkout-btn {
+    background: linear-gradient(135deg, #5030E5 0%, #3E22C2 100%) !important;
+    height: 52px !important;
+    border-radius: 999px !important;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 1.05rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em;
+    box-shadow: 0 8px 24px rgba(80, 48, 229, 0.34) !important;
+}
+
+.kiot-pos-checkout-btn:hover {
+    background: linear-gradient(135deg, #4224CC 0%, #321AA6 100%) !important;
+    box-shadow: 0 10px 28px rgba(80, 48, 229, 0.44) !important;
+}
+
+/* ==========================================================================
+   3. BOTTOM FOOTER BAR & POS MODALS
+   ========================================================================== */
+.kiot-pos-footerbar {
+    height: 44px !important;
+    background: var(--pos-surface) !important;
+    border-top: 1px solid var(--pos-border) !important;
+    padding: 0 16px !important;
+}
+
+.kiot-pos-foot-tab {
+    padding: 6px 14px !important;
+    border-radius: 999px !important;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 0.82rem !important;
+    font-weight: 600 !important;
+    color: var(--pos-muted) !important;
+}
+
+.kiot-pos-foot-tab:hover {
+    background: var(--pos-bg) !important;
+    color: var(--pos-ink) !important;
+}
+
+.kiot-pos-foot-tab.active {
+    background: var(--pos-primary-tint) !important;
+    color: var(--pos-primary) !important;
+}
+
+.kiot-pos-footerbar [style*="color: #0066cc"] {
+    color: var(--pos-primary) !important;
+}
+
+/* POS Modals (Add Customer & Wide Variant Picker) */
+#pos-add-customer-modal .modal-content,
+#pos-variant-modal .modal-content {
+    border-radius: 18px !important;
+    border: 1px solid var(--pos-border) !important;
+    box-shadow: 0 24px 60px rgba(13, 6, 45, 0.22) !important;
+}
+
+#pos-variant-modal .modal-content {
+    width: min(1160px, 94vw) !important;
+    max-width: 1160px !important;
+    max-height: 90vh !important;
+    padding: 22px 26px 0 26px !important;
+}
+
+#pos-modal-combo-list,
+#pos-modal-color-list,
+#pos-modal-pattern-list {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) !important;
+    gap: 10px !important;
+}
+
+#pos-variant-modal #pos-modal-combo-list > *,
+#pos-variant-modal #pos-modal-color-list > *,
+#pos-variant-modal #pos-modal-pattern-list > * {
+    border-radius: 12px !important;
+    padding: 10px 12px !important;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.14s ease !important;
+}
+
+#pos-variant-modal #pos-modal-combo-list > *:hover,
+#pos-variant-modal #pos-modal-color-list > *:hover,
+#pos-variant-modal #pos-modal-pattern-list > *:hover {
+    border-color: var(--pos-primary) !important;
+    background: #FAF9FF !important;
+    transform: translateY(-1px);
+}
+
+#pos-variant-modal .modal-content > div:last-child {
+    position: sticky !important;
+    bottom: 0 !important;
+    background: #FFFFFF !important;
+    padding: 14px 0 18px 0 !important;
+    margin-top: 16px !important;
+    z-index: 10 !important;
+}
+
+#pos-variant-modal .modal-content > div:last-child button {
+    border-radius: 999px !important;
+    height: 42px !important;
+    padding: 0 22px !important;
+}
+
+#pos-add-customer-modal input[type="text"],
+#pos-add-customer-modal input[type="tel"] {
+    border-radius: 999px !important;
+    padding: 0 16px !important;
+    height: 42px !important;
+    border: 1px solid #E2E2EA !important;
+    background: #FAFAFC !important;
+}
+
+#pos-add-customer-modal input:focus {
+    background: #FFFFFF !important;
+    border-color: var(--pos-primary) !important;
+    box-shadow: 0 0 0 3px var(--pos-primary-tint) !important;
+    outline: none !important;
+}
+
+#pos-add-customer-modal .btn-kiot-primary,
+#pos-btn-confirm-variant {
+    background: var(--pos-primary) !important;
+    border-color: var(--pos-primary) !important;
+    border-radius: 999px !important;
+    font-weight: 700 !important;
+}
+
+#pos-modal-prod-sku {
+    color: var(--pos-primary) !important;
+}
+
+@media (max-width: 960px) {
+    .kiot-pos-middle-content {
+        flex-direction: column !important;
+    }
+
+    .kiot-pos-right-container {
+        width: 100% !important;
+    }
+
+    .kiot-pos-search-box {
+        width: 210px !important;
+    }
+}
+
+
+/* ==========================================================================
+   4. POS ADD CUSTOMER MODAL (2 TABS: BUYER INFO & BUSINESS/HKD INVOICE)
+   ========================================================================== */
+#pos-add-customer-modal .pos-cust-modal-content {
+    max-width: 600px !important;
+    width: 94vw !important;
+    max-height: 90vh !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    border-radius: 20px !important;
+    background: #FFFFFF !important;
+}
+
+.pos-cust-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 22px 14px 22px;
+    border-bottom: 1px solid #F0F0F4;
+    flex-shrink: 0;
+}
+
+.pos-cust-modal-header h3 {
+    margin: 0;
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: var(--pos-ink);
+    letter-spacing: -0.02em;
+}
+
+.pos-cust-modal-header p {
+    margin: 3px 0 0 0;
+    font-size: 0.78rem;
+    color: var(--pos-muted);
+}
+
+.pos-cust-close-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid #ECECF2;
+    background: #F7F7FA;
+    color: var(--pos-muted);
+    font-size: 1.35rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pos-cust-close-btn:hover {
+    background: rgba(216, 114, 125, 0.14);
+    color: #D8727D;
+}
+
+/* 2-Tab Pill Switcher */
+.pos-cust-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 10px 22px;
+    background: #FAFAFC;
+    border-bottom: 1px solid #ECECF2;
+    flex-shrink: 0;
+}
+
+.pos-cust-tab-btn {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--pos-muted);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.84rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.pos-cust-tab-btn:hover {
+    background: #FFFFFF;
+    color: var(--pos-ink);
+}
+
+.pos-cust-tab-btn.active {
+    background: var(--pos-primary);
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(80, 48, 229, 0.24);
+}
+
+.pos-cust-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.pos-cust-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 18px 22px 20px 22px;
+}
+
+.pos-cust-pane {
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.pos-cust-pane.active {
+    display: flex;
+}
+
+.pos-cust-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.pos-cust-field label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--pos-muted);
+    margin-bottom: 6px;
+}
+
+.pos-cust-field label .req {
+    color: #D8727D;
+}
+
+.pos-cust-field input[type="text"],
+.pos-cust-field input[type="tel"],
+.pos-cust-field input[type="email"],
+.pos-cust-field input[type="date"] {
+    width: 100% !important;
+    height: 42px !important;
+    padding: 0 16px !important;
+    border-radius: 999px !important;
+    border: 1px solid #E2E2EA !important;
+    background: #FAFAFC !important;
+    color: var(--pos-ink) !important;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 0.86rem !important;
+    outline: none !important;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pos-cust-field input:focus {
+    background: #FFFFFF !important;
+    border-color: var(--pos-primary) !important;
+    box-shadow: 0 0 0 3px var(--pos-primary-tint) !important;
+}
+
+.pos-cust-pill-group {
+    display: flex;
+    gap: 6px;
+}
+
+.pos-cust-pill {
+    flex: 1;
+    height: 42px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1.5px solid #E2E2EA;
+    background: #FAFAFC;
+    color: var(--pos-text);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.pos-cust-pill:hover {
+    border-color: rgba(80, 48, 229, 0.45);
+    background: #FAF9FF;
+}
+
+.pos-cust-pill.active {
+    background: var(--pos-primary-tint);
+    border-color: var(--pos-primary);
+    color: var(--pos-primary);
+}
+
+/* Fixed Modal Footer */
+.pos-cust-footer {
+    flex-shrink: 0;
+    padding: 14px 22px;
+    border-top: 1px solid #ECECF2;
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.pos-cust-btn-cancel {
+    height: 42px;
+    padding: 0 20px;
+    border-radius: 999px;
+    border: 1px solid #E2E2EA;
+    background: #FFFFFF;
+    color: var(--pos-text);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.pos-cust-btn-cancel:hover {
+    background: #F5F5F7;
+}
+
+.pos-cust-btn-save {
+    height: 42px;
+    padding: 0 24px;
+    border-radius: 999px;
+    border: none;
+    background: var(--pos-primary);
+    color: #FFFFFF;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(80, 48, 229, 0.28);
+    transition: background 0.15s ease, transform 0.14s ease;
+}
+
+.pos-cust-btn-save:hover {
+    background: var(--pos-primary-hover);
+    transform: translateY(-1px);
+}
+
+@media (max-width: 560px) {
+    .pos-cust-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* ==========================================================================
+   5. POS MULTI-VARIANT + QUANTITY PICKER STEPPER
+   ========================================================================== */
+#pos-variant-modal .pos-variant-card {
+    position: relative;
+    user-select: none;
+}
+
+#pos-variant-modal .pos-variant-card.is-multi-selected {
+    border-color: var(--pos-primary) !important;
+    background: #FAF9FF !important;
+    box-shadow: 0 0 0 2px rgba(80, 48, 229, 0.16) !important;
+}
+
+.pos-vqty-stepper {
+    display: none;
+    align-items: center;
+    gap: 2px;
+    background: #FFFFFF;
+    border: 1.5px solid var(--pos-primary);
+    border-radius: 999px;
+    padding: 2px;
+    flex-shrink: 0;
+    margin-left: 6px;
+}
+
+.pos-variant-card.is-multi-selected .pos-vqty-stepper {
+    display: inline-flex;
+}
+
+.pos-vqty-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: none;
+    background: var(--pos-primary-tint);
+    color: var(--pos-primary);
+    font-weight: 800;
+    font-size: 0.9rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.pos-vqty-btn:hover {
+    background: var(--pos-primary);
+    color: #FFFFFF;
+}
+
+.pos-vqty-num {
+    min-width: 22px;
+    text-align: center;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--pos-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+#pos-variant-multi-summary {
+    margin-right: auto;
+    font-size: 0.86rem;
+    color: var(--pos-muted);
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+#pos-variant-multi-summary strong {
+    color: var(--pos-primary);
+    font-weight: 700;
+}
+
+
+/* Missing Tabler Icon SVG Masks for POS */
+.ti-external-link{--ti-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6'/%3E%3Cpath d='M11 13l9 -9'/%3E%3Cpath d='M15 4h5v5'/%3E%3C/svg%3E");-webkit-mask-image:var(--ti-svg);mask-image:var(--ti-svg);}
+.ti-file-invoice{--ti-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3v4a1 1 0 0 0 1 1h4'/%3E%3Cpath d='M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z'/%3E%3Cpath d='M9 7h1m-1 6h6m-2 4h2'/%3E%3C/svg%3E");-webkit-mask-image:var(--ti-svg);mask-image:var(--ti-svg);}
+.ti-user-check{--ti-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2'/%3E%3Cpath d='M16 11l2 2l4 -4'/%3E%3C/svg%3E");-webkit-mask-image:var(--ti-svg);mask-image:var(--ti-svg);}
+.ti-discount-2{--ti-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 15l6 -6'/%3E%3Ccircle cx='9.5' cy='9.5' r='.5' fill='black'/%3E%3Ccircle cx='14.5' cy='14.5' r='.5' fill='black'/%3E%3Cpath d='M5 7.2a2.2 2.2 0 0 1 2.2 -2.2h1a2.2 2.2 0 0 0 1.55 -.64l.7 -.7a2.2 2.2 0 0 1 3.12 0l.7 .7a2.2 2.2 0 0 0 1.55 .64h1a2.2 2.2 0 0 1 2.2 2.2v1a2.2 2.2 0 0 0 .64 1.55l.7 .7a2.2 2.2 0 0 1 0 3.12l-.7 .7a2.2 2.2 0 0 0 -.64 1.55v1a2.2 2.2 0 0 1 -2.2 2.2h-1a2.2 2.2 0 0 0 -1.55 .64l-.7 .7a2.2 2.2 0 0 1 -3.12 0l-.7 -.7a2.2 2.2 0 0 0 -1.55 -.64h-1a2.2 2.2 0 0 1 -2.2 -2.2v-1a2.2 2.2 0 0 0 -.64 -1.55l-.7 -.7a2.2 2.2 0 0 1 0 -3.12l.7 -.7a2.2 2.2 0 0 0 .64 -1.55v-1'/%3E%3C/svg%3E");-webkit-mask-image:var(--ti-svg);mask-image:var(--ti-svg);}

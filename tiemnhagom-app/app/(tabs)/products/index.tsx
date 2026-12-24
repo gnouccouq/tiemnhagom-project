@@ -53,6 +53,7 @@ const M3_ROW_HEIGHT = 48;
 // Ionicons đặc (filled) & bảng màu pastel men gốm đồng bộ với Profile / Home
 const CATEGORY_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
   'all': 'grid',
+  'flash-sale': 'flash',
   'Dining Decor': 'restaurant',
   'Teatime & Drinks': 'cafe',
   'Home Decor': 'flower',
@@ -69,6 +70,7 @@ const CATEGORY_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
 
 const CATEGORY_THEME: Record<string, { lightBg: string; darkBg: string; lightColor: string; darkColor: string }> = {
   'all': { lightBg: '#F2E2D5', darkBg: '#33281D', lightColor: '#8A5A2B', darkColor: '#E8CCB2' },
+  'flash-sale': { lightBg: '#FBEAE7', darkBg: '#3B2320', lightColor: '#C0392B', darkColor: '#F1948A' },
   'Dining Decor': { lightBg: '#F4E4CE', darkBg: '#33281D', lightColor: '#7C5332', darkColor: '#E8CCB2' },
   'Teatime & Drinks': { lightBg: '#F5E4C4', darkBg: '#352B1E', lightColor: '#96681B', darkColor: '#F0D095' },
   'Home Decor': { lightBg: '#F3DFD6', darkBg: '#362722', lightColor: '#A64430', darkColor: '#E8B8A2' },
@@ -174,6 +176,7 @@ function CategoryBubble({
   const bg = isDark ? catTheme.darkBg : catTheme.lightBg;
   const iconColor = isDark ? catTheme.darkColor : catTheme.lightColor;
   const ceramicKey = resolveCeramicCategoryKey(cat.id) || resolveCeramicCategoryKey(cat.name);
+  const isFlashSale = cat.id === 'flash-sale';
 
   return (
     <ScalePressable style={bubbleStyles.wrap} onPress={onPress} activeScale={0.92}>
@@ -181,10 +184,24 @@ function CategoryBubble({
         style={[
           bubbleStyles.circle,
           { backgroundColor: bg },
-          isSelected ? bubbleStyles.circleActive : (isDark ? bubbleStyles.circleInactiveDark : bubbleStyles.circleInactive),
+          isFlashSale
+            ? { borderWidth: 1.5, borderColor: isDark ? 'rgba(241, 148, 138, 0.55)' : 'rgba(192, 57, 43, 0.35)' }
+            : isSelected
+            ? bubbleStyles.circleActive
+            : (isDark ? bubbleStyles.circleInactiveDark : bubbleStyles.circleInactive),
         ]}
       >
-        {ceramicKey ? (
+        {isFlashSale ? (
+          <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="flash" size={12} color={iconColor} style={{ marginBottom: -1 }} />
+            <Text style={{ fontSize: 13, fontWeight: '900', color: iconColor, letterSpacing: 0.4, lineHeight: 16 }}>
+              NOEL
+            </Text>
+            <Text style={{ fontSize: 8, fontWeight: '800', color: iconColor, letterSpacing: 1.1, opacity: 0.85, marginTop: -1 }}>
+              SALE
+            </Text>
+          </View>
+        ) : ceramicKey ? (
           <CeramicCategoryIcon categoryKey={ceramicKey} size={28} color={iconColor} />
         ) : cat.imageUrl ? (
           <Image source={{ uri: cat.imageUrl }} style={bubbleStyles.image} contentFit="cover" />
@@ -196,8 +213,8 @@ function CategoryBubble({
         style={[
           bubbleStyles.label,
           {
-            color: isSelected ? '#9C7156' : (isDark ? '#B0B0B0' : '#6E665D'),
-            fontWeight: isSelected ? '700' : '500',
+            color: isFlashSale ? iconColor : isSelected ? '#9C7156' : (isDark ? '#B0B0B0' : '#6E665D'),
+            fontWeight: isFlashSale || isSelected ? '700' : '500',
           },
         ]}
         numberOfLines={2}
@@ -970,17 +987,29 @@ export default function ProductsScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.bubbleRow}
               >
-                {allCatsWithAll.map(cat => (
-                  <CategoryBubble
-                    key={cat.id}
-                    cat={cat}
-                    isSelected={selectedCategory === cat.id}
-                    isDark={isDark}
-                    onPress={() => {
-                      setSelectedCategory(cat.id);
-                      setSelectedSubCategory('');
-                    }}
-                  />
+                {allCatsWithAll.map((cat, idx) => (
+                  <React.Fragment key={cat.id}>
+                    <CategoryBubble
+                      cat={cat}
+                      isSelected={selectedCategory === cat.id}
+                      isDark={isDark}
+                      onPress={() => {
+                        setSelectedCategory(cat.id);
+                        setSelectedSubCategory('');
+                      }}
+                    />
+                    {idx === 0 && (
+                      <CategoryBubble
+                        cat={{ id: 'flash-sale', name: 'Sale Lễ Hội', subs: [] }}
+                        isSelected={false}
+                        isDark={isDark}
+                        onPress={() => {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                          router.push('/flash-sale' as any);
+                        }}
+                      />
+                    )}
+                  </React.Fragment>
                 ))}
               </ScrollView>
             </View>

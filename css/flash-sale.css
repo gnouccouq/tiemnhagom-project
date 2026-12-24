@@ -1,15 +1,15 @@
 /* ==========================================================================
-   FLASH SALE 12.12 — FULLSCREEN COUNTDOWN & CROWNED CATEGORY SHOWCASE BLOCKS
-   Chuẩn thương hiệu Tiệm Nhà Gốm (Gốm nung trầm, Men kem, Tuyệt đối không xanh)
+   FLASH SALE MÙA LỄ HỘI GIÁNG SINH — WINE RED · CHAMPAGNE GOLD · WARM CREAM
+   Chuẩn thương hiệu Tiệm Nhà Gốm (Đỏ rượu vang trầm, Vàng đồng, Men kem, Không xanh)
    ========================================================================== */
 
 body.flash-sale-page {
     background:
-        radial-gradient(circle at 18% 22%, rgba(156, 81, 59, 0.22) 0%, transparent 45%),
-        radial-gradient(circle at 82% 58%, rgba(156, 113, 86, 0.18) 0%, transparent 48%),
-        linear-gradient(180deg, #1A1310 0%, #241914 48%, #1B1310 100%);
+        radial-gradient(circle at 16% 18%, rgba(138, 28, 36, 0.34) 0%, transparent 46%),
+        radial-gradient(circle at 84% 52%, rgba(212, 168, 106, 0.16) 0%, transparent 48%),
+        linear-gradient(180deg, #170608 0%, #260A0E 48%, #150507 100%);
     background-attachment: fixed;
-    color: #FAF8F5;
+    color: #FAF6F0;
     font-family: var(--font-serif);
 }
 
@@ -18,7 +18,7 @@ body.flash-sale-page {
 }
 
 /* ==========================================================================
-   1. FULL-VIEWPORT (100SVH) 12.12 COUNTDOWN HERO
+   1. FULL-VIEWPORT (100SVH) HOLIDAY COUNTDOWN HERO
    ========================================================================== */
 .fs-fullscreen-hero {
     position: relative;
@@ -34,8 +34,8 @@ body.flash-sale-page {
     justify-content: center;
     text-align: center;
     overflow: hidden;
-    background-color: #1A1310;
-    color: #FAF8F5;
+    background-color: #1A0709;
+    color: #FAF6F0;
 }
 
 .fs-hero-backdrop {
@@ -44,7 +44,7 @@ body.flash-sale-page {
     background-position: center;
     background-size: cover;
     transform: scale(1.04);
-    filter: brightness(0.42) contrast(1.06);
+    filter: brightness(0.38) contrast(1.08) saturate(0.95);
     z-index: 0;
 }
 
@@ -52,8 +52,8 @@ body.flash-sale-page {
     position: absolute;
     inset: 0;
     background:
-        radial-gradient(circle at 50% 38%, rgba(156, 113, 86, 0.34) 0%, rgba(28, 22, 19, 0.78) 62%, rgba(20, 16, 14, 0.95) 100%),
-        linear-gradient(180deg, rgba(18, 14, 12, 0.55) 0%, rgba(24, 19, 16, 0.35) 45%, rgba(22, 17, 15, 0.94) 100%);
+        radial-gradient(circle at 50% 34%, rgba(138, 28, 36, 0.42) 0%, rgba(36, 9, 13, 0.8) 58%, rgba(20, 5, 8, 0.96) 100%),
+        linear-gradient(180deg, rgba(22, 6, 9, 0.55) 0%, rgba(38, 10, 14, 0.34) 45%, rgba(23, 6, 8, 0.96) 100%);
     z-index: 1;
 }
 
@@ -105,16 +105,16 @@ body.flash-sale-page {
 
 .fs-date-emblem {
     font-family: var(--font-serif);
-    font-size: clamp(3.4rem, 9vw, 6.8rem);
+    font-size: clamp(3rem, 8vw, 6.2rem);
     font-weight: 400;
-    line-height: 0.96;
-    letter-spacing: 0.06em;
-    background: linear-gradient(180deg, #FFFFFF 0%, #F5E4D3 58%, #D4A986 100%);
+    line-height: 0.98;
+    letter-spacing: 0.08em;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F7E7C6 52%, #D4A86A 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    margin: 2px 0 10px;
-    text-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    margin: 4px 0 12px;
+    text-shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
 }
 
 .fs-hero-title {
@@ -163,14 +163,14 @@ body.flash-sale-page {
     min-width: 108px;
     padding: 18px 16px 14px;
     border-radius: 20px;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1.5px solid #E8CCB2;
-    color: #1F1B18;
+    background: rgba(250, 246, 240, 0.97);
+    border: 1.5px solid #E5C287;
+    color: #2B0B0F;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.36);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
 }
 
 .fs-cd-num {
@@ -180,7 +180,7 @@ body.flash-sale-page {
     line-height: 1;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
-    color: #231B15;
+    color: #5C1418;
 }
 
 .fs-cd-label {
@@ -188,7 +188,7 @@ body.flash-sale-page {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.12em;
-    color: #7D563D;
+    color: #8C5A2B;
     margin-top: 7px;
 }
 
@@ -196,7 +196,7 @@ body.flash-sale-page {
     font-family: var(--font-serif);
     font-size: 2.2rem;
     font-weight: 800;
-    color: #E8CCB2;
+    color: #E5C287;
     margin-top: -12px;
 }
 
@@ -303,13 +303,13 @@ body.flash-sale-page {
     position: sticky;
     top: 80px;
     z-index: 95;
-    background: rgba(28, 20, 16, 0.9);
+    background: rgba(36, 9, 13, 0.92);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
-    border-top: 1px solid rgba(232, 204, 178, 0.16);
-    border-bottom: 1px solid rgba(232, 204, 178, 0.2);
+    border-top: 1px solid rgba(229, 194, 135, 0.2);
+    border-bottom: 1px solid rgba(229, 194, 135, 0.26);
     padding: 12px 0;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
 }
 
 .fs-sticky-inner {
@@ -386,16 +386,16 @@ body.flash-sale-page {
     gap: 7px;
     padding: 8px 15px;
     border-radius: 999px;
-    background: rgba(156, 81, 59, 0.35);
-    border: 1px solid rgba(232, 204, 178, 0.42);
-    color: #FAF8F5;
+    background: rgba(122, 28, 34, 0.48);
+    border: 1px solid rgba(229, 194, 135, 0.48);
+    color: #FAF6F0;
     font-size: 0.82rem;
 }
 
 .fs-mini-countdown strong {
     font-family: var(--font-serif);
     font-variant-numeric: tabular-nums;
-    color: #F6DFC6;
+    color: #F7E7C6;
     font-weight: 800;
 }
 
@@ -448,7 +448,7 @@ body.flash-sale-page {
     gap: 58px;
 }
 
-/* Banner cho các mục Đồng Giá 12.12 */
+/* Banner cho các mục Đồng Giá Mùa Lễ Hội */
 .fs-tier-banner-host {
     margin-bottom: 38px;
 }
@@ -457,15 +457,15 @@ body.flash-sale-page {
     position: relative;
     border-radius: 22px;
     padding: 26px 30px;
-    background: linear-gradient(135deg, #2A211C 0%, #4E271C 58%, #7E3524 100%);
-    border: 2px solid #E8CCB2;
-    color: #FAF8F5;
+    background: linear-gradient(135deg, #2D0A0E 0%, #5C1418 56%, #7A1C22 100%);
+    border: 2px solid #E5C287;
+    color: #FAF6F0;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 24px;
     flex-wrap: wrap;
-    box-shadow: 0 14px 36px rgba(43, 24, 18, 0.14);
+    box-shadow: 0 14px 36px rgba(26, 5, 8, 0.32);
     overflow: hidden;
 }
 
@@ -583,11 +583,11 @@ body.flash-sale-page {
     margin-bottom: -2px;
 }
 
-/* Tấm nền thang đỡ dưới vương miện (giống khối tham khảo) */
+/* Tấm nền thang đỡ dưới vương miện — Chủ đề Đỏ Rượu Vang & Vàng Đồng */
 .fs-stage-pedestal {
     width: min(86%, 1160px);
     height: 28px;
-    background: linear-gradient(180deg, #9C513B 0%, #7C3927 100%);
+    background: linear-gradient(180deg, #8A2229 0%, #63151B 100%);
     clip-path: polygon(3% 0%, 97% 0%, 100% 100%, 0% 100%);
     border-top-left-radius: 14px;
     border-top-right-radius: 14px;
@@ -601,15 +601,15 @@ body.flash-sale-page {
     max-width: 90vw;
     padding: 11px 34px;
     border-radius: 14px;
-    background: linear-gradient(180deg, #6B271B 0%, #4A1911 100%);
-    border: 1.5px solid #E8CCB2;
-    box-shadow: 0 8px 20px rgba(34, 14, 9, 0.34);
+    background: linear-gradient(180deg, #521016 0%, #34090D 100%);
+    border: 1.5px solid #E5C287;
+    box-shadow: 0 8px 22px rgba(20, 4, 7, 0.45);
     text-align: center;
 }
 
 .fs-stage-crown-badge h2 {
     margin: 0;
-    color: #FFFFFF;
+    color: #FDF5E6;
     font-family: var(--font-serif);
     font-size: clamp(1rem, 1.55vw, 1.28rem);
     font-weight: 800;
@@ -621,27 +621,27 @@ body.flash-sale-page {
 /* Main Rounded Framed Showcase Container */
 .fs-stage-box {
     position: relative;
-    background: linear-gradient(180deg, #7E3524 0%, #632618 100%);
-    border: 2.5px solid #E8CCB2;
+    background: linear-gradient(180deg, #6A171E 0%, #4A0F14 100%);
+    border: 2.5px solid #E5C287;
     border-radius: 24px;
     padding: 24px 22px 18px;
-    box-shadow: 0 18px 44px rgba(43, 24, 18, 0.16);
+    box-shadow: 0 18px 44px rgba(24, 5, 8, 0.34);
     overflow: hidden;
 }
 
-/* Biến thể khối Gốm Trầm Sang Trọng cho các kệ xen kẽ */
+/* Biến thể khối Trầm Ánh Vàng cho các kệ xen kẽ */
 .fs-stage-section.theme-kiln .fs-stage-pedestal {
-    background: linear-gradient(180deg, #4A3A31 0%, #332721 100%);
+    background: linear-gradient(180deg, #4B2E26 0%, #311C17 100%);
 }
 
 .fs-stage-section.theme-kiln .fs-stage-crown-badge {
-    background: linear-gradient(180deg, #2B221D 0%, #1B1512 100%);
-    border-color: #E8CCB2;
+    background: linear-gradient(180deg, #2C1915 0%, #1A0E0C 100%);
+    border-color: #E5C287;
 }
 
 .fs-stage-section.theme-kiln .fs-stage-box {
-    background: linear-gradient(180deg, #352923 0%, #241C18 100%);
-    border-color: #DFC3A7;
+    background: linear-gradient(180deg, #2A1614 0%, #1B0E0D 100%);
+    border-color: #D8B478;
 }
 
 /* Header bên trong Khối: Bên trái là Pill Phân loại con — Bên phải là Đồng hồ đếm ngược 4 ô trắng */

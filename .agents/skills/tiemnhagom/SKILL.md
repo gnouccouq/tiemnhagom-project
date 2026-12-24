@@ -359,3 +359,13 @@ Giao diện Dark Mode phải được thiết kế rõ ràng, tương phản t�
   * Trang **Cài đặt (`settings.tsx`):** Tách thành các trang con riêng cho *Giao diện* (`settings-theme.tsx`), *Ngôn ngữ* (`settings-language.tsx`), *Kích thước chữ* (`settings-fontsize.tsx`), *Bộ nhớ & Dữ liệu* (`settings-storage.tsx`); mục *Vị trí* & *Thông báo* đọc quyền thực tế và mở thẳng Cài đặt hệ thống (`Linking.openSettings()`).
   * Trang **Liên hệ & Mạng xã hội (`contact.tsx`)** và **Có gì mới (`version.tsx`)**: tách riêng sạch sẽ, tối giản, đồng bộ hoàn toàn ngôn ngữ thiết kế trên.
 * **Hiệu ứng chuyển trang Android:** Sử dụng `fade` (mờ dần) thay vì `slide_from_right`; iOS giữ nguyên hiệu ứng native mặc định.
+
+
+---
+
+## 20. Quy chuẩn Ghi chú Cập nhật (Changelog & OTA Release Notes Bắt buộc)
+* **BẮT BUỘC cập nhật `tiemnhagom-app/src/constants/changelog.ts` TRƯỚC MỌI LẦN chạy `eas update` (OTA) hoặc build phát hành:**
+  * Mỗi lần người dùng yêu cầu `update ota`, `eas update`, hoặc phát hành phiên bản mới cho `tiemnhagom-app`, Agent **phải luôn kiểm tra và thêm bản ghi mới lên đầu mảng `CHANGELOG_HISTORY`** trong `tiemnhagom-app/src/constants/changelog.ts` **trước khi chạy lệnh `eas update`**.
+  * Gỡ `badge: 'Mới nhất'` ở phiên bản cũ ngay bên dưới và gắn `badge: 'Mới nhất'` cho bản ghi mới nhất.
+  * Quy ước mã `otaVersion`: định dạng `YYYYMMDD.XX` (ví dụ `20261207.01`, tăng `.02`, `.03` nếu có nhiều bản OTA trong cùng một ngày), kèm `releaseDate: 'DD/MM/YYYY'` đúng ngày hiện tại.
+  * Tóm tắt ngắn gọn, rõ ràng bằng tiếng Việt thân thiện với người dùng (không dùng thuật ngữ kỹ thuật quá khô khan) tất cả tính năng mới, cải tiến UI/UX và bản vá lỗi có trong đợt cập nhật đó.

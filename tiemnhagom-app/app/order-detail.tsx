@@ -14,17 +14,20 @@ import {
   Linking,
   Modal,
   TextInput,
+  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../src/config/firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import * as WebBrowser from 'expo-web-browser';
+import { app, db } from '../src/config/firebase';
 import { ScalePressable } from '../src/components/ScalePressable';
 import { GlazeFluidCard } from '../src/components/GlazeFluidCard';
 import { AnimatedBottomSheetModal } from '../src/components/AnimatedBottomSheetModal';
@@ -40,6 +43,8 @@ import { useRealtimeData } from '../src/context/RealtimeDataContext';
 import { useSettings } from '../src/context/SettingsContext';
 import { usePageAnimation } from '../src/hooks/usePageAnimation';
 import { useThemeColor } from '../src/constants/theme';
+import { promptStoreReviewIfEligible } from '../src/utils/storeReview';
+import { cancelProcessingOrder } from '../src/services/orderService';
 
 // Cấu hình hạng thành viên đồng bộ chuẩn xác từ Profile & Hệ thống Tiệm Nhà Gốm
 const MEMBERSHIP_TIERS = [
@@ -55,7 +60,7 @@ const MEMBERSHIP_TIERS = [
     id: 'new',
     nameKey: 'tierGomNung',
     defaultName: 'Gốm Nung',
-    min: 1000000,
+    min: 3000000,
     gradientColors: ['#A31D1D', '#821414', '#520B0B'] as [string, string, ...string[]],
     watercolorBlobs: ['#DC2626', '#E11D48', '#D97706', '#991B1B'],
   },
@@ -63,7 +68,7 @@ const MEMBERSHIP_TIERS = [
     id: 'mem',
     nameKey: 'tierGomMen',
     defaultName: 'Gốm Men',
-    min: 5000000,
+    min: 10000000,
     gradientColors: ['#B45309', '#92400E', '#5C2D07'] as [string, string, ...string[]],
     watercolorBlobs: ['#F59E0B', '#D97706', '#B45309', '#CA8A04'],
   },
@@ -71,7 +76,7 @@ const MEMBERSHIP_TIERS = [
     id: 'vip',
     nameKey: 'tierGomDocBan',
     defaultName: 'Gốm Độc Bản',
-    min: 10000000,
+    min: 25000000,
     gradientColors: ['#27272A', '#18181B', '#09090B'] as [string, string, ...string[]],
     watercolorBlobs: ['#52525B', '#3F3F46', '#71717A', '#3F3F46'],
   },
@@ -307,9 +312,9 @@ const formatFullDateTime = (dateInput: any) => {
   }
 };
 
-// Định dạng ngày giờ ngắn "02/10, 13:00"
+// Định dạng ngày tháng năm & giờ rõ ràng "02/10/2026, 13:00"
 const formatShortPickupTime = (dateInput: any) => {
-  if (!dateInput) return '02/10, 13:00';
+  if (!dateInput) return '02/10/2026, 13:00';
   try {
     let d: Date;
     if (typeof dateInput.toDate === 'function') {
@@ -321,15 +326,16 @@ const formatShortPickupTime = (dateInput: any) => {
     } else if (dateInput.seconds) {
       d = new Date(dateInput.seconds * 1000);
     } else {
-      return '02/10, 13:00';
+      return '02/10/2026, 13:00';
     }
     const hours = String(d.getHours()).padStart(2, '0');
     const minutes = String(d.getMinutes()).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     const month = String(d.getMonth() + 1).padStart(2, '0');
-    return `${day}/${month}, ${hours}:${minutes}`;
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}, ${hours}:${minutes}`;
   } catch {
-    return '02/10, 13:00';
+    return '02/10/2026, 13:00';
   }
 };
 
@@ -342,28 +348,33 @@ export default function OrderDetailScreen() {
   const { products: productsCatalog } = useRealtimeData();
   const { t } = useSettings();
 
-  // Dữ liệu đơn hàng tải từ Firestore (nếu có orderId hoặc id)
+  // Dữ liệu đơn hàng tải realtime từ Firestore (tự cập nhật khi ApiPay xác nhận thanh toán)
   const [firestoreOrder, setFirestoreOrder] = useState<any | null>(null);
+  const [openingApiPay, setOpeningApiPay] = useState(false);
+  const [cancellingUnpaid, setCancellingUnpaid] = useState(false);
 
   useEffect(() => {
     const rawId = params.orderId || params.id;
     if (!rawId) return;
 
-    let isMounted = true;
-    getDoc(doc(db, 'orders', rawId))
-      .then((snap) => {
-        if (isMounted && snap.exists()) {
-          setFirestoreOrder({ id: snap.id, ...snap.data() });
+    const unsub = onSnapshot(
+      doc(db, 'orders', rawId),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as any;
+          setFirestoreOrder({ id: snap.id, ...data });
+          if (data?.isPaid === true || data?.paymentStatus === 'paid') {
+            WebBrowser.dismissBrowser().catch(() => {});
+          }
         }
-      })
-      .catch((err) => {
+      },
+      (err) => {
         console.warn('Lỗi đọc đơn từ Firestore:', err);
-      });
+      }
+    );
 
-    return () => {
-      isMounted = false;
-    };
-  }, [params.orderId]);
+    return () => unsub();
+  }, [params.orderId, params.id]);
 
   // Đọc dữ liệu đơn hàng từ params hoặc Firestore
   const order = useMemo(() => {
@@ -385,8 +396,8 @@ export default function OrderDetailScreen() {
       orderDate: new Date('2026-10-02T12:15:00'),
       status: 'Đã hoàn thành',
       statusRaw: 'Đã hoàn thành',
-      storeName: 'Tiệm Nhà Gốm - 740A Nguyễn Kiệm',
-      storeAddress: '740A Nguyễn Kiệm, P4, Phú Nhuận, Thành phố Hồ Chí Minh, Vietnam',
+      storeName: 'Tiệm Nhà Gốm - 37 Nguyễn Duy',
+      storeAddress: '37 Nguyễn Duy, Phường Gia Định, TP.HCM',
       expectedTime: '15 phút',
       items: [
         {
@@ -525,7 +536,11 @@ export default function OrderDetailScreen() {
 
   // Hình thức nhận hàng
   const isPickup = order.orderMethod === 'Tự đến lấy' || order.shippingMethod === 'pickup';
-  const isInStore = order.orderMethod === 'Mua tại cửa hàng' || String(order.orderCode || '').toUpperCase().startsWith('POS');
+  const isInStore =
+    order.orderMethod === 'Mua tại cửa hàng' ||
+    String(order.source || '').toLowerCase() === 'pos' ||
+    String(order.channel || '').toLowerCase() === 'pos' ||
+    String(order.orderCode || order.id || '').toUpperCase().startsWith('POS');
 
   // Tính điểm nhận được (10.000đ = 1 điểm)
   const earnedPoints = Math.floor((order.totalAmount || 0) / 10000);
@@ -577,155 +592,463 @@ export default function OrderDetailScreen() {
     return t('noVoucherApplied') || 'Không áp dụng ưu đãi';
   }, [order, t]);
 
+  const statusLowerForPay = String(order.status || order.statusRaw || '').toLowerCase();
+  const isAwaitingPayment =
+    order.isPaid !== true &&
+    order.paymentStatus !== 'paid' &&
+    !statusLowerForPay.includes('hủy') &&
+    !statusLowerForPay.includes('cancel') &&
+    (statusLowerForPay === 'chờ thanh toán' ||
+      statusLowerForPay === 'pending_payment' ||
+      statusLowerForPay === 'đợi thanh toán' ||
+      order.paymentStatus === 'unpaid');
+
+  const handlePayWithApiPay = async () => {
+    const targetId = String(order.orderCode || order.orderId || order.id || '');
+    if (!targetId || openingApiPay) return;
+    setOpeningApiPay(true);
+    try {
+      let payUrl = order.apipayPayUrl || '';
+      if (!payUrl) {
+        const fns = getFunctions(app, 'asia-southeast1');
+        const createApiPayCheckout = httpsCallable(fns, 'createApiPayCheckout');
+        const res: any = await createApiPayCheckout({
+          orderId: targetId,
+          amount: Number(order.totalAmount || 0),
+        });
+        payUrl = res?.data?.payUrl || '';
+      }
+      if (!payUrl) {
+        throw new Error('Không nhận được đường dẫn thanh toán từ ApiPay.');
+      }
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      try {
+        await WebBrowser.openBrowserAsync(payUrl, {
+          presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+          controlsColor: '#9C7156',
+        });
+      } catch {
+        await Linking.openURL(payUrl);
+      }
+      // Kiểm tra trạng thái ApiPay ngay khi đóng cửa sổ thanh toán để hủy đơn luôn nếu khách đã bấm Hủy
+      try {
+        fetch('https://tiemnhagom.vn/api/apipay-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: targetId }),
+        }).catch(() => {});
+      } catch {}
+    } catch (err: any) {
+      Alert.alert('Lỗi thanh toán', err?.message || 'Không thể mở Cổng thanh toán ApiPay.');
+    } finally {
+      setOpeningApiPay(false);
+    }
+  };
+
+  const handleCancelUnpaidFromDetail = () => {
+    const targetId = String(order.orderCode || order.orderId || order.id || '');
+    if (!targetId || cancellingUnpaid) return;
+    Alert.alert(
+      'Hủy thanh toán',
+      'Bạn có chắc muốn hủy thanh toán và hủy đơn hàng này không?',
+      [
+        { text: 'Tiếp tục thanh toán', style: 'cancel' },
+        {
+          text: 'Hủy thanh toán',
+          style: 'destructive',
+          onPress: async () => {
+            setCancellingUnpaid(true);
+            try {
+              await fetch('https://tiemnhagom.vn/api/cancel-unpaid-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderId: targetId, reason: 'user_cancelled' }),
+              });
+            } catch (e) {
+              console.warn('[OrderDetail] Cancel unpaid error:', e);
+            } finally {
+              setCancellingUnpaid(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const canCancelProcessing =
+    !isCancelled &&
+    !isCompleted &&
+    !isShipping &&
+    !isAwaitingPayment &&
+    !isInStore;
+
+  const handleCancelProcessingOrder = () => {
+    const targetId = String(order.orderCode || order.orderId || order.id || '');
+    if (!targetId || cancellingUnpaid) return;
+    Alert.alert(
+      'Hủy đơn hàng',
+      'Bạn có chắc chắn muốn hủy đơn hàng này không?',
+      [
+        { text: 'Giữ lại đơn', style: 'cancel' },
+        {
+          text: 'Xác nhận hủy',
+          style: 'destructive',
+          onPress: async () => {
+            setCancellingUnpaid(true);
+            try {
+              const res = await cancelProcessingOrder(targetId, 'Khách hàng tự hủy đơn hàng');
+              if (!res.success) {
+                Alert.alert('Không thể hủy', res.error || 'Vui lòng liên hệ Tiệm Nhà Gốm để được hỗ trợ.');
+              } else {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+              }
+            } finally {
+              setCancellingUnpaid(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const Colors = useThemeColor();
   const isDark = Colors.cardBackground !== '#FFFFFF';
   const styles = useMemo(() => getStyles(Colors, isDark), [Colors, isDark]);
+
+  // Gợi ý đánh giá ứng dụng trên Store (tối đa 1 lần / 60 ngày) khi khách xem đơn hàng đã hoàn tất
+  useEffect(() => {
+    if (!firestoreOrder || !isCompleted) return;
+    const timer = setTimeout(() => {
+      promptStoreReviewIfEligible();
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [firestoreOrder, isCompleted]);
 
   return (
     <Animated.View style={[styles.safeArea, pageStyle]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
 
       <Header
-        title={t('orderDetailTitle') || 'Đơn hàng'}
+        title={t('orderDetailTitle') || 'Chi tiết đơn hàng'}
         showBack={true}
         showCart={false}
         showSearch={false}
-        transparent={true}
         scrollY={scrollY}
       />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: 12 },
+        ]}
         onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
       >
-        {/* ================= 1. HERO BANNER FULL TRÊN CÙNG (TRÀN QUA HEADER) ================= */}
-        <View style={styles.heroBannerWrap}>
-          <GlazeFluidCard
-            gradientColors={userTierConfig.gradientColors}
-            blobs={userTierConfig.watercolorBlobs}
-            borderRadius={0}
-            style={[styles.heroFluidBackground, { paddingTop: insets.top + 56 }]}
-          >
-            <View style={styles.heroContentRow}>
-              {/* Bên trái: Hạng hội viên */}
-              <View style={styles.heroLeft}>
-                <Text style={styles.heroTierSub}>{t('tierPrefix') || 'Hạng'}</Text>
-                <Text style={styles.heroTierTitle}>{tierDisplayName}</Text>
-              </View>
-
-              {/* Bên phải: Logo Tiệm Nhà Gốm */}
-              <View style={styles.heroRight}>
-                <Image
-                  source={require('../assets/images/logongang.webp')}
-                  style={styles.heroBrandLogo}
-                  contentFit="contain"
-                  tintColor="#FFFFFF"
-                />
-              </View>
-            </View>
-          </GlazeFluidCard>
-        </View>
-
-        {/* ================= 2. THẺ 1: TRẠNG THÁI & MÃ ĐƠN HÀNG (OVERLAPPING CARD) ================= */}
-        <View style={styles.overlapCardContainer}>
+        {/* ================= 1. THẺ TRẠNG THÁI & MÃ ĐƠN HÀNG (MODERN CERAMIC CARD) ================= */}
+        <View style={{ paddingHorizontal: 16, marginBottom: 16 }}>
           <View style={styles.orderStatusCard}>
-            {/* Hàng 1: Mã đơn & Ngày giờ đặt */}
-            <View style={styles.statusCardTopRow}>
-              <View style={{ flex: 1, marginRight: 10 }}>
-                <Text style={styles.statusCardCodeLabel}>{t('orderCode') || 'Mã đơn hàng'}</Text>
-                <Text style={styles.statusCardDateSub}>
-                  {t('orderDateLabel') || 'Thời gian đặt hàng'}: {formatFullDateTime(order.orderDate)}
+            {/* Hàng 1: Icon trạng thái trong vòng tròn pastel gốm + Tiêu đề trạng thái + Thời gian */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 }}>
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: isCancelled
+                    ? (isDark ? 'rgba(192, 57, 43, 0.18)' : '#FBEAE7')
+                    : isAwaitingPayment
+                    ? (isDark ? '#352B1E' : '#F5E4C4')
+                    : (isDark ? '#33281D' : '#F4E4CE'),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {isShipping ? (
+                  <MaterialCommunityIcons name="truck-delivery" size={24} color="#9C7156" />
+                ) : (
+                  <Ionicons
+                    name={
+                      isCancelled
+                        ? 'close-circle'
+                        : isAwaitingPayment
+                        ? 'time'
+                        : isCompleted
+                        ? 'checkmark-circle'
+                        : 'cube'
+                    }
+                    size={24}
+                    color={isCancelled ? BRAND.danger : '#9C7156'}
+                  />
+                )}
+              </View>
+
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.statusStateTitle,
+                    { marginBottom: 3, fontSize: 20 },
+                    isCancelled && { color: BRAND.danger },
+                    isAwaitingPayment && { color: '#9C7156' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {isCancelled
+                    ? t('statusCancelledTitle') || 'Đã hủy'
+                    : isAwaitingPayment
+                    ? 'Chờ thanh toán'
+                    : isCompleted
+                    ? t('statusCompletedTitle') || 'Hoàn tất'
+                    : isShipping
+                    ? t('statusShippingTitle') || 'Đang giao hàng'
+                    : t('statusProcessingTitle') || 'Đang xử lý'}
+                </Text>
+                <Text style={styles.statusCardDateSub} numberOfLines={1}>
+                  {t('orderDateLabel') || 'Thời gian đặt'}: {formatFullDateTime(order.orderDate)}
                 </Text>
               </View>
+            </View>
 
-              {/* Mã đơn và nút copy */}
-              <TouchableOpacity
-                style={styles.copyCodeTouch}
-                activeOpacity={0.75}
-                onPress={handleCopyCode}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Text style={styles.statusCardCodeText} numberOfLines={1}>
+            {/* Hàng 2: Thanh Mã đơn hàng nguyên vẹn không cắt cụt + nút Copy */}
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={handleCopyCode}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: isDark ? '#1E1E1E' : '#FAF7F2',
+                borderRadius: 14,
+                paddingHorizontal: 14,
+                paddingVertical: 11,
+                borderWidth: isDark ? 0 : 1,
+                borderColor: '#EFE6DA',
+                marginBottom: isCancelled && !order.cancelReason ? 0 : 16,
+              }}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '600', color: isDark ? '#9E968D' : BRAND.mutedText, marginRight: 10 }}>
+                {t('orderCode') || 'Mã đơn hàng'}
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, justifyContent: 'flex-end' }}>
+                <Text
+                  style={[styles.statusCardCodeText, { flexShrink: 1, textAlign: 'right' }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
                   {order.orderCode || order.orderId || order.id}
                 </Text>
-                <Ionicons name="copy-outline" size={17} color={BRAND.textPrimary} style={{ marginLeft: 5 }} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Hàng 2: Tên trạng thái to rõ */}
-            <Text style={[styles.statusStateTitle, isCancelled && { color: BRAND.danger }]}>
-              {isCancelled
-                ? t('statusCancelledTitle') || 'Đã hủy'
-                : isCompleted
-                ? t('statusCompletedTitle') || 'Hoàn tất'
-                : isShipping
-                ? t('statusShippingTitle') || 'Đang giao hàng'
-                : t('statusProcessingTitle') || 'Đang xử lý'}
-            </Text>
-
-            {/* Hàng 3: Timeline tiến trình 3 bước */}
-            <View style={styles.timelineRow}>
-              {/* Bước 1: Tiếp nhận */}
-              <View style={styles.timelineStepWrap}>
-                <View style={[styles.timelineIconCircle, styles.timelineIconCircleActive]}>
-                  <Ionicons name="receipt" size={16} color="#FFFFFF" />
-                </View>
+                <Ionicons
+                  name="copy-outline"
+                  size={16}
+                  color={isDark ? '#E8CCB2' : '#9C7156'}
+                  style={{ marginLeft: 7, flexShrink: 0 }}
+                />
               </View>
+            </TouchableOpacity>
 
-              {/* Vạch nối 1 */}
-              <View style={[styles.timelineTrackLine, (isShipping || isCompleted) && styles.timelineTrackLineActive]} />
-
-              {/* Bước 2: Chuẩn bị / Đóng gói */}
-              <View style={styles.timelineStepWrap}>
-                <View style={[styles.timelineIconCircle, (isShipping || isCompleted) && styles.timelineIconCircleActive]}>
-                  <Ionicons name="cube" size={16} color={isShipping || isCompleted ? '#FFFFFF' : '#A3998F'} />
-                </View>
-              </View>
-
-              {/* Vạch nối 2 */}
-              <View style={[styles.timelineTrackLine, isCompleted && styles.timelineTrackLineActive]} />
-
-              {/* Bước 3: Hoàn tất */}
-              <View style={styles.timelineStepWrap}>
-                <View style={[styles.timelineIconCircle, isCompleted && styles.timelineIconCircleActive]}>
-                  <Ionicons name="checkmark-circle" size={18} color={isCompleted ? '#FFFFFF' : '#A3998F'} />
-                </View>
-              </View>
-            </View>
-
-            {/* Hàng 4: Nút Đánh giá & Đặt lại đơn này */}
-            <View style={styles.statusActionsRow}>
-              <TouchableOpacity
-                style={styles.reviewPillBtn}
-                activeOpacity={0.8}
-                onPress={() => setRatingModalVisible(true)}
+            {/* Lý do hủy (nếu đơn đã hủy) */}
+            {isCancelled && order.cancelReason ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  backgroundColor: isDark ? 'rgba(192, 57, 43, 0.12)' : '#FDF4F2',
+                  borderRadius: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                }}
               >
-                <Text style={styles.reviewPillBtnText}>{t('reviewAction') || 'Đánh giá'}</Text>
-              </TouchableOpacity>
+                <Ionicons name="information-circle-outline" size={16} color={BRAND.danger} />
+                <Text style={{ flex: 1, fontSize: 12.5, color: isDark ? '#F5B7B1' : '#9C4221', lineHeight: 18 }}>
+                  {order.cancelReason}
+                </Text>
+              </View>
+            ) : null}
 
-              <TouchableOpacity
-                style={styles.reorderPillBtn}
-                activeOpacity={0.8}
-                onPress={handleReorder}
-              >
-                <Text style={styles.reorderPillBtnText}>{t('reorderAction') || 'Đặt lại đơn này'}</Text>
-              </TouchableOpacity>
-            </View>
+            {/* Nút Thanh toán ApiPay (chỉ hiện khi Chờ thanh toán) */}
+            {isAwaitingPayment && (
+              <View style={{ marginBottom: 16, gap: 10 }}>
+                <TouchableOpacity
+                  style={{
+                    width: '100%',
+                    height: 46,
+                    paddingHorizontal: 20,
+                    borderRadius: 999,
+                    backgroundColor: '#9C7156',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexDirection: 'row',
+                    gap: 8,
+                  }}
+                  activeOpacity={0.85}
+                  disabled={openingApiPay}
+                  onPress={handlePayWithApiPay}
+                >
+                  {openingApiPay ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Ionicons name="qr-code-outline" size={18} color="#FFFFFF" />
+                  )}
+                  <Text style={{ fontSize: 14.5, fontWeight: '700', color: '#FFFFFF' }}>
+                    {openingApiPay ? 'Đang mở trang ApiPay...' : 'Thanh toán ngay qua ApiPay'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    width: '100%',
+                    height: 42,
+                    paddingHorizontal: 20,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: isDark ? 'rgba(192, 57, 43, 0.45)' : '#E5C4B6',
+                    backgroundColor: isDark ? 'rgba(192, 57, 43, 0.12)' : '#FFF9F7',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexDirection: 'row',
+                    gap: 6,
+                  }}
+                  activeOpacity={0.8}
+                  disabled={cancellingUnpaid}
+                  onPress={handleCancelUnpaidFromDetail}
+                >
+                  {cancellingUnpaid ? (
+                    <ActivityIndicator size="small" color="#C0392B" />
+                  ) : (
+                    <Ionicons name="close-circle-outline" size={16} color="#C0392B" />
+                  )}
+                  <Text style={{ fontSize: 13.5, fontWeight: '600', color: '#C0392B' }}>
+                    {cancellingUnpaid ? 'Đang hủy...' : 'Hủy thanh toán'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Hàng 3: Timeline tiến trình 3 bước có nhãn rõ ràng (Ẩn khi đơn đã hủy) */}
+            {!isCancelled && (
+              <View style={{ marginTop: 2 }}>
+                <View style={[styles.timelineRow, { marginBottom: 8 }]}>
+                  <View style={styles.timelineStepWrap}>
+                    <View style={[styles.timelineIconCircle, styles.timelineIconCircleActive]}>
+                      <Ionicons name="receipt" size={15} color="#FFFFFF" />
+                    </View>
+                  </View>
+                  <View style={[styles.timelineTrackLine, (isShipping || isCompleted) && styles.timelineTrackLineActive]} />
+                  <View style={styles.timelineStepWrap}>
+                    <View style={[styles.timelineIconCircle, (isShipping || isCompleted) && styles.timelineIconCircleActive]}>
+                      <Ionicons name="cube" size={15} color={isShipping || isCompleted ? '#FFFFFF' : '#A3998F'} />
+                    </View>
+                  </View>
+                  <View style={[styles.timelineTrackLine, isCompleted && styles.timelineTrackLineActive]} />
+                  <View style={styles.timelineStepWrap}>
+                    <View style={[styles.timelineIconCircle, isCompleted && styles.timelineIconCircleActive]}>
+                      <Ionicons name="checkmark-circle" size={17} color={isCompleted ? '#FFFFFF' : '#A3998F'} />
+                    </View>
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 2 }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#9C7156' }}>
+                    {isAwaitingPayment ? 'Chờ thanh toán' : 'Tiếp nhận'}
+                  </Text>
+                  <Text style={{ fontSize: 11.5, fontWeight: (isShipping || isCompleted) ? '600' : '500', color: (isShipping || isCompleted) ? '#9C7156' : '#9E968D' }}>
+                    Đóng gói & Giao
+                  </Text>
+                  <Text style={{ fontSize: 11.5, fontWeight: isCompleted ? '600' : '500', color: isCompleted ? '#9C7156' : '#9E968D' }}>
+                    Hoàn tất
+                  </Text>
+                </View>
+              </View>
+            )}
           </View>
         </View>
+
+        {/* ================= 2B. THẺ THÔNG TIN VẬN CHUYỂN (MỞ TRANG TRACKING CHI TIẾT) ================= */}
+        {!isCancelled && !isInStore && (
+          <View style={styles.sectionBlock}>
+            <TouchableOpacity
+              activeOpacity={0.82}
+              onPress={() =>
+                router.push({
+                  pathname: '/order-tracking' as any,
+                  params: { orderId: order.id },
+                })
+              }
+              style={[
+                styles.infoCard,
+                {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                },
+              ]}
+            >
+              <View style={{ flex: 1, gap: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: BRAND.textPrimary }}>
+                    {t('shippingInfoTitle') || 'Thông tin vận chuyển'}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={18} color={BRAND.mutedText} />
+                </View>
+
+                {(order.shippingCarrier || order.carrier || order.trackingCode) ? (
+                  <Text style={{ fontSize: 12.5, color: BRAND.mutedText }} numberOfLines={1}>
+                    {[order.shippingCarrier || order.carrier, order.trackingCode].filter(Boolean).join(': ')}
+                  </Text>
+                ) : null}
+
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 4 }}>
+                  <MaterialCommunityIcons
+                    name="truck-delivery-outline"
+                    size={19}
+                    color="#9C7156"
+                    style={{ marginTop: 1 }}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{ fontSize: 13.5, fontWeight: '700', color: '#9C7156', lineHeight: 19 }}
+                      numberOfLines={2}
+                    >
+                      {order.trackingLatestStatus ||
+                        (isCompleted
+                          ? 'Giao hàng thành công'
+                          : isShipping
+                          ? 'Đơn hàng đang trên đường giao đến bạn'
+                          : isAwaitingPayment
+                          ? 'Chờ xác nhận thanh toán'
+                          : 'Tiệm đang kiểm tra & đóng gói chống sốc 3 lớp')}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: BRAND.mutedText, marginTop: 2 }}>
+                      {formatShortPickupTime(order.trackingLatestTime || order.trackingUpdatedAt || order.orderDate)}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* ================= 3. THẺ 2: HÌNH THỨC NHẬN HÀNG ================= */}
         <View style={styles.sectionBlock}>
           {/* Tiêu đề phân khu có icon */}
           <View style={styles.sectionHeaderRow}>
-            <Ionicons
-              name={isPickup ? 'storefront-outline' : isInStore ? 'bag-handle-outline' : 'bicycle-outline'}
-              size={20}
-              color={BRAND.textPrimary}
-              style={{ marginRight: 6 }}
-            />
+            {isPickup || isInStore ? (
+              <Ionicons
+                name={isPickup ? 'storefront-outline' : 'bag-handle-outline'}
+                size={20}
+                color={BRAND.textPrimary}
+                style={{ marginRight: 6 }}
+              />
+            ) : (
+              <MaterialCommunityIcons
+                name="truck-delivery-outline"
+                size={22}
+                color={BRAND.textPrimary}
+                style={{ marginRight: 6 }}
+              />
+            )}
             <Text style={styles.sectionHeaderTitle}>
               {isPickup
                 ? t('pickupPurchase') || 'Tự đến lấy'
@@ -735,33 +1058,41 @@ export default function OrderDetailScreen() {
             </Text>
           </View>
 
-          {/* Card thông tin chi nhánh */}
+          {/* Card thông tin địa chỉ giao / chi nhánh */}
           <View style={styles.infoCard}>
             <Text style={styles.storeBranchNameTitle}>
-              {order.storeName || (isPickup ? 'Tiệm Nhà Gốm - 740A Nguyễn Kiệm' : 'Tiệm Nhà Gốm - 37 Nguyễn Duy')}
+              {isPickup || isInStore
+                ? (order.storeName || 'Tiệm Nhà Gốm - 37 Nguyễn Duy')
+                : (order.shippingAddress?.fullName
+                    ? `${order.shippingAddress.fullName}${order.shippingAddress?.phone ? ` • ${order.shippingAddress.phone}` : ''}`
+                    : (t('shippingAddressTitle') || 'Địa chỉ giao hàng'))}
             </Text>
 
-            <View style={styles.storeAddressRow}>
+            <View style={[styles.storeAddressRow, isInStore && { marginBottom: 0 }]}>
               <Ionicons name="location-outline" size={16} color={BRAND.mutedText} style={{ marginRight: 4, marginTop: 2 }} />
               <Text style={styles.storeAddressText}>
-                {order.storeAddress ||
-                  order.shippingAddress?.address ||
-                  '37 Nguyễn Duy, Phường Gia Định, Bình Thạnh, TP. Hồ Chí Minh, Vietnam'}
+                {isPickup || isInStore
+                  ? (order.storeAddress || '37 Nguyễn Duy, Phường Gia Định, TP.HCM')
+                  : (order.shippingAddress?.address || order.storeAddress || 'Chưa có địa chỉ giao hàng')}
               </Text>
             </View>
 
-            <Text style={styles.expectedTimeTitle}>{t('expectedReceiveTitle') || 'Dự kiến nhận hàng'}</Text>
-            <View style={styles.expectedTimeRow}>
-              <Ionicons name="time-outline" size={16} color={BRAND.textPrimary} style={{ marginRight: 5 }} />
-              <Text style={styles.expectedTimeVal}>
-                {order.expectedTime ||
-                  (isPickup
-                    ? `15 - 30 ${t('minutesUnit') || 'phút'}`
-                    : order.shippingMethod === 'express_2h' || order.shippingMethod === 'express_4h'
-                    ? (t('estimatedTime26m') || 'Sau 2 - 4 giờ')
-                    : `2 - 3 ${t('businessDaysUnit') || 'ngày làm việc'}`)}
-              </Text>
-            </View>
+            {!isInStore && (
+              <>
+                <Text style={styles.expectedTimeTitle}>{t('expectedReceiveTitle') || 'Dự kiến nhận hàng'}</Text>
+                <View style={styles.expectedTimeRow}>
+                  <Ionicons name="time-outline" size={16} color={BRAND.textPrimary} style={{ marginRight: 5 }} />
+                  <Text style={styles.expectedTimeVal}>
+                    {order.expectedTime ||
+                      (isPickup
+                        ? `15 - 30 ${t('minutesUnit') || 'phút'}`
+                        : order.shippingMethod === 'express_2h' || order.shippingMethod === 'express_4h'
+                        ? (t('estimatedTime26m') || 'Sau 2 - 4 giờ')
+                        : `2 - 3 ${t('businessDaysUnit') || 'ngày làm việc'}`)}
+                  </Text>
+                </View>
+              </>
+            )}
           </View>
         </View>
 
@@ -964,49 +1295,117 @@ export default function OrderDetailScreen() {
       {/* Lớp phủ mờ dần đáy màn hình bên dưới các nút hành động */}
       <FadingBottomBackdrop />
 
-      {/* ── THANH HÀNH ĐỘNG ĐÁY NỔI DẠNG VIÊN THUỐC (Không bọc LiquidGlass) ── */}
+      {/* ── THANH HÀNH ĐỘNG ĐÁY NỔI DẠNG VIÊN THUỐC (Thông minh theo trạng thái đơn, không trùng nút) ── */}
       <View
         style={[styles.bottomBarWrapper, { bottom: Math.max(insets.bottom, 14) }]}
         pointerEvents="box-none"
       >
         <View style={styles.bottomBarRow}>
-            <TouchableOpacity
-              style={styles.bottomReviewBtn}
-              activeOpacity={0.82}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                setRatingModalVisible(true);
-              }}
-            >
-              <Ionicons name="chatbox-ellipses-outline" size={17} color={isDark ? '#E8CCB2' : '#9C7156'} />
-              <Text
-                style={styles.bottomReviewBtnText}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
+          {isAwaitingPayment ? (
+            <>
+              <TouchableOpacity
+                style={[styles.bottomReviewBtn, { borderColor: isDark ? 'rgba(192, 57, 43, 0.45)' : '#E5C4B6' }]}
+                activeOpacity={0.82}
+                disabled={cancellingUnpaid}
+                onPress={handleCancelUnpaidFromDetail}
               >
-                {t('reviewAction') || 'Đánh giá'}
-              </Text>
-            </TouchableOpacity>
+                <Ionicons name="close-circle-outline" size={17} color="#C0392B" />
+                <Text
+                  style={[styles.bottomReviewBtnText, { color: '#C0392B' }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
+                  Hủy đơn
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.bottomReorderBtn}
+                activeOpacity={0.88}
+                disabled={openingApiPay}
+                onPress={handlePayWithApiPay}
+              >
+                {openingApiPay ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="qr-code-outline" size={18} color="#FFFFFF" />
+                )}
+                <Text
+                  style={styles.bottomReorderBtnText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
+                  Thanh toán ngay
+                </Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              {isCompleted && (
+                <TouchableOpacity
+                  style={styles.bottomReviewBtn}
+                  activeOpacity={0.82}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    setRatingModalVisible(true);
+                  }}
+                >
+                  <Ionicons name="star-outline" size={17} color={isDark ? '#E8CCB2' : '#9C7156'} />
+                  <Text
+                    style={styles.bottomReviewBtnText}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
+                    {t('reviewAction') || 'Đánh giá'}
+                  </Text>
+                </TouchableOpacity>
+              )}
 
-            <TouchableOpacity
-              style={styles.bottomReorderBtn}
-              activeOpacity={0.88}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-                handleReorder();
-              }}
-            >
-              <Ionicons name="refresh-outline" size={18} color="#FFFFFF" />
-              <Text
-                style={styles.bottomReorderBtnText}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
+              {canCancelProcessing && (
+                <TouchableOpacity
+                  style={[styles.bottomReviewBtn, { borderColor: isDark ? 'rgba(192, 57, 43, 0.45)' : '#E5C4B6' }]}
+                  activeOpacity={0.82}
+                  disabled={cancellingUnpaid}
+                  onPress={handleCancelProcessingOrder}
+                >
+                  {cancellingUnpaid ? (
+                    <ActivityIndicator size="small" color="#C0392B" />
+                  ) : (
+                    <Ionicons name="close-circle-outline" size={17} color="#C0392B" />
+                  )}
+                  <Text
+                    style={[styles.bottomReviewBtnText, { color: '#C0392B' }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
+                    {cancellingUnpaid ? 'Đang hủy...' : 'Hủy đơn'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
+                style={styles.bottomReorderBtn}
+                activeOpacity={0.88}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+                  handleReorder();
+                }}
               >
-                {t('reorderAction') || 'Đặt lại đơn này'}
-              </Text>
-            </TouchableOpacity>
+                <Ionicons name="refresh-outline" size={18} color="#FFFFFF" />
+                <Text
+                  style={styles.bottomReorderBtnText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
+                  {t('reorderAction') || 'Mua lại sản phẩm'}
+                </Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       </View>
 
@@ -1739,23 +2138,24 @@ const getStyles = (Colors: any, isDark: boolean) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
-      paddingHorizontal: 12,
+      paddingHorizontal: 18,
     },
     bottomReviewBtnText: {
       fontSize: 14.5,
       fontWeight: '700',
       color: isDark ? '#E8CCB2' : BRAND.primary,
+      flexShrink: 1,
     },
     bottomReorderBtn: {
       flex: 1.35,
-      height: 50,
-      borderRadius: 25,
+      height: 52,
+      borderRadius: 26,
       backgroundColor: BRAND.primary,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
-      paddingHorizontal: 14,
+      gap: 7,
+      paddingHorizontal: 20,
       shadowColor: '#000000',
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.16,
@@ -1766,6 +2166,7 @@ const getStyles = (Colors: any, isDark: boolean) =>
       fontSize: 14.5,
       fontWeight: '700',
       color: '#FFFFFF',
+      flexShrink: 1,
     },
     reviewPhotosBlock: {
       marginBottom: 14,

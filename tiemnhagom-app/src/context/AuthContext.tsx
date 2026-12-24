@@ -11,6 +11,7 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   signInWithCredential,
+  signInWithCustomToken,
   signInAnonymously,
   linkWithCredential,
   unlink
@@ -38,6 +39,9 @@ export interface BiometricAccount {
   tier?: string;
   profile: any;
   session: { uid: string; email: string | null };
+  passkeyUid?: string;
+  passkeyKeyId?: string;
+  passkeySecret?: string;
   updatedAt: string;
 }
 
@@ -321,6 +325,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           console.warn('Lỗi fetchUserProfile onAuthStateChanged:', err);
         });
         
+        // Tự động nâng cấp khóa Passkey bảo mật thật nếu tài khoản này đã lưu Face ID / Vân tay trước đó
+        setTimeout(async () => {
+          try {
+            const accounts = await getStoredBiometricAccounts();
+            const idx = accounts.findIndex((a) => a.uid === currentUser.uid || a.session?.uid === currentUser.uid);
+            if (idx >= 0 && !accounts[idx].passkeySecret) {
+              const idToken = await currentUser.getIdToken();
+              const resp = await fetch('https://tiemnhagom.vn/api/passkey-enroll', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${idToken}`,
+                },
+                body: JSON.stringify({}),
+              });
+              const data = await resp.json().catch(() => ({}));
+              if (resp.ok && data.success && data.keyId && data.passkeySecret) {
+                accounts[idx] = {
+                  ...accounts[idx],
+                  passkeyUid: data.uid || currentUser.uid,
+                  passkeyKeyId: data.keyId,
+                  passkeySecret: data.passkeySecret,
+                  updatedAt: new Date().toISOString(),
+                };
+                await AsyncStorage.setItem(STORAGE_KEY_BIOMETRIC_SIGNKEY, JSON.stringify(accounts));
+              }
+            }
+          } catch {}
+        }, 1800);
+
         // Đăng ký nhận thông báo đẩy và lưu token
         setTimeout(async () => {
           const token = await registerForPushNotificationsAsync().catch(() => undefined);
@@ -468,6 +502,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const accounts = await getStoredBiometricAccounts();
     const existingIndex = accounts.findIndex((a) => a.uid === effectiveUid);
+    const existingAcc = existingIndex >= 0 ? accounts[existingIndex] : null;
+
+    let passkeyUid = existingAcc?.passkeyUid;
+    let passkeyKeyId = existingAcc?.passkeyKeyId;
+    let passkeySecret = existingAcc?.passkeySecret;
+
+    // Cấp mã khóa thiết bị thật trên server để lần sau mở Face ID / Vân tay tự khôi phục Firebase Auth session
+    if (auth.currentUser && !passkeySecret) {
+      try {
+        const idToken = await auth.currentUser.getIdToken();
+        const resp = await fetch('https://tiemnhagom.vn/api/passkey-enroll', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({}),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.success && data.keyId && data.passkeySecret) {
+          passkeyUid = data.uid || auth.currentUser.uid;
+          passkeyKeyId = data.keyId;
+          passkeySecret = data.passkeySecret;
+        }
+      } catch (e) {
+        console.warn('Không thể đăng ký khóa Passkey server:', e);
+      }
+    }
+
     const newAccount: BiometricAccount = {
       uid: effectiveUid,
       displayName: userProfile?.displayName || user?.displayName || userProfile?.name || 'Khách hàng',
@@ -478,6 +541,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tier: userProfile?.tier || 'standard',
       profile: userProfile,
       session: { uid: effectiveUid, email: user?.email || userProfile?.email || null },
+      ...(passkeyKeyId && passkeySecret ? { passkeyUid, passkeyKeyId, passkeySecret } : {}),
       updatedAt: new Date().toISOString(),
     };
 
@@ -505,6 +569,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const selectBiometricAccount = async (account: BiometricAccount): Promise<void> => {
+    // 1. Khôi phục phiên Firebase Auth thật bằng Custom Token (nếu tài khoản đã có khóa Passkey server)
+    if (account.passkeyKeyId && account.passkeySecret) {
+      try {
+        const resp = await fetch('https://tiemnhagom.vn/api/passkey-signin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            uid: account.passkeyUid || account.uid,
+            keyId: account.passkeyKeyId,
+            passkeySecret: account.passkeySecret,
+          }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.success && data.customToken) {
+          const cred = await signInWithCustomToken(auth, data.customToken);
+          setUser(cred.user);
+        }
+      } catch (e) {
+        console.warn('Lỗi khôi phục Firebase Auth bằng Passkey:', e);
+      }
+    }
+
     if (account.profile) {
       setUserProfile(account.profile);
       await AsyncStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(account.profile));
@@ -768,34 +854,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       let foundDoc: any = null;
 
-      // 1. Tìm tài khoản người dùng theo SĐT hoặc biến thể
+      // 1. Tìm tài khoản người dùng theo SĐT (cả trường phone, phoneNumber và identifiers)
       const candidateDocs: any[] = [];
       for (const p of variants) {
-        const q = query(collection(db, 'users'), where('phone', '==', p));
-        const snap = await getDocs(q);
-        candidateDocs.push(...snap.docs);
-      }
-
-      // 2. Tìm tiếp theo identifiers array
-      if (candidateDocs.length === 0) {
-        for (const p of variants) {
-          const qId = query(collection(db, 'users'), where('identifiers', 'array-contains', p));
-          const snapId = await getDocs(qId);
-          candidateDocs.push(...snapId.docs);
-        }
+        const [snapPhone, snapPhoneNum, snapId] = await Promise.all([
+          getDocs(query(collection(db, 'users'), where('phone', '==', p))).catch(() => ({ docs: [] as any[] })),
+          getDocs(query(collection(db, 'users'), where('phoneNumber', '==', p))).catch(() => ({ docs: [] as any[] })),
+          getDocs(query(collection(db, 'users'), where('identifiers', 'array-contains', p))).catch(() => ({ docs: [] as any[] })),
+        ]);
+        candidateDocs.push(...snapPhone.docs, ...snapPhoneNum.docs, ...snapId.docs);
       }
 
       const uniqueDocs = Array.from(new Map(candidateDocs.map((d) => [d.id, d])).values());
 
-      // Ưu tiên tài khoản chính có email (hoặc chưa bị gộp)
+      // Ưu tiên tài khoản chính (chưa bị gộp, có email, có tổng chi tiêu / điểm gốm cao nhất)
       if (uniqueDocs.length > 0) {
-        let bestDoc = uniqueDocs.find((d) => !d.data().isMerged && !!d.data().email);
-        if (!bestDoc) {
-          bestDoc = uniqueDocs.find((d) => !d.data().isMerged);
-        }
-        if (!bestDoc) {
-          bestDoc = uniqueDocs[0];
-        }
+        const scoreDoc = (d: any) => {
+          const data = d.data() || {};
+          const unmergedScore = !data.isMerged ? 1_000_000_000 : 0;
+          const emailScore = data.email ? 100_000_000 : 0;
+          const valueScore =
+            Number(data.totalSpent || 0) +
+            Number(data.points || 0) * 10000 +
+            Number(data.checkInPointsEarned || 0) * 10000 +
+            Number(data.giftPointsBonus || 0) * 10000;
+          return unmergedScore + emailScore + valueScore;
+        };
+        uniqueDocs.sort((a, b) => scoreDoc(b) - scoreDoc(a));
+        const bestDoc = uniqueDocs[0];
 
         let raw = bestDoc.data() as any;
         let finalDocId = bestDoc.id;

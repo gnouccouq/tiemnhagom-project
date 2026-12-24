@@ -9,6 +9,7 @@
       ".vscode/**",
       "**/*.log",
       "**/.*",
+      "!.well-known/**",
       "**/node_modules/**",
       "tiemnhagom-app/**",
       "tiemnhagom-retail-app/**",
@@ -77,6 +78,16 @@
         "type": 301
       },
       {
+        "source": "/ung-dung.html",
+        "destination": "/download.html",
+        "type": 301
+      },
+      {
+        "source": "/ung-dung",
+        "destination": "/download.html",
+        "type": 301
+      },
+      {
         "source": "/order-detail",
         "destination": "/tra-cuu-don-hang.html",
         "type": 302
@@ -96,6 +107,27 @@
         }
       },
       {
+        "source": "/api/apipay-webhook",
+        "function": {
+          "functionId": "apipayWebhook",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/api/apipay-status",
+        "function": {
+          "functionId": "checkApiPayStatus",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/webhooks/apipay",
+        "function": {
+          "functionId": "apipayWebhook",
+          "region": "asia-southeast1"
+        }
+      },
+      {
         "source": "/api/sepay-webhook",
         "function": {
           "functionId": "sepayWebhook",
@@ -106,6 +138,41 @@
         "source": "/api/cancel-unpaid-order",
         "function": {
           "functionId": "cancelUnpaidOrder",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/api/tracking17-webhook",
+        "function": {
+          "functionId": "tracking17Webhook",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/api/register-tracking",
+        "function": {
+          "functionId": "registerTracking17",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/api/sync-tracking",
+        "function": {
+          "functionId": "syncTracking17",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/api/passkey-enroll",
+        "function": {
+          "functionId": "issuePasskeySecret",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/api/passkey-signin",
+        "function": {
+          "functionId": "signInWithPasskey",
           "region": "asia-southeast1"
         }
       },
@@ -182,6 +249,15 @@
       }
     ],
     "headers": [
+      {
+        "source": "/.well-known/apple-app-site-association",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
       {
         "source": "/",
         "headers": [

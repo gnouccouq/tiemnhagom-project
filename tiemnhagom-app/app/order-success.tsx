@@ -1,5 +1,5 @@
 // app/order-success.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,17 +9,15 @@ import {
   StatusBar,
   Linking,
   Alert,
-  Clipboard,
   ActivityIndicator,
 } from 'react-native';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../src/config/firebase';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as MediaLibrary from 'expo-media-library/legacy';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import * as WebBrowser from 'expo-web-browser';
+import { app, db } from '../src/config/firebase';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { LiquidGlass } from '../src/components/LiquidGlass';
 import { FadingBottomBackdrop } from '../src/components/FadingBottomBackdrop';
@@ -35,14 +33,17 @@ export default function OrderSuccessScreen() {
   const styles = getStyles(Colors, isDark);
   const { t } = useSettings();
   const params = useLocalSearchParams<{
+    orderId?: string;
     orderCode: string;
     totalAmount: string;
     customerName: string;
     paymentMethod: string;
   }>();
 
-  const [savingQr, setSavingQr] = useState(false);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [openingGateway, setOpeningGateway] = useState(false);
+  const [apipayUrl, setApipayUrl] = useState<string>('');
+  const [gatewayError, setGatewayError] = useState<string | null>(null);
+  const autoOpenedRef = useRef(false);
   const [isPaid, setIsPaid] = useState(false);
   const [paidAmount, setPaidAmount] = useState<number | null>(null);
   const [cancelMode, setCancelMode] = useState<'cancelled' | 'expired' | null>(null);
@@ -51,6 +52,7 @@ export default function OrderSuccessScreen() {
   const [remainingSec, setRemainingSec] = useState<number>(600);
 
   const orderCode = params.orderCode || 'TNG-000000';
+  const targetOrderId = params.orderId || orderCode;
   const totalAmount = Number(params.totalAmount) || 0;
   const isBanking = params.paymentMethod === 'banking';
 
@@ -106,11 +108,15 @@ export default function OrderSuccessScreen() {
         if (createdMs) {
           setExpiresAtMs(createdMs + 10 * 60 * 1000);
         }
+        if (data?.apipayPayUrl && !apipayUrl) {
+          setApipayUrl(String(data.apipayPayUrl));
+        }
         const st = String(data?.status || '').toLowerCase();
         if (data?.paymentStatus === 'paid' || data?.isPaid === true) {
           setIsPaid(true);
           setCancelMode(null);
           setPaidAmount(Number(data?.paidAmount || data?.totalAmount || totalAmount));
+          WebBrowser.dismissBrowser().catch(() => {});
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         } else if (st.includes('hủy') || st.includes('cancel') || data?.paymentStatus === 'expired' || data?.paymentStatus === 'cancelled') {
           setCancelMode(data?.paymentStatus === 'expired' ? 'expired' : 'cancelled');
@@ -140,86 +146,61 @@ export default function OrderSuccessScreen() {
 
   const countdownText = `${String(Math.floor(remainingSec / 60)).padStart(2, '0')}:${String(remainingSec % 60).padStart(2, '0')}`;
 
-  // Thông tin chuyển khoản chuẩn của Tiệm Nhà Gốm (HỘ KINH DOANH TIỆM NHÀ GỐM)
-  const BANK_ID = '970436'; // Vietcombank
-  const ACCOUNT_NO = '1059447798';
-  const ACCOUNT_NAME = 'HO KINH DOANH TIEM NHA GOM';
-  const BANK_NAME = 'Vietcombank (VCB)';
-
-  // Link VietQR tự động khớp với hệ thống Web
-  const vietQrUrl = `https://img.vietqr.io/image/${BANK_ID}-${ACCOUNT_NO}-compact2.png?amount=${totalAmount}&addInfo=${encodeURIComponent(orderCode)}&accountName=${encodeURIComponent(ACCOUNT_NAME)}`;
-
-  const copyToClipboard = async (text: string, fieldName: string) => {
+  const handleOpenApiPay = useCallback(async () => {
+    if (openingGateway || isPaid || cancelMode) return;
+    setOpeningGateway(true);
+    setGatewayError(null);
     try {
-      Clipboard.setString(text);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setCopiedField(fieldName);
-      setTimeout(() => setCopiedField(null), 2500);
-    } catch {
-      Alert.alert(t('notification'), `${t('copiedShort')}: ${text}`);
-    }
-  };
-
-  // Tính năng 1: Lưu ảnh mã QR vào thư viện ảnh điện thoại
-  const handleSaveQR = async () => {
-    if (savingQr) return;
-    try {
-      setSavingQr(true);
-      const { status } = await MediaLibrary.requestPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(t('qrPermissionTitle'), t('qrPermissionDesc'));
-        return;
+      let targetUrl = apipayUrl;
+      if (!targetUrl) {
+        const fns = getFunctions(app, 'asia-southeast1');
+        const createApiPayCheckout = httpsCallable(fns, 'createApiPayCheckout');
+        const res: any = await createApiPayCheckout({
+          orderId: orderCode,
+          amount: totalAmount,
+        });
+        targetUrl = res?.data?.payUrl || '';
+        if (!targetUrl) {
+          throw new Error('Không nhận được đường dẫn thanh toán từ ApiPay.');
+        }
+        setApipayUrl(targetUrl);
       }
 
-      const fileUri = `${FileSystem.cacheDirectory}vietqr-${orderCode}.png`;
-      const downloadRes = await FileSystem.downloadAsync(vietQrUrl, fileUri);
-
-      if (downloadRes.status === 200) {
-        await MediaLibrary.saveToLibraryAsync(downloadRes.uri);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        Alert.alert(t('qrSavedSuccessTitle'), t('qrSavedSuccessDesc'));
-      } else {
-        throw new Error('Download failed');
-      }
-    } catch (err: any) {
-      console.warn('Lỗi lưu mã QR:', err);
-      Alert.alert(t('qrSaveFailedTitle'), t('qrSaveFailedDesc'));
-    } finally {
-      setSavingQr(false);
-    }
-  };
-
-  // Tính năng 2: Mở ứng dụng ngân hàng hoặc danh sách app thanh toán
-  const handleOpenBankingApp = async () => {
-    try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-      const vcbScheme = 'vietcombank://';
-      const canOpenVCB = await Linking.canOpenURL(vcbScheme);
-
-      if (canOpenVCB) {
-        await Linking.openURL(vcbScheme);
-        return;
+      try {
+        await WebBrowser.openBrowserAsync(targetUrl, {
+          presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+          controlsColor: '#9C7156',
+        });
+      } catch {
+        await Linking.openURL(targetUrl);
       }
 
-      Clipboard.setString(ACCOUNT_NO);
-      Alert.alert(
-        t('bankingAppGuideTitle'),
-        t('bankingAppGuideDesc'),
-        [
-          {
-            text: t('copyAccountNumberAction'),
-            onPress: () => copyToClipboard(ACCOUNT_NO, 'stk'),
-          },
-          {
-            text: t('understoodAction'),
-            style: 'cancel',
-          },
-        ]
-      );
-    } catch (err) {
-      console.warn('Lỗi mở app ngân hàng:', err);
+      // Ngay khi đóng cổng ApiPay, kiểm tra trạng thái thực tế trên ApiPay:
+      // nếu khách đã bấm "Hủy thanh toán" trên ApiPay thì hủy đơn luôn không chờ nữa.
+      try {
+        fetch('https://tiemnhagom.vn/api/apipay-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: orderCode }),
+        }).catch(() => {});
+      } catch {}
+    } catch (err: any) {
+      const msg = err?.message || 'Không thể kết nối Cổng thanh toán ApiPay. Vui lòng thử lại.';
+      console.warn('[OrderSuccess] ApiPay checkout error:', err);
+      setGatewayError(msg);
+    } finally {
+      setOpeningGateway(false);
     }
-  };
+  }, [openingGateway, isPaid, cancelMode, apipayUrl, orderCode, totalAmount]);
+
+  // Tự động mở trang thanh toán ApiPay ngay khi vừa tạo đơn chuyển khoản
+  useEffect(() => {
+    if (!isBanking || isPaid || cancelMode || !orderCode || orderCode === 'TNG-000000') return;
+    if (autoOpenedRef.current) return;
+    autoOpenedRef.current = true;
+    handleOpenApiPay();
+  }, [isBanking, isPaid, cancelMode, orderCode, handleOpenApiPay]);
 
   return (
     <View style={styles.safeArea}>
@@ -266,7 +247,7 @@ export default function OrderSuccessScreen() {
             : isBanking && cancelMode === 'cancelled'
               ? 'Đơn hàng đã được hủy thanh toán theo yêu cầu của bạn.'
               : isBanking && !isPaid
-                ? 'Vui lòng quét mã QR bên dưới trong vòng 10 phút để hoàn tất thanh toán. Đơn hàng sẽ tự động xác nhận đặt thành công ngay khi tiền về.'
+                ? 'Vui lòng hoàn tất thanh toán qua Cổng ApiPay trong vòng 10 phút. Đơn hàng sẽ tự động xác nhận ngay khi tiền về.'
                 : isBanking && isPaid
                   ? 'Tiệm Nhà Gốm đã nhận được thanh toán và đang tiến hành đóng gói đơn hàng của bạn.'
                   : t('orderSuccessDesc')}
@@ -313,102 +294,49 @@ export default function OrderSuccessScreen() {
                 Đang chờ thanh toán • Còn {countdownText}
               </Text>
             </View>
-            <Text style={styles.bankingTitle}>{t('bankingInfoTitle')}</Text>
-            <Text style={styles.bankingSubtitle}>{t('bankingInfoSubtitle')}</Text>
+            <Text style={styles.bankingTitle}>Thanh toán qua Cổng ApiPay</Text>
+            <Text style={styles.bankingSubtitle}>
+              Nhấn nút bên dưới để mở trang thanh toán ApiPay (VietQR tự động điền sẵn số tiền & nội dung đơn hàng).
+            </Text>
 
-            <View style={styles.qrContainer}>
-              <Image source={{ uri: vietQrUrl }} style={styles.qrImage} contentFit="contain" />
-            </View>
-
-            {/* Hàng nút thao tác tiện lợi: Lưu QR & Mở App Ngân Hàng */}
-            <View style={styles.qrActionRow}>
-              <TouchableOpacity
-                style={styles.qrActionBtn}
-                onPress={handleSaveQR}
-                activeOpacity={0.82}
-                disabled={savingQr}
-              >
-                {savingQr ? (
-                  <ActivityIndicator size="small" color="#9C7156" />
-                ) : (
-                  <Ionicons name="download-outline" size={16} color="#9C7156" />
-                )}
-                <Text style={styles.qrActionBtnText} numberOfLines={1}>
-                  {savingQr ? t('savingQrAction') : t('saveQrAction')}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.qrActionBtn, styles.qrActionBtnPrimary]}
-                onPress={handleOpenBankingApp}
-                activeOpacity={0.82}
-              >
-                <Ionicons name="phone-portrait-outline" size={16} color="#FFFFFF" />
-                <Text style={styles.qrActionBtnTextPrimary} numberOfLines={1}>
-                  {t('openBankingAppAction')}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.bankInfoBox}>
-              <View style={styles.bankInfoRow}>
-                <Text style={styles.bankInfoText}>
-                  • {t('bankNameLabel')} <Text style={styles.bold}>{BANK_NAME}</Text>
-                </Text>
-              </View>
-
-              <View style={styles.bankInfoRow}>
-                <Text style={styles.bankInfoText}>
-                  • {t('bankAccountLabel')}{' '}
-                  <Text style={[styles.bold, { color: '#9C7156', fontSize: 13 }]}>{ACCOUNT_NO}</Text>
-                </Text>
-                <TouchableOpacity
-                  style={styles.inlineCopyBtn}
-                  onPress={() => copyToClipboard(ACCOUNT_NO, 'stk')}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons
-                    name={copiedField === 'stk' ? 'checkmark' : 'copy-outline'}
-                    size={14}
-                    color="#9C7156"
-                  />
-                  <Text style={styles.inlineCopyText}>
-                    {copiedField === 'stk' ? t('copiedShort') : t('copyAction')}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.bankInfoRow}>
-                <Text style={styles.bankInfoText}>
-                  • {t('bankOwnerLabel')} <Text style={styles.bold}>{ACCOUNT_NAME}</Text>
-                </Text>
-              </View>
-
-              <View style={styles.bankInfoRow}>
-                <Text style={styles.bankInfoText}>
-                  • {t('transferContentLabel')} <Text style={styles.boldHighlight}>{orderCode}</Text>
-                </Text>
-                <TouchableOpacity
-                  style={styles.inlineCopyBtn}
-                  onPress={() => copyToClipboard(orderCode, 'code')}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Ionicons
-                    name={copiedField === 'code' ? 'checkmark' : 'copy-outline'}
-                    size={14}
-                    color="#9C7156"
-                  />
-                  <Text style={styles.inlineCopyText}>
-                    {copiedField === 'code' ? t('copiedShort') : t('copyAction')}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+            {gatewayError ? (
+              <Text style={{ fontSize: 12.5, color: '#C0392B', textAlign: 'center', marginBottom: 12 }}>
+                {gatewayError}
+              </Text>
+            ) : null}
 
             <TouchableOpacity
               style={{
-                marginTop: 14,
+                width: '100%',
+                height: 48,
+                paddingHorizontal: 20,
+                borderRadius: 999,
+                backgroundColor: '#9C7156',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'row',
+                gap: 8,
+              }}
+              onPress={handleOpenApiPay}
+              disabled={openingGateway}
+              activeOpacity={0.85}
+            >
+              {openingGateway ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="qr-code-outline" size={18} color="#FFFFFF" />
+              )}
+              <Text style={{ fontSize: 14.5, fontWeight: '700', color: '#FFFFFF' }}>
+                {openingGateway ? 'Đang mở trang ApiPay...' : 'Mở trang thanh toán ApiPay'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{
+                width: '100%',
+                marginTop: 10,
                 height: 44,
+                paddingHorizontal: 20,
                 borderRadius: 999,
                 borderWidth: 1,
                 borderColor: isDark ? 'rgba(192, 57, 43, 0.45)' : '#E5C4B6',
@@ -466,7 +394,12 @@ export default function OrderSuccessScreen() {
 
             <TouchableOpacity
               style={styles.primaryBtn}
-              onPress={() => router.replace('/orders')}
+              onPress={() =>
+                router.replace({
+                  pathname: '/order-detail',
+                  params: { orderId: targetOrderId, id: targetOrderId },
+                })
+              }
               activeOpacity={0.88}
             >
               <Ionicons name="receipt-outline" size={17} color="#FFFFFF" />
@@ -714,7 +647,7 @@ const getStyles = (Colors: any, isDark: boolean) =>
       borderRadius: 26,
       justifyContent: 'center',
       alignItems: 'center',
-      paddingHorizontal: 12,
+      paddingHorizontal: 16,
       shadowColor: '#000000',
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: isDark ? 0.35 : 0.08,
@@ -724,10 +657,11 @@ const getStyles = (Colors: any, isDark: boolean) =>
     secondaryBtnText: {
       color: isDark ? '#E8CCB2' : '#6E665D',
       fontWeight: '700',
-      fontSize: 14.5,
+      fontSize: 14,
+      flexShrink: 1,
     },
     primaryBtn: {
-      flex: 1.25,
+      flex: 1.3,
       backgroundColor: '#9C7156',
       flexDirection: 'row',
       justifyContent: 'center',
@@ -735,7 +669,7 @@ const getStyles = (Colors: any, isDark: boolean) =>
       height: 52,
       borderRadius: 26,
       gap: 6,
-      paddingHorizontal: 14,
+      paddingHorizontal: 18,
       shadowColor: '#9C7156',
       shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.35,
@@ -745,6 +679,7 @@ const getStyles = (Colors: any, isDark: boolean) =>
     primaryBtnText: {
       color: '#FFFFFF',
       fontWeight: '700',
-      fontSize: 15,
+      fontSize: 14.5,
+      flexShrink: 1,
     },
   });

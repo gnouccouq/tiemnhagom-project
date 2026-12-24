@@ -1,10 +1,10 @@
-import React, { createContext, useContext, useEffect, useState, useRef, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { Dimensions } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../config/firebase';
-import { CartItem, Product, ProductVariant, UserAddress } from '../types';
+import { CartItem, GiftSelectionItem, Product, ProductVariant, UserAddress } from '../types';
 import { CouponItem } from '../services/couponService';
 import { useAuth } from './AuthContext';
 import { FlyingCartOverlay, FlyingItemData } from '../components/FlyingCartOverlay';
@@ -13,10 +13,20 @@ import {
   getMemberTier,
   calculateMembershipDiscount,
   calculateAppShippingFee,
+  calculatePackagingInfo,
+  PackagingOption,
+  PackagingInfo,
   MemberTierInfo,
 } from '../utils/shipping';
 import { syncUserLoyaltyAndVouchers } from '../services/loyaltyService';
 import { checkOutOfStock } from '../utils/format';
+import {
+  fetchFlashSaleSettings,
+  getCachedFlashSaleSettings,
+  getFlashSaleStatus,
+  getProductFlashSaleInfo,
+  isVariantEligibleForFlashSale,
+} from '../services/flashSaleService';
 
 export type PaymentMethodType = 'cod' | 'banking';
 
@@ -25,6 +35,7 @@ interface CartContextType {
   addToCart: (product: Product, quantity?: number, variant?: ProductVariant) => void;
   removeFromCart: (itemId: string) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
+  updateGiftSelections: (giftItemId: string, selections: GiftSelectionItem[]) => void;
   clearCart: () => void;
   cartCount: number;
   subtotal: number;
@@ -49,6 +60,10 @@ interface CartContextType {
   setOrderNote: (note: string) => void;
   isGiftWrap: boolean;
   setIsGiftWrap: (val: boolean) => void;
+  packagingOption: PackagingOption;
+  setPackagingOption: (opt: PackagingOption) => void;
+  packagingInfo: PackagingInfo;
+  packagingFee: number;
   giftCardMessage: string;
   setGiftCardMessage: (msg: string) => void;
   cartBounceKey: number;
@@ -60,28 +75,78 @@ const STORAGE_KEY_GUEST = '@tiemnhagom_cart_guest';
 const getCartStorageKey = (uid: string) => `@tiemnhagom_cart_${uid}`;
 const CartContext = createContext<CartContextType>({} as CartContextType);
 
+const extractAllProductVariants = (prod: any) => {
+  if (!prod) return [] as { key: string; type: 'color' | 'pattern' | 'combo'; name: string; imageUrl: string; stock: number }[];
+  const list: { key: string; type: 'color' | 'pattern' | 'combo'; name: string; imageUrl: string; stock: number }[] = [];
+  const pushList = (arr: any, type: 'color' | 'pattern' | 'combo') => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach((v: any, idx: number) => {
+      if (!v) return;
+      const name = (typeof v === 'string' ? v : (v.name || v.color || v.pattern || v.label || `Mẫu ${idx + 1}`)).trim();
+      if (!name) return;
+      const key = `${type}:${name}`;
+      if (!list.some((x) => x.key === key)) {
+        list.push({
+          key,
+          type,
+          name,
+          imageUrl: (typeof v === 'object' && (v.imageUrl || v.thumbUrl)) ? (v.imageUrl || v.thumbUrl) : (prod.thumbUrl || prod.imageUrl || ''),
+          stock: (typeof v === 'object' && v.stock !== undefined && v.stock !== null && v.stock !== '') ? Number(v.stock) : (Number(prod.stock) || 0),
+        });
+      }
+    });
+  };
+  pushList(prod.colorVariants, 'color');
+  pushList(prod.patternVariants || prod.patterns, 'pattern');
+  pushList(prod.comboVariants, 'combo');
+  return list;
+};
+
 // Hàm chuẩn hóa dữ liệu giỏ hàng để lưu Firestore tương thích 100% với Web (không chứa trường undefined)
 const sanitizeCartForFirestore = (items: CartItem[]) => {
-  return items.map((item) => ({
-    id: item.id,
-    productId: item.productId || item.id,
-    name: item.name || 'Sản phẩm gốm',
-    price: Number(item.price) || 0,
-    originalPrice: Number(item.originalPrice ?? item.price) || 0,
-    quantity: Math.max(1, Number(item.quantity) || 1),
-    imageUrl: item.imageUrl || '',
-    image: item.imageUrl || '', // Web sử dụng field image
-    variant: item.variant?.name || (typeof item.variant === 'string' ? item.variant : ''), // Web hiển thị variant dạng chuỗi
-    variantObj: item.variant
-      ? {
-        type: item.variant.type || '',
-        name: item.variant.name || '',
-        imageUrl: item.variant.imageUrl || '',
-      }
-      : null,
-    maxStock: Number(item.maxStock) || 99,
-    isGift: false,
-  }));
+  return items.map((item) => {
+    const base: any = {
+      id: item.id,
+      productId: item.productId || item.id,
+      name: item.name || 'Sản phẩm gốm',
+      price: item.isGift ? 0 : (Number(item.price) || 0),
+      originalPrice: Number(item.originalPrice ?? item.price) || 0,
+      quantity: Math.max(1, Number(item.quantity) || 1),
+      imageUrl: item.imageUrl || '',
+      image: item.imageUrl || '', // Web sử dụng field image
+      variant: item.variant?.name || (typeof item.variant === 'string' ? item.variant : ''), // Web hiển thị variant dạng chuỗi
+      variantObj: item.variant
+        ? {
+          type: item.variant.type || '',
+          name: item.variant.name || '',
+          imageUrl: item.variant.imageUrl || '',
+        }
+        : null,
+      maxStock: Number(item.maxStock) || 99,
+      isGift: Boolean(item.isGift),
+    };
+    if (item.isGift) {
+      base.realProductId = item.realProductId || item.productId || '';
+      base.parentProductId = item.parentProductId || '';
+      base.dealType = item.dealType || '';
+      base.dealLabel = item.dealLabel || 'Quà tặng';
+      base.buyQty = Number(item.buyQty) || 1;
+      base.getQty = Number(item.getQty) || 1;
+      base.giftVariantKey = item.giftVariantKey || '';
+      base.allowedGiftVariants = Array.isArray(item.allowedGiftVariants) ? item.allowedGiftVariants : [];
+      base.allowGiftVariantChoice = item.allowGiftVariantChoice !== false;
+      base.giftSelections = Array.isArray(item.giftSelections)
+        ? item.giftSelections.map((s) => ({
+            key: s.key || '',
+            type: s.type || '',
+            name: s.name || '',
+            imageUrl: s.imageUrl || '',
+            qty: Number(s.qty) || 1,
+          }))
+        : [];
+    }
+    return base;
+  });
 };
 
 // Hàm phân tích dữ liệu giỏ hàng từ Firestore (từ Web hoặc App khác) về chuẩn CartItem của App
@@ -97,7 +162,7 @@ const parseCartFromFirestore = (rawItems: any[]): CartItem[] => {
       };
     } else if (item.variant && typeof item.variant === 'string') {
       variantObj = {
-        type: 'pattern',
+        type: item.color ? 'color' : item.comboVariant ? 'combo' : 'pattern',
         name: item.variant,
         imageUrl: item.imageUrl || item.image || '',
       };
@@ -105,16 +170,32 @@ const parseCartFromFirestore = (rawItems: any[]): CartItem[] => {
       variantObj = item.variant;
     }
 
+    const isGift = Boolean(item.isGift);
     return {
       id: String(item.id || item.productId || `item_${Date.now()}`),
-      productId: String(item.productId || item.id || ''),
+      productId: String(isGift ? (item.realProductId || item.productId || item.id || '') : (item.productId || item.id || '')),
       name: String(item.name || 'Sản phẩm gốm'),
-      price: Number(item.price) || 0,
+      price: isGift ? 0 : (Number(item.price) || 0),
       originalPrice: Number(item.originalPrice || item.price) || 0,
       quantity: Math.max(1, Number(item.quantity) || 1),
       imageUrl: item.imageUrl || item.image || '',
       variant: variantObj,
       maxStock: Number(item.maxStock) || 99,
+      ...(isGift
+        ? {
+            isGift: true,
+            realProductId: String(item.realProductId || item.productId || ''),
+            parentProductId: String(item.parentProductId || ''),
+            dealType: item.dealType || '',
+            dealLabel: item.dealLabel || 'Quà tặng',
+            buyQty: Number(item.buyQty) || 1,
+            getQty: Number(item.getQty) || 1,
+            giftVariantKey: item.giftVariantKey || '',
+            allowedGiftVariants: Array.isArray(item.allowedGiftVariants) ? item.allowedGiftVariants : [],
+            allowGiftVariantChoice: item.allowGiftVariantChoice !== false,
+            giftSelections: Array.isArray(item.giftSelections) ? item.giftSelections : [],
+          }
+        : {}),
     };
   });
 };
@@ -129,13 +210,23 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [shippingMethod, setShippingMethod] = useState<'standard' | 'express_2h' | 'pickup'>('standard');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('cod');
   const [orderNote, setOrderNote] = useState<string>('');
-  const [isGiftWrap, setIsGiftWrap] = useState<boolean>(false);
+  const [packagingOption, setPackagingOptionState] = useState<PackagingOption>('none');
+  const isGiftWrap = packagingOption === 'gift_box';
+  const setIsGiftWrap = useCallback((val: boolean) => {
+    setPackagingOptionState(val ? 'gift_box' : 'none');
+  }, []);
+  const setPackagingOption = useCallback((opt: PackagingOption) => {
+    setPackagingOptionState(opt);
+  }, []);
   const [giftCardMessage, setGiftCardMessage] = useState<string>('');
   const [selectedAddress, setSelectedAddress] = useState<UserAddress | null>(null);
 
   const [cartBounceKey, setCartBounceKey] = useState<number>(0);
   const [flyingItems, setFlyingItems] = useState<FlyingItemData[]>([]);
   const isSyncingRef = useRef(false);
+  const lastLocalWriteAtRef = useRef<number>(0);
+  const pendingWritesRef = useRef<number>(0);
+  const lastAddTapRef = useRef<Record<string, number>>({});
 
   // Tự động khởi tạo địa chỉ mặc định từ hồ sơ người dùng nếu chưa chọn
   useEffect(() => {
@@ -200,7 +291,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const memberTier = useMemo(() => {
     const profileSpent = Number(userProfile?.totalSpent || (userProfile as any)?.spentTotal || 0);
     const effectiveSpent = Math.max(loyaltySpent, profileSpent);
-    return getMemberTier(effectiveSpent, userProfile?.membershipTier || userProfile?.tier);
+    return getMemberTier(effectiveSpent, (userProfile as any)?.manualTierOverride);
   }, [loyaltySpent, userProfile]);
 
   const triggerCartBounce = () => {
@@ -263,32 +354,64 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           // C. Lắng nghe Realtime từ Firestore collection `carts/{uid}` (Đồng bộ trực tiếp 2 chiều với Web)
           const cartRef = doc(db, 'carts', currentUid);
+          let hasMergedGuest = false;
           unsubscribeFirestore = onSnapshot(cartRef, async (snap) => {
             if (isCancelled) return;
-            let firestoreItems: CartItem[] = [];
-            if (snap.exists()) {
-              firestoreItems = parseCartFromFirestore(snap.data()?.items || []);
+            // Bỏ qua echo từ chính lượt ghi cục bộ hoặc khi client đang gửi setDoc (tránh ghi đè state cũ trên Android long-polling)
+            if (snap.metadata.hasPendingWrites || pendingWritesRef.current > 0) return;
+
+            const rawData = snap.exists() ? snap.data() : null;
+            const serverUpdatedMs = Number(rawData?.updatedAtMs || (rawData?.updatedAt ? new Date(rawData.updatedAt).getTime() : 0) || 0);
+            if (
+              lastLocalWriteAtRef.current > 0 &&
+              Date.now() - lastLocalWriteAtRef.current < 4000 &&
+              serverUpdatedMs <= lastLocalWriteAtRef.current
+            ) {
+              return;
             }
 
-            // Nếu có giỏ hàng khách trước khi login, gộp vào giỏ hàng tài khoản
-            if (guestCart.length > 0) {
+            let firestoreItems: CartItem[] = [];
+            if (snap.exists()) {
+              firestoreItems = parseCartFromFirestore(rawData?.items || []);
+            }
+
+            // Nếu có giỏ hàng khách trước khi login, gộp ĐÚNG 1 LẦN duy nhất vào giỏ hàng tài khoản
+            if (!hasMergedGuest && guestCart.length > 0) {
+              hasMergedGuest = true;
+              const itemsToMerge = [...guestCart];
+              guestCart = [];
               const merged = [...firestoreItems];
-              guestCart.forEach((gItem) => {
+              itemsToMerge.forEach((gItem) => {
                 const exIdx = merged.findIndex((m) => m.id === gItem.id);
                 if (exIdx > -1) {
-                  merged[exIdx].quantity += gItem.quantity;
+                  merged[exIdx] = {
+                    ...merged[exIdx],
+                    quantity: Math.min(merged[exIdx].quantity + gItem.quantity, merged[exIdx].maxStock || 99),
+                  };
                 } else {
                   merged.push(gItem);
                 }
               });
-              guestCart = [];
               await AsyncStorage.removeItem(STORAGE_KEY_GUEST).catch(() => { });
+              const writeTime = Date.now();
+              lastLocalWriteAtRef.current = writeTime;
+              pendingWritesRef.current += 1;
               isSyncingRef.current = true;
-              await setDoc(cartRef, { items: sanitizeCartForFirestore(merged), updatedAt: new Date().toISOString() }, { merge: true }).catch(() => { });
-              isSyncingRef.current = false;
+              try {
+                await setDoc(
+                  cartRef,
+                  { items: sanitizeCartForFirestore(merged), updatedAt: new Date(writeTime).toISOString(), updatedAtMs: writeTime },
+                  { merge: true }
+                );
+              } catch { }
+              finally {
+                pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+                isSyncingRef.current = false;
+              }
               firestoreItems = merged;
             }
 
+            cartItemsRef.current = firestoreItems;
             setCart(firestoreItems);
             await AsyncStorage.setItem(cacheKey, JSON.stringify(firestoreItems)).catch(() => { });
           });
@@ -327,6 +450,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Hàm trung gian cập nhật State, lưu AsyncStorage và đẩy Realtime lên Firestore
   const saveCartState = async (nextCart: CartItem[]) => {
+    const writeTime = Date.now();
+    lastLocalWriteAtRef.current = writeTime;
     cartItemsRef.current = nextCart;
     setCart(nextCart);
     try {
@@ -335,14 +460,20 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await AsyncStorage.setItem(cacheKey, JSON.stringify(nextCart));
 
         const cartRef = doc(db, 'carts', currentUid);
-        await setDoc(
-          cartRef,
-          {
-            items: sanitizeCartForFirestore(nextCart),
-            updatedAt: new Date().toISOString(),
-          },
-          { merge: true }
-        );
+        pendingWritesRef.current += 1;
+        try {
+          await setDoc(
+            cartRef,
+            {
+              items: sanitizeCartForFirestore(nextCart),
+              updatedAt: new Date(writeTime).toISOString(),
+              updatedAtMs: writeTime,
+            },
+            { merge: true }
+          );
+        } finally {
+          pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+        }
       } else {
         await AsyncStorage.setItem(STORAGE_KEY_GUEST, JSON.stringify(nextCart));
       }
@@ -370,9 +501,34 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const variantKey = variant ? `_${variant.type || 'var'}_${variant.name}` : '';
     const itemId = `${product.id}${variantKey}`;
 
+    // Chống double-tap ngoài ý muốn cùng 1 sản phẩm trong 400ms (thường gặp trên máy Android cấu hình thấp)
+    const nowTap = Date.now();
+    if (lastAddTapRef.current[itemId] && nowTap - lastAddTapRef.current[itemId] < 400) {
+      return;
+    }
+    lastAddTapRef.current[itemId] = nowTap;
+
     const basePrice = (variant?.price && variant.price > 0) ? variant.price : product.price;
+    const cachedFs = getCachedFlashSaleSettings();
+    const fsInfo = cachedFs
+      ? getProductFlashSaleInfo(
+          product,
+          cachedFs,
+          getFlashSaleStatus(cachedFs),
+          variant ? { type: variant.type, name: variant.name } : null
+        )
+      : undefined;
+    const flashSalePrice =
+      Number((product as any)._flashSalePrice) > 0
+        ? Number((product as any)._flashSalePrice)
+        : fsInfo && fsInfo.isRunning && !fsInfo.isSoldOut && fsInfo.salePrice > 0
+        ? fsInfo.salePrice
+        : 0;
+
     let effectivePrice = basePrice;
-    if (variant?.salePrice && variant.salePrice > 0) {
+    if (flashSalePrice > 0) {
+      effectivePrice = flashSalePrice;
+    } else if (variant?.salePrice && variant.salePrice > 0) {
       effectivePrice = variant.salePrice;
     } else if (variant?.sale !== undefined && variant.sale !== null && variant.sale > 0) {
       effectivePrice = Math.round(basePrice * (1 - variant.sale / 100));
@@ -411,6 +567,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         originalPrice: product.price,
         quantity: Math.max(1, Math.min(quantity, effectiveStock)),
         imageUrl: variant?.imageUrl || product.imageUrl || (product.images && product.images[0]) || '',
+        category: product.category,
+        parentCategory: (product as any).parentCategory,
         variant: variant
           ? {
             type: variant.type,
@@ -424,12 +582,170 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     saveCartState(nextCart);
+    syncGiftItemsAsync(nextCart, product.id);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+  };
+
+  // Tự động đồng bộ quà tặng Mua 1 Tặng 1 / Mua 2 Tặng 1 cho sản phẩm trong giỏ
+  const syncGiftItemsAsync = async (baseCart: CartItem[], targetProductId: string) => {
+    if (!targetProductId) return;
+    try {
+      const fsSettings = getCachedFlashSaleSettings() || (await fetchFlashSaleSettings());
+      if (!fsSettings) return;
+      const status = getFlashSaleStatus(fsSettings);
+      const fsInfo = getProductFlashSaleInfo({ id: targetProductId } as Product, fsSettings, status);
+      if (!fsInfo || !fsInfo.isRunning || fsInfo.isSoldOut || !fsInfo.isBogo) return;
+
+      const buyQty = fsInfo.buyQty || 1;
+      const getQty = fsInfo.getQty || 1;
+      const dealLabel = fsInfo.isB2G1 ? 'Mua 2 Tặng 1' : 'Mua 1 Tặng 1';
+
+      const eligibleItems = baseCart.filter(
+        (it) =>
+          !it.isGift &&
+          it.productId === targetProductId &&
+          isVariantEligibleForFlashSale(
+            fsInfo.appliedVariants,
+            it.variant ? { type: it.variant.type, name: it.variant.name } : null
+          )
+      );
+      const totalEligibleQty = eligibleItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
+      const expectedGiftQty = Math.floor(totalEligibleQty / buyQty) * getQty;
+      const giftPid = fsInfo.giftProductId || targetProductId;
+      const giftCartId = `gift_${giftPid}_for_${targetProductId}`;
+
+      const updatedCart = [...baseCart];
+      const existingGiftIdx = updatedCart.findIndex(
+        (it) => it.id === giftCartId || (it.isGift && it.parentProductId === targetProductId)
+      );
+
+      if (expectedGiftQty > 0) {
+        if (existingGiftIdx > -1) {
+          const eg = { ...updatedCart[existingGiftIdx] };
+          eg.quantity = expectedGiftQty;
+          eg.dealType = fsInfo.dealType;
+          eg.dealLabel = dealLabel;
+          eg.buyQty = buyQty;
+          eg.getQty = getQty;
+          const sels = Array.isArray(eg.giftSelections) ? eg.giftSelections.map((s) => ({ ...s })) : [];
+          if (sels.length > 0) {
+            const curSum = sels.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+            if (expectedGiftQty > curSum) {
+              sels[0].qty += expectedGiftQty - curSum;
+            } else if (expectedGiftQty < curSum) {
+              let excess = curSum - expectedGiftQty;
+              for (let i = sels.length - 1; i >= 0 && excess > 0; i--) {
+                const take = Math.min(sels[i].qty, excess);
+                sels[i].qty -= take;
+                excess -= take;
+                if (sels[i].qty <= 0) sels.splice(i, 1);
+              }
+            }
+            eg.giftSelections = sels;
+          }
+          updatedCart[existingGiftIdx] = eg;
+        } else if (eligibleItems.length > 0) {
+          const refItem = eligibleItems[0];
+          let giftData: any = null;
+          try {
+            const snap = await getDoc(doc(db, 'products', giftPid));
+            if (snap.exists()) giftData = snap.data();
+          } catch { }
+
+          const allVars = extractAllProductVariants(giftData);
+          const allowedKeys = Array.isArray(fsInfo.giftVariants)
+            ? fsInfo.giftVariants.filter(Boolean)
+            : fsInfo.giftVariant
+            ? [fsInfo.giftVariant]
+            : [];
+          const eligibleVars =
+            allowedKeys.length > 0
+              ? allVars.filter((v) => isVariantEligibleForFlashSale(allowedKeys, { type: v.type, name: v.name }))
+              : allVars;
+          const chosenVar =
+            eligibleVars.length > 0
+              ? eligibleVars.find((v) => v.stock > 0) || eligibleVars[0]
+              : null;
+
+          const giftImg = chosenVar?.imageUrl || giftData?.thumbUrl || giftData?.imageUrl || refItem.imageUrl || '';
+          const giftName = `${giftData?.name || refItem.name} (Quà tặng ${dealLabel})`;
+
+          updatedCart.push({
+            id: giftCartId,
+            productId: giftPid,
+            realProductId: giftPid,
+            parentProductId: targetProductId,
+            name: giftName,
+            price: 0,
+            originalPrice: giftData?.price || refItem.price,
+            quantity: expectedGiftQty,
+            imageUrl: giftImg,
+            category: giftData?.category || refItem.category,
+            variant: chosenVar
+              ? { type: chosenVar.type, name: chosenVar.name, imageUrl: chosenVar.imageUrl }
+              : undefined,
+            maxStock: 99,
+            isGift: true,
+            dealType: fsInfo.dealType,
+            dealLabel,
+            buyQty,
+            getQty,
+            giftVariantKey: chosenVar?.key || '',
+            allowedGiftVariants: allowedKeys,
+            allowGiftVariantChoice: eligibleVars.length > 1,
+            giftSelections: chosenVar
+              ? [{ key: chosenVar.key, type: chosenVar.type, name: chosenVar.name, imageUrl: chosenVar.imageUrl, qty: expectedGiftQty }]
+              : [],
+          });
+        }
+        saveCartState(updatedCart);
+      } else if (existingGiftIdx > -1) {
+        updatedCart.splice(existingGiftIdx, 1);
+        saveCartState(updatedCart);
+      }
+    } catch (err) {
+      console.warn('Lỗi đồng bộ quà tặng giỏ hàng App:', err);
+    }
+  };
+
+  const updateGiftSelections = (giftItemId: string, selections: GiftSelectionItem[]) => {
+    const cleanSels = selections.filter((s) => s && s.qty > 0);
+    const first = cleanSels[0];
+    const nextCart = cartItemsRef.current.map((item) => {
+      if (item.id !== giftItemId) return item;
+      return {
+        ...item,
+        giftSelections: cleanSels,
+        giftVariantKey: first?.key || '',
+        imageUrl: first?.imageUrl || item.imageUrl,
+        variant: first
+          ? {
+              type: (first.type || 'pattern') as 'color' | 'pattern' | 'combo',
+              name: cleanSels.map((s) => `${s.name} (x${s.qty})`).join(', '),
+              imageUrl: first.imageUrl,
+            }
+          : item.variant,
+      };
+    });
+    saveCartState(nextCart);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
   };
 
   const removeFromCart = (itemId: string) => {
-    const nextCart = cartItemsRef.current.filter((item) => item.id !== itemId);
-    saveCartState(nextCart);
+    const target = cartItemsRef.current.find((it) => it.id === itemId);
+    let nextCart = cartItemsRef.current.filter((item) => item.id !== itemId);
+    if (target && !target.isGift) {
+      const hasOtherSame = nextCart.some((it) => !it.isGift && it.productId === target.productId);
+      if (!hasOtherSame) {
+        nextCart = nextCart.filter((it) => !(it.isGift && it.parentProductId === target.productId));
+        saveCartState(nextCart);
+      } else {
+        saveCartState(nextCart);
+        syncGiftItemsAsync(nextCart, target.productId);
+      }
+    } else {
+      saveCartState(nextCart);
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
   };
 
@@ -438,7 +754,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       removeFromCart(itemId);
       return;
     }
-    const nextCart = cart.map((item) => {
+    const target = cartItemsRef.current.find((it) => it.id === itemId);
+    const nextCart = cartItemsRef.current.map((item) => {
       if (item.id === itemId) {
         return {
           ...item,
@@ -448,6 +765,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return item;
     });
     saveCartState(nextCart);
+    if (target && !target.isGift) {
+      syncGiftItemsAsync(nextCart, target.productId);
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
   };
 
@@ -455,7 +775,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     saveCartState([]);
     setAppliedCoupon(null);
     setAppliedCouponItem(null);
-    setIsGiftWrap(false);
+    setPackagingOptionState('none');
     setGiftCardMessage('');
   };
 
@@ -511,8 +831,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const selectedAddressText = `${selectedAddress?.wardName || ''} ${selectedAddress?.address || ''}`.trim();
   let shippingFee = calculateAppShippingFee(shippingMethod, isHCM, subtotal, memberTier.freeShipping, selectedAddressText);
 
-  // Chiết khấu thành viên (Membership Discount): Chuẩn hóa theo bản web
-  const memberDiscount = calculateMembershipDiscount(subtotal, memberTier);
+  // Chiết khấu thành viên (Membership Discount): Tính theo Danh mục cha của từng sản phẩm
+  const memberDiscount = calculateMembershipDiscount(cart, memberTier);
 
   // Giảm giá voucher
   let discountAmount = 0;
@@ -535,7 +855,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     discountAmount = Math.min(50000, Math.round(subtotal * 0.15));
   }
 
-  const totalAmount = Math.max(0, subtotal + shippingFee - discountAmount - memberDiscount);
+  // Phí đóng gói / gói quà theo mốc 120.000đ (đồng bộ Web)
+  const packagingInfo = calculatePackagingInfo(packagingOption, cart, subtotal, memberTier.freeShipping);
+  const packagingFee = packagingInfo.fee;
+
+  const totalAmount = Math.max(0, subtotal + shippingFee + packagingFee - discountAmount - memberDiscount);
 
   return (
     <CartContext.Provider
@@ -544,6 +868,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         addToCart,
         removeFromCart,
         updateQuantity,
+        updateGiftSelections,
         clearCart,
         cartCount,
         subtotal,
@@ -568,6 +893,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setOrderNote,
         isGiftWrap,
         setIsGiftWrap,
+        packagingOption,
+        setPackagingOption,
+        packagingInfo,
+        packagingFee,
         giftCardMessage,
         setGiftCardMessage,
         cartBounceKey,

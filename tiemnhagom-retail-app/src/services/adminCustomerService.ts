@@ -26,7 +26,7 @@ export function subscribeCustomers(
         const data = docSnap.data();
         const totalSpent = data.totalSpent || 0;
         let tier: MembershipTier = 'Gốm Mộc';
-        if (totalSpent >= 20000000) tier = 'Gốm Độc Bản';
+        if (totalSpent >= 25000000) tier = 'Gốm Độc Bản';
         else if (totalSpent >= 10000000) tier = 'Gốm Men';
         else if (totalSpent >= 3000000) tier = 'Gốm Nung';
 

@@ -2,16 +2,20 @@
   "expo": {
     "name": "Tiệm Nhà Gốm",
     "slug": "tiemnhagom",
-    "version": "1.0.2",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/app-icon/app-icon-light.png",
     "scheme": "tiemnhagom",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#9C7156",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "vn.tiemnhagom.app",
       "buildNumber": "4",
+      "associatedDomains": [
+        "applinks:tiemnhagom.vn",
+        "applinks:www.tiemnhagom.vn"
+      ],
       "icon": {
         "light": "./assets/app-icon/app-icon-light.png",
         "dark": "./assets/app-icon/app-icon-dark.png",
@@ -28,13 +32,34 @@
     },
     "android": {
       "package": "vn.tiemnhagom.app",
-      "versionCode": 5,
+      "versionCode": 6,
+      "allowBackup": false,
+      "edgeToEdgeEnabled": true,
+      "softwareKeyboardLayoutMode": "pan",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#9C7156",
-        "foregroundImage": "./assets/app-icon/app-icon-light.png"
+        "foregroundImage": "./assets/app-icon/adaptive-icon-foreground.png",
+        "monochromeImage": "./assets/app-icon/adaptive-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "tiemnhagom.vn", "pathPrefix": "/product" },
+            { "scheme": "https", "host": "www.tiemnhagom.vn", "pathPrefix": "/product" },
+            { "scheme": "https", "host": "tiemnhagom.vn", "pathPrefix": "/flash-sale" },
+            { "scheme": "https", "host": "www.tiemnhagom.vn", "pathPrefix": "/flash-sale" },
+            { "scheme": "https", "host": "tiemnhagom.vn", "pathPrefix": "/order-detail" },
+            { "scheme": "https", "host": "www.tiemnhagom.vn", "pathPrefix": "/order-detail" },
+            { "scheme": "https", "host": "tiemnhagom.vn", "pathPrefix": "/cart/thank-you.html" },
+            { "scheme": "https", "host": "www.tiemnhagom.vn", "pathPrefix": "/cart/thank-you.html" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "permissions": [
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT",
@@ -68,7 +93,11 @@
           "image": "./assets/images/LOGO_2_PNG.png",
           "imageWidth": 260,
           "resizeMode": "contain",
-          "backgroundColor": "#9C7156"
+          "backgroundColor": "#9C7156",
+          "dark": {
+            "image": "./assets/images/LOGO_2_PNG.png",
+            "backgroundColor": "#000000"
+          }
         }
       ],
       "expo-image",
@@ -81,7 +110,13 @@
       ],
       "expo-asset",
       "react-native-liquid-glassmorphism",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/app-icon/notification-icon.png",
+          "color": "#9C7156"
+        }
+      ],
       "expo-media-library",
       [
         "expo-image-picker",
@@ -95,7 +130,22 @@
       "react-native-bottom-tabs",
       "expo-font",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      "./plugins/withFirebaseBom",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          },
+          "ios": {
+            "useFrameworks": "static"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

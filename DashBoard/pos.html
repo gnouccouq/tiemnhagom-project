@@ -10,9 +10,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Montserrat:wght@400;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto:wght@300;400;500;700&family=Montserrat:wght@400;600;700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../css/style.css?v=51">
+    <link rel="stylesheet" href="pos.css?v=3">
     <style>
         /* Standalone KiotViet Fullscreen POS Layout */
         html,
@@ -542,34 +543,139 @@
         </div>
     </div>
 
-    <!-- Modal Thêm Khách Hàng Nhanh trong POS -->
-    <div id="pos-add-customer-modal" class="modal">
-        <div class="modal-content" style="max-width: 480px; width: 90%;">
-            <div class="modal-header">
-                <h3>Thêm khách hàng mới</h3>
-                <button class="modal-close" onclick="window.posCloseAddCustomerModal()">&times;</button>
+    <!-- Modal Thêm Khách Hàng Nhanh trong POS (2 Tab: Người mua & Xuất hóa đơn DN/HKD) -->
+    <div id="pos-add-customer-modal" class="modal"
+        onclick="if(event.target === this) window.posCloseAddCustomerModal()">
+        <div class="modal-content pos-cust-modal-content" onclick="event.stopPropagation()">
+            <div class="pos-cust-modal-header">
+                <div>
+                    <h3>Thêm khách hàng mới</h3>
+                    <p>Lưu hồ sơ khách hàng &amp; thông tin xuất hóa đơn VAT</p>
+                </div>
+                <button type="button" class="pos-cust-close-btn" onclick="window.posCloseAddCustomerModal()"
+                    title="Đóng">&times;</button>
             </div>
-            <form id="pos-add-customer-form" class="admin-form" style="padding: 16px;"
+
+            <!-- 2 Tab Bar -->
+            <div class="pos-cust-tabs" role="tablist">
+                <button type="button" class="pos-cust-tab-btn active" data-cust-tab="buyer"
+                    onclick="window.switchPosCustModalTab('buyer')">
+                    <i class="ti ti-user"></i> Thông tin người mua
+                </button>
+                <button type="button" class="pos-cust-tab-btn" data-cust-tab="invoice"
+                    onclick="window.switchPosCustModalTab('invoice')">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    Xuất hóa đơn (DN / HKD)
+                </button>
+            </div>
+
+            <form id="pos-add-customer-form" class="pos-cust-form"
                 onsubmit="event.preventDefault(); window.posSaveNewCustomer();">
                 <input type="hidden" id="pos-new-cust-code" value="">
                 <input type="hidden" id="pos-new-cust-area" value="">
                 <input type="hidden" id="pos-new-cust-ward" value="">
-                <input type="hidden" id="pos-new-cust-email" value="">
+                <input type="hidden" id="pos-new-cust-gender" value="">
+                <input type="hidden" id="pos-new-cust-biz-type" value="company">
 
-                <div class="form-group">
-                    <label>Tên khách hàng *</label>
-                    <input type="text" id="pos-new-cust-name" required placeholder="Nhập họ tên...">
+                <div class="pos-cust-body">
+                    <!-- TAB 1: THÔNG TIN NGƯỜI MUA HÀNG -->
+                    <div id="pos-cust-pane-buyer" class="pos-cust-pane active">
+                        <div class="pos-cust-field">
+                            <label for="pos-new-cust-name">Họ và tên <span class="req">*</span></label>
+                            <input type="text" id="pos-new-cust-name" required placeholder="Nhập họ và tên khách hàng...">
+                        </div>
+
+                        <div class="pos-cust-grid-2">
+                            <div class="pos-cust-field">
+                                <label for="pos-new-cust-phone">Số điện thoại <span class="req">*</span></label>
+                                <input type="tel" id="pos-new-cust-phone" required placeholder="09xxxxxxxx">
+                            </div>
+                            <div class="pos-cust-field">
+                                <label for="pos-new-cust-email">Email</label>
+                                <input type="email" id="pos-new-cust-email" placeholder="khachhang@email.com">
+                            </div>
+                        </div>
+
+                        <div class="pos-cust-grid-2">
+                            <div class="pos-cust-field">
+                                <label for="pos-new-cust-birthday">Ngày sinh</label>
+                                <input type="date" id="pos-new-cust-birthday">
+                            </div>
+                            <div class="pos-cust-field">
+                                <label>Giới tính</label>
+                                <div class="pos-cust-pill-group" id="pos-cust-gender-group">
+                                    <button type="button" class="pos-cust-pill" data-gender="Nữ"
+                                        onclick="window.selectPosCustGender('Nữ')">Nữ</button>
+                                    <button type="button" class="pos-cust-pill" data-gender="Nam"
+                                        onclick="window.selectPosCustGender('Nam')">Nam</button>
+                                    <button type="button" class="pos-cust-pill" data-gender="Khác"
+                                        onclick="window.selectPosCustGender('Khác')">Khác</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pos-cust-field">
+                            <label for="pos-new-cust-address">Địa chỉ</label>
+                            <input type="text" id="pos-new-cust-address"
+                                placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành...">
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: THÔNG TIN XUẤT HÓA ĐƠN DOANH NGHIỆP / HỘ KINH DOANH -->
+                    <div id="pos-cust-pane-invoice" class="pos-cust-pane">
+                        <div class="pos-cust-field">
+                            <label>Loại hình đơn vị</label>
+                            <div class="pos-cust-pill-group" id="pos-cust-biz-type-group">
+                                <button type="button" class="pos-cust-pill active" data-biz-type="company"
+                                    onclick="window.selectPosCustBizType('company')">Doanh nghiệp / Công ty</button>
+                                <button type="button" class="pos-cust-pill" data-biz-type="hkd"
+                                    onclick="window.selectPosCustBizType('hkd')">Hộ kinh doanh (HKD)</button>
+                            </div>
+                        </div>
+
+                        <div class="pos-cust-field">
+                            <label for="pos-new-cust-company-name">Tên doanh nghiệp / Hộ kinh doanh</label>
+                            <input type="text" id="pos-new-cust-company-name"
+                                placeholder="VD: Công ty TNHH Gốm Sứ ABC / HKD Nguyễn Văn A">
+                        </div>
+
+                        <div class="pos-cust-grid-2">
+                            <div class="pos-cust-field">
+                                <label for="pos-new-cust-tax-code">Mã số thuế (MST)</label>
+                                <input type="text" id="pos-new-cust-tax-code" placeholder="Nhập MST (10 hoặc 13 số)...">
+                            </div>
+                            <div class="pos-cust-field">
+                                <label for="pos-new-cust-invoice-email">Email nhận hóa đơn điện tử</label>
+                                <input type="email" id="pos-new-cust-invoice-email" placeholder="ketoan@congty.vn">
+                            </div>
+                        </div>
+
+                        <div class="pos-cust-field">
+                            <label for="pos-new-cust-company-address">Địa chỉ đăng ký xuất hóa đơn</label>
+                            <input type="text" id="pos-new-cust-company-address"
+                                placeholder="Địa chỉ ghi trên giấy phép kinh doanh...">
+                        </div>
+
+                        <div class="pos-cust-field">
+                            <label for="pos-new-cust-biz-rep">Người đại diện / Kế toán liên hệ</label>
+                            <input type="text" id="pos-new-cust-biz-rep" placeholder="Họ tên &amp; SĐT kế toán (nếu có)">
+                        </div>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Số điện thoại *</label>
-                    <input type="tel" id="pos-new-cust-phone" required placeholder="Nhập số điện thoại...">
+
+                <div class="pos-cust-footer">
+                    <button type="button" class="pos-cust-btn-cancel"
+                        onclick="window.posCloseAddCustomerModal()">Bỏ qua</button>
+                    <button type="submit" class="pos-cust-btn-save">
+                        <i class="ti ti-check"></i> Lưu khách hàng
+                    </button>
                 </div>
-                <div class="form-group">
-                    <label>Địa chỉ</label>
-                    <input type="text" id="pos-new-cust-address" placeholder="Nhập địa chỉ giao hàng...">
-                </div>
-                <button type="submit" class="btn-kiot-primary" style="width: 100%; margin-top: 10px; height: 40px;">Lưu
-                    khách hàng</button>
             </form>
         </div>
     </div>

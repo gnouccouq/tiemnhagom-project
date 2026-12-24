@@ -2,7 +2,7 @@ import {
     db, auth, storage, initHeader, showToast, updateCartCount, updateFavoriteCount,
     renderProductCard, renderProductCardWithVariants, addToCart, addToHistory, initAutocomplete, updateSEO, escapeHTML,
     fetchFlashSaleSettings, getProductCurrentPrice, getProductEffectiveSale, getProductFlashSaleInfo, COLOR_MAP, getColorHex,
-    isUserInHCM, updateExpressDeliveryBadges, getExpressDeliveryStatus, toCategorySlug
+    isUserInHCM, updateExpressDeliveryBadges, getExpressDeliveryStatus, toCategorySlug, getCategoryDiscountPercent
 } from "./utils.js";
 import { doc, getDoc, collection, query, where, getDocs, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, orderBy, limit, increment } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 import { ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-storage.js";
@@ -290,7 +290,7 @@ function getEffectiveVariantPrice() {
         }
     }
 
-    const mockProduct = { ...currentProductData };
+    const mockProduct = { ...currentProductData, id: currentProductId };
     const basePrice = (variantPriceValue !== null && variantPriceValue > 0) ? variantPriceValue : currentProductData.price;
     let effSale = 0;
     if (variantSalePriceValue !== null && variantSalePriceValue > 0 && basePrice > 0) {
@@ -315,15 +315,27 @@ function getEffectiveVariantPrice() {
         mockProduct.salePrice = null;
     }
 
+    const variantContext = {
+        color: selectedColor || null,
+        pattern: selectedPattern || null,
+        comboVariant: selectedComboVariant || null
+    };
+    const fsInfo = getProductFlashSaleInfo(mockProduct, currentProductId, fsSettingsGlobal, variantContext);
+    const finalCurrentPrice = getProductCurrentPrice(mockProduct, fsSettingsGlobal, currentProductId, variantContext);
+    const finalSalePercent = (basePrice > 0 && finalCurrentPrice < basePrice)
+        ? Math.max(effSale, Math.round((1 - finalCurrentPrice / basePrice) * 100))
+        : effSale;
+
     return {
         basePrice,
-        salePercent: effSale,
-        currentPrice: getProductCurrentPrice(mockProduct, fsSettingsGlobal)
+        salePercent: finalSalePercent,
+        currentPrice: finalCurrentPrice,
+        fsInfo
     };
 }
 
 function updatePriceDisplay() {
-    const { basePrice, salePercent, currentPrice } = getEffectiveVariantPrice();
+    const { basePrice, salePercent, currentPrice, fsInfo } = getEffectiveVariantPrice();
     const mainPriceEl = document.getElementById('v2-main-price');
     const oldPriceEl = document.getElementById('v2-old-price');
     const salePillEl = document.getElementById('v2-sale-pill');
@@ -344,7 +356,28 @@ function updatePriceDisplay() {
     }
     if (stickyPriceEl) stickyPriceEl.innerText = formattedCurrent;
 
-    if (salePercent > 0) {
+    const isActiveGiftDeal = Boolean(fsInfo && fsInfo.isRunning && !fsInfo.isSoldOut && fsInfo.isBogo);
+    if (isActiveGiftDeal) {
+        const hasCashDiscount = basePrice > currentPrice && salePercent > 0;
+        if (oldPriceEl) {
+            oldPriceEl.style.display = hasCashDiscount ? 'inline-block' : 'none';
+            if (hasCashDiscount) oldPriceEl.innerText = formattedBase;
+        }
+        if (salePillEl) {
+            salePillEl.style.display = 'inline-flex';
+            const baseTag = fsInfo.isB2G1 ? 'MUA 2 TẶNG 1' : 'MUA 1 TẶNG 1';
+            salePillEl.innerText = hasCashDiscount ? `${baseTag} (-${salePercent}%)` : baseTag;
+        }
+        if (savingRowEl) {
+            savingRowEl.style.display = 'flex';
+            const savePrefix = hasCashDiscount
+                ? `Tiết kiệm <strong>${new Intl.NumberFormat('vi-VN').format(basePrice - currentPrice)} VND</strong> + `
+                : '';
+            savingRowEl.innerHTML = fsInfo.isB2G1
+                ? `<span>${savePrefix}Ưu đãi <strong>Mua 2 Tặng 1</strong> — Tặng ngay 1 quà 0đ khi mua từ 2 sản phẩm</span>`
+                : `<span>${savePrefix}Ưu đãi <strong>Mua 1 Tặng 1</strong> — Tặng ngay 1 sản phẩm 0đ kèm theo</span>`;
+        }
+    } else if (salePercent > 0) {
         if (oldPriceEl) {
             oldPriceEl.style.display = 'inline-block';
             oldPriceEl.innerText = formattedBase;
@@ -375,11 +408,12 @@ function updatePriceDisplay() {
             const tierStr = sessionStorage.getItem('tng_current_tier');
             if (tierStr) {
                 const tier = JSON.parse(tierStr);
-                if (tier && tier.discount > 0) {
-                    const memPrice = Math.round(currentPrice * (1 - tier.discount / 100));
+                const discPct = getCategoryDiscountPercent(tier, currentProductData);
+                if (tier && discPct > 0) {
+                    const memPrice = Math.round(currentPrice * (1 - discPct / 100));
                     memberBadge.innerHTML = `
                         <div class="tier-label" style="color: ${tier.color};">
-                            <i class="ti ti-star-filled"></i> Giá dành riêng cho ${tier.name}
+                            <i class="ti ti-star-filled"></i> Giá dành riêng cho ${tier.name} (-${discPct}%)
                         </div>
                         <div class="tier-price">${new Intl.NumberFormat('vi-VN').format(memPrice)}đ</div>
                     `;
@@ -498,7 +532,7 @@ function syncVariantStateToUrlAndSEO() {
         document.head.appendChild(m);
         return m;
     })();
-    robotsMeta.setAttribute('content', (p.seoNoIndex || p.isHidden || p.isOnlyEvent) ? 'noindex, nofollow' : 'index, follow');
+    robotsMeta.setAttribute('content', (p.seoNoIndex || p.isHidden || p.isOnlyEvent) ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1');
 
     const combinedKeywords = [p.seoFocusKeyword, p.seoKeywords].map(v => (v || '').trim()).filter(Boolean).join(', ');
     if (combinedKeywords) {
@@ -511,6 +545,124 @@ function syncVariantStateToUrlAndSEO() {
         kwMeta.setAttribute('content', combinedKeywords);
     }
 }
+
+// Variant list view mode (vertical list vs 2-row horizontal cards + mouse wheel/drag scroll)
+function syncV2VariantScrollButtons(wrap) {
+    if (!wrap) return;
+    const list = wrap.querySelector('.v2-variant-list');
+    const prevBtn = wrap.querySelector('.v2-variant-scroll-btn.prev');
+    const nextBtn = wrap.querySelector('.v2-variant-scroll-btn.next');
+    if (!list || !prevBtn || !nextBtn) return;
+
+    const isHoriz = list.classList.contains('is-horizontal');
+    wrap.classList.toggle('has-horizontal', isHoriz);
+    if (!isHoriz) {
+        prevBtn.classList.remove('is-visible');
+        nextBtn.classList.remove('is-visible');
+        return;
+    }
+
+    const maxScroll = list.scrollWidth - list.clientWidth;
+    const hasOverflow = maxScroll > 4;
+    prevBtn.classList.toggle('is-visible', hasOverflow && list.scrollLeft > 4);
+    nextBtn.classList.toggle('is-visible', hasOverflow && list.scrollLeft < maxScroll - 4);
+}
+
+window.scrollV2VariantList = (btn, dir) => {
+    const wrap = btn?.closest?.('.v2-variant-scroll-wrap');
+    const list = wrap?.querySelector?.('.v2-variant-list');
+    if (!list) return;
+    list.scrollBy({ left: dir * 240, behavior: 'smooth' });
+};
+
+function initV2VariantHorizontalScroll() {
+    document.querySelectorAll('.v2-variant-scroll-wrap').forEach((wrap) => {
+        const list = wrap.querySelector('.v2-variant-list');
+        if (!list || list.dataset.hscrollBound === '1') return;
+        list.dataset.hscrollBound = '1';
+
+        // 1. Cuộn ngang bằng con lăn chuột (Mouse Wheel)
+        list.addEventListener('wheel', (e) => {
+            if (!list.classList.contains('is-horizontal')) return;
+            const maxScroll = list.scrollWidth - list.clientWidth;
+            if (maxScroll <= 1) return;
+            if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+
+            const atStart = list.scrollLeft <= 0 && e.deltaY < 0;
+            const atEnd = list.scrollLeft >= maxScroll - 1 && e.deltaY > 0;
+            if (atStart || atEnd) return;
+
+            e.preventDefault();
+            list.scrollLeft += e.deltaY;
+        }, { passive: false });
+
+        // 2. Giữ chuột trái kéo ngang (Click & Drag)
+        let isDown = false;
+        let startX = 0;
+        let startScrollLeft = 0;
+        let didDrag = false;
+
+        list.addEventListener('mousedown', (e) => {
+            if (!list.classList.contains('is-horizontal') || e.button !== 0) return;
+            isDown = true;
+            didDrag = false;
+            startX = e.pageX;
+            startScrollLeft = list.scrollLeft;
+            list.classList.add('is-dragging');
+        });
+
+        const stopDrag = () => {
+            if (!isDown) return;
+            isDown = false;
+            list.classList.remove('is-dragging');
+            if (didDrag) {
+                setTimeout(() => { didDrag = false; }, 60);
+            }
+        };
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDown) return;
+            const dx = e.pageX - startX;
+            if (Math.abs(dx) > 5) didDrag = true;
+            if (didDrag) {
+                e.preventDefault();
+                list.scrollLeft = startScrollLeft - dx;
+            }
+        });
+        window.addEventListener('mouseup', stopDrag);
+        list.addEventListener('mouseleave', () => {
+            if (!isDown) list.classList.remove('is-dragging');
+        });
+
+        // Chặn click chọn biến thể khi vừa kéo chuột
+        list.addEventListener('click', (e) => {
+            if (didDrag) {
+                e.preventDefault();
+                e.stopPropagation();
+                didDrag = false;
+            }
+        }, true);
+
+        // 3. Cập nhật trạng thái nút mũi tên trái/phải
+        list.addEventListener('scroll', () => syncV2VariantScrollButtons(wrap), { passive: true });
+        syncV2VariantScrollButtons(wrap);
+    });
+}
+
+window.setV2VariantViewMode = (mode) => {
+    const nextMode = mode === 'horizontal' ? 'horizontal' : 'list';
+    try { localStorage.setItem('tng_v2_variant_view', nextMode); } catch (_) {}
+    const isHoriz = nextMode === 'horizontal';
+    document.querySelectorAll('.v2-variant-list').forEach(el => {
+        el.classList.toggle('is-horizontal', isHoriz);
+    });
+    document.querySelectorAll('.v2-variant-view-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === nextMode);
+    });
+    requestAnimationFrame(() => {
+        document.querySelectorAll('.v2-variant-scroll-wrap').forEach(syncV2VariantScrollButtons);
+    });
+};
 
 // Select Variant functions
 window.selectV2Color = (name, imgUrl) => {
@@ -682,13 +834,26 @@ async function fetchProductDetailV2() {
 
         currentProductId = productId;
 
-        const [docSnap, fsSettings, snapCoupons] = await Promise.all([
+        const [initialDocSnap, fsSettings, snapCoupons] = await Promise.all([
             getDoc(doc(db, "products", productId)),
             fetchFlashSaleSettings(),
             getDocs(query(collection(db, "coupons"), orderBy("createdAt", "desc")))
         ]);
 
         fsSettingsGlobal = fsSettings;
+
+        let docSnap = initialDocSnap;
+        if (!docSnap.exists()) {
+            // Dự phòng: nếu URL truyền slug thay vì docId thì tìm theo trường slug
+            const slugSnap = await getDocs(
+                query(collection(db, "products"), where("slug", "==", productId), limit(1))
+            );
+            if (!slugSnap.empty) {
+                docSnap = slugSnap.docs[0];
+                productId = docSnap.id;
+                currentProductId = productId;
+            }
+        }
 
         if (!docSnap.exists()) {
             container.innerHTML = "<p style='text-align: center; padding: 4rem;'>Sản phẩm không tồn tại hoặc đã bị xóa.</p>";
@@ -818,8 +983,9 @@ async function fetchProductDetailV2() {
         try {
             const { currentPrice: initialPrice } = getEffectiveVariantPrice();
             const productUrl = window.location.href;
-            const displayRating = (p.rating || 5.0).toFixed(1);
-            const seoDesc = (p.description || p.name || 'Gốm sứ thủ công nghệ thuật Tiệm Nhà Gốm').replace(/<[^>]*>/g, '').slice(0, 250);
+            const customSeoDesc = p.seoDescription && String(p.seoDescription).trim();
+            const seoDesc = customSeoDesc
+                || (p.description || p.name || 'Gốm sứ thủ công nghệ thuật Tiệm Nhà Gốm').replace(/<[^>]*>/g, '').slice(0, 250);
 
             const productSchema = {
                 "@context": "https://schema.org/",
@@ -876,15 +1042,17 @@ async function fetchProductDetailV2() {
                             }
                         }
                     }
-                },
-                "aggregateRating": {
-                    "@type": "AggregateRating",
-                    "ratingValue": displayRating,
-                    "bestRating": "5",
-                    "worstRating": "1",
-                    "ratingCount": p.reviewCount ? p.reviewCount.toString() : "1"
                 }
             };
+            if (Number(p.reviewCount || 0) > 0 && Number(p.rating || 0) > 0) {
+                productSchema.aggregateRating = {
+                    "@type": "AggregateRating",
+                    "ratingValue": Number(p.rating).toFixed(1),
+                    "bestRating": "5",
+                    "worstRating": "1",
+                    "reviewCount": String(Number(p.reviewCount))
+                };
+            }
 
             const baseUrl = window.location.origin;
             const breadcrumbSchema = {
@@ -940,6 +1108,23 @@ async function fetchProductDetailV2() {
         const isNewArrival = !isOutOfStock && !isNaN(createdAtMs) && ((Date.now() - createdAtMs) <= 1209600000);
         const isBestSeller = !isOutOfStock && ((Number(p.sold) || 0) >= 5 || Boolean(p.isBestSeller));
         const deliveryInfo = getExpressDeliveryStatus();
+        const savedVariantView = (() => {
+            try { return localStorage.getItem('tng_v2_variant_view') === 'horizontal' ? 'horizontal' : 'list'; }
+            catch (_) { return 'list'; }
+        })();
+        const isHorizVariantView = savedVariantView === 'horizontal';
+        const hasColorVariants = p.colorVariants?.length > 0;
+        const hasPatternVariants = p.patternVariants?.length > 0;
+        const variantViewToggleHtml = `
+            <div class="v2-variant-view-toggle" role="group" aria-label="Chế độ hiển thị biến thể">
+                <button type="button" class="v2-variant-view-btn ${!isHorizVariantView ? 'active' : ''}" data-view="list" onclick="window.setV2VariantViewMode('list')" title="Dạng danh sách dọc" aria-label="Dạng danh sách dọc">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+                </button>
+                <button type="button" class="v2-variant-view-btn ${isHorizVariantView ? 'active' : ''}" data-view="horizontal" onclick="window.setV2VariantViewMode('horizontal')" title="Dạng thẻ ngang" aria-label="Dạng thẻ ngang">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/></svg>
+                </button>
+            </div>
+        `;
 
         // 1. RENDER MAIN HERO GRID
         container.innerHTML = `
@@ -1075,64 +1260,208 @@ async function fetchProductDetailV2() {
                 <!-- Member VIP Price Badge -->
                 <div id="v2-member-price-badge" class="v2-member-price-badge" style="display: none;"></div>
 
-                <!-- Color Variants Selector -->
+                <!-- Color Variants Selector (App-style List / Horizontal Cards) -->
                 ${p.colorVariants?.length > 0 ? `
                     <div class="v2-variants-group">
                         <div class="v2-variant-title">
-                            Chọn màu sắc: <span id="v2-selected-color-label">${escapeHTML(selectedColor || p.colorVariants[0].name)}</span>
+                            <div class="v2-variant-title-left">
+                                Chọn màu sắc: <span id="v2-selected-color-label">${escapeHTML(selectedColor || p.colorVariants[0].name)}</span>
+                            </div>
+                            ${variantViewToggleHtml}
                         </div>
-                        <div class="v2-color-swatches">
+                        <div class="v2-variant-scroll-wrap ${isHorizVariantView ? 'has-horizontal' : ''}">
+                            <button type="button" class="v2-variant-scroll-btn prev" onclick="window.scrollV2VariantList(this, -1)" aria-label="Cuộn trái">&#10094;</button>
+                            <div class="v2-color-swatches v2-variant-list ${isHorizVariantView ? 'is-horizontal' : ''} ${p.colorVariants.length >= 4 ? 'is-two-rows' : ''}">
                             ${p.colorVariants.map((v) => {
             const hex = v.hex || (COLOR_MAP[v.name] || '#ccc');
             const isActive = v.name === selectedColor;
+            const vImg = v.imageUrl || v.thumbUrl || '';
+            const hasStockField = v.stock !== undefined && v.stock !== null && v.stock !== '';
+            const vStockNum = hasStockField ? Number(v.stock) : null;
+            const isOut = Boolean(v.manualOutOfStock) || Boolean(v.isOutOfStock) || (vStockNum !== null && vStockNum <= 0);
+            const vBase = Number(v.price) > 0 ? Number(v.price) : (Number(p.price) || 0);
+            const vFsInfo = getProductFlashSaleInfo(p, currentProductId, fsSettingsGlobal, { type: 'color', name: v.name });
+            const isVFsActive = Boolean(vFsInfo && vFsInfo.isRunning && !vFsInfo.isSoldOut);
+            const vFsPrice = (isVFsActive && vFsInfo.salePrice > 0) ? vFsInfo.salePrice : 0;
+            const vEffPrice = vFsPrice > 0
+                ? vFsPrice
+                : (Number(v.salePrice) > 0 ? Number(v.salePrice) : (Number(v.sale) > 0 ? Math.round(vBase * (1 - Number(v.sale) / 100)) : (Number(v.price) > 0 ? Number(v.price) : 0)));
+            let vBadgeLabel = '';
+            if (isVFsActive) {
+                if (vFsInfo.isB2G1) vBadgeLabel = '2+1';
+                else if (vFsInfo.isBogo) vBadgeLabel = '1+1';
+                else if (vFsPrice > 0 && vBase > vFsPrice) vBadgeLabel = `-${Math.max(1, Math.round((1 - vFsPrice / vBase) * 100))}%`;
+                else vBadgeLabel = 'Sale';
+            } else if (Number(v.salePrice) > 0 && vBase > Number(v.salePrice)) {
+                vBadgeLabel = `-${Math.max(1, Math.round((1 - Number(v.salePrice) / vBase) * 100))}%`;
+            } else if (Number(v.sale) > 0) {
+                vBadgeLabel = `-${Number(v.sale)}%`;
+            }
+            const vBadgeHtml = vBadgeLabel
+                ? `<span style="position:absolute; top:4px; left:4px; z-index:3; display:inline-flex; align-items:center; background:#111111; color:#FFFFFF; font-size:0.6rem; font-weight:800; padding:1px 6px; border-radius:999px; letter-spacing:0.3px; line-height:1.35; box-shadow:0 1px 4px rgba(0,0,0,0.25); pointer-events:none;">${vBadgeLabel}</span>`
+                : '';
+            const stockText = isOut ? 'Hết hàng' : (vStockNum !== null ? `Còn ${vStockNum} sản phẩm` : 'Còn hàng');
             return `
-                                    <div class="v2-color-item ${isActive ? 'active' : ''}" data-color-name="${escapeHTML(v.name)}" onclick="window.selectV2Color('${escapeHTML(v.name)}', '${v.imageUrl || ''}')">
-                                        <span class="v2-color-dot" style="background-color: ${hex};"></span>
-                                        <span>${escapeHTML(v.name)}</span>
+                                    <div class="v2-color-item v2-variant-row ${isActive ? 'active' : ''} ${isOut ? 'disabled-variant' : ''}" data-color-name="${escapeHTML(v.name)}" onclick="window.selectV2Color('${escapeHTML(v.name)}', '${vImg}')">
+                                        <div class="v2-variant-row-left">
+                                            ${vImg
+                ? `<div class="v2-variant-thumb" style="position:relative;">${vBadgeHtml}<img src="${vImg}" alt="${escapeHTML(v.name)}"></div>`
+                : `<div class="v2-variant-thumb v2-variant-thumb--swatch" style="position:relative;">${vBadgeHtml}<span class="v2-color-dot" style="background-color: ${hex};"></span></div>`
+            }
+                                            <div class="v2-variant-meta">
+                                                <div class="v2-variant-name">
+                                                    ${vImg ? `<span class="v2-color-dot v2-color-dot--sm" style="background-color: ${hex};"></span>` : ''}
+                                                    <span>${escapeHTML(v.name)}</span>
+                                                </div>
+                                                <div class="v2-variant-sub ${isOut ? 'is-oos' : ''}">${stockText}</div>
+                                            </div>
+                                        </div>
+                                        <div class="v2-variant-row-right">
+                                            ${vEffPrice > 0 ? `<span class="v2-variant-price">${new Intl.NumberFormat('vi-VN').format(vEffPrice)}đ</span>` : ''}
+                                            <span class="v2-variant-check" aria-hidden="true">
+                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                            </span>
+                                        </div>
                                     </div>
                                 `;
         }).join('')}
+                            </div>
+                            <button type="button" class="v2-variant-scroll-btn next" onclick="window.scrollV2VariantList(this, 1)" aria-label="Cuộn phải">&#10095;</button>
                         </div>
                     </div>
                 ` : ''}
 
-                <!-- Pattern Variants Selector -->
+                <!-- Pattern Variants Selector (App-style List / Horizontal Cards) -->
                 ${p.patternVariants?.length > 0 ? `
                     <div class="v2-variants-group">
                         <div class="v2-variant-title">
-                            Chọn họa tiết: <span id="v2-selected-pattern-label">${escapeHTML(selectedPattern || p.patternVariants[0].name)}</span>
+                            <div class="v2-variant-title-left">
+                                Chọn họa tiết: <span id="v2-selected-pattern-label">${escapeHTML(selectedPattern || p.patternVariants[0].name)}</span>
+                            </div>
+                            ${!hasColorVariants ? variantViewToggleHtml : ''}
                         </div>
-                        <div class="v2-pattern-chips">
+                        <div class="v2-variant-scroll-wrap ${isHorizVariantView ? 'has-horizontal' : ''}">
+                            <button type="button" class="v2-variant-scroll-btn prev" onclick="window.scrollV2VariantList(this, -1)" aria-label="Cuộn trái">&#10094;</button>
+                            <div class="v2-pattern-chips v2-variant-list ${isHorizVariantView ? 'is-horizontal' : ''} ${p.patternVariants.length >= 4 ? 'is-two-rows' : ''}">
                             ${p.patternVariants.map((v) => {
             const isActive = v.name === selectedPattern;
+            const vImg = v.imageUrl || v.thumbUrl || '';
+            const hasStockField = v.stock !== undefined && v.stock !== null && v.stock !== '';
+            const vStockNum = hasStockField ? Number(v.stock) : null;
+            const isOut = Boolean(v.manualOutOfStock) || Boolean(v.isOutOfStock) || (vStockNum !== null && vStockNum <= 0);
+            const vBase = Number(v.price) > 0 ? Number(v.price) : (Number(p.price) || 0);
+            const vFsInfo = getProductFlashSaleInfo(p, currentProductId, fsSettingsGlobal, { type: 'pattern', name: v.name });
+            const isVFsActive = Boolean(vFsInfo && vFsInfo.isRunning && !vFsInfo.isSoldOut);
+            const vFsPrice = (isVFsActive && vFsInfo.salePrice > 0) ? vFsInfo.salePrice : 0;
+            const vEffPrice = vFsPrice > 0
+                ? vFsPrice
+                : (Number(v.salePrice) > 0 ? Number(v.salePrice) : (Number(v.sale) > 0 ? Math.round(vBase * (1 - Number(v.sale) / 100)) : (Number(v.price) > 0 ? Number(v.price) : 0)));
+            let vBadgeLabel = '';
+            if (isVFsActive) {
+                if (vFsInfo.isB2G1) vBadgeLabel = '2+1';
+                else if (vFsInfo.isBogo) vBadgeLabel = '1+1';
+                else if (vFsPrice > 0 && vBase > vFsPrice) vBadgeLabel = `-${Math.max(1, Math.round((1 - vFsPrice / vBase) * 100))}%`;
+                else vBadgeLabel = 'Sale';
+            } else if (Number(v.salePrice) > 0 && vBase > Number(v.salePrice)) {
+                vBadgeLabel = `-${Math.max(1, Math.round((1 - Number(v.salePrice) / vBase) * 100))}%`;
+            } else if (Number(v.sale) > 0) {
+                vBadgeLabel = `-${Number(v.sale)}%`;
+            }
+            const vBadgeHtml = vBadgeLabel
+                ? `<span style="position:absolute; top:4px; left:4px; z-index:3; display:inline-flex; align-items:center; background:#111111; color:#FFFFFF; font-size:0.6rem; font-weight:800; padding:1px 6px; border-radius:999px; letter-spacing:0.3px; line-height:1.35; box-shadow:0 1px 4px rgba(0,0,0,0.25); pointer-events:none;">${vBadgeLabel}</span>`
+                : '';
+            const stockText = isOut ? 'Hết hàng' : (vStockNum !== null ? `Còn ${vStockNum} sản phẩm` : 'Còn hàng');
             return `
-                                <div class="v2-pattern-chip ${isActive ? 'active' : ''}" data-pattern-name="${escapeHTML(v.name)}" onclick="window.selectV2Pattern('${escapeHTML(v.name)}', '${v.imageUrl || ''}')">
-                                    ${escapeHTML(v.name)}
+                                <div class="v2-pattern-chip v2-variant-row ${isActive ? 'active' : ''} ${isOut ? 'disabled-variant' : ''}" data-pattern-name="${escapeHTML(v.name)}" onclick="window.selectV2Pattern('${escapeHTML(v.name)}', '${vImg}')">
+                                    <div class="v2-variant-row-left">
+                                        ${vImg
+                ? `<div class="v2-variant-thumb" style="position:relative;">${vBadgeHtml}<img src="${vImg}" alt="${escapeHTML(v.name)}"></div>`
+                : `<div class="v2-variant-thumb v2-variant-thumb--icon" style="position:relative;">${vBadgeHtml}<i class="ti ti-palette"></i></div>`
+            }
+                                        <div class="v2-variant-meta">
+                                            <div class="v2-variant-name"><span>${escapeHTML(v.name)}</span></div>
+                                            <div class="v2-variant-sub ${isOut ? 'is-oos' : ''}">${stockText}</div>
+                                        </div>
+                                    </div>
+                                    <div class="v2-variant-row-right">
+                                        ${vEffPrice > 0 ? `<span class="v2-variant-price">${new Intl.NumberFormat('vi-VN').format(vEffPrice)}đ</span>` : ''}
+                                        <span class="v2-variant-check" aria-hidden="true">
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                        </span>
+                                    </div>
                                 </div>
                             `;
         }).join('')}
+                            </div>
+                            <button type="button" class="v2-variant-scroll-btn next" onclick="window.scrollV2VariantList(this, 1)" aria-label="Cuộn phải">&#10095;</button>
                         </div>
                     </div>
                 ` : ''}
 
-                <!-- Combo Variants Selector -->
+                <!-- Combo Variants Selector (App-style List / Horizontal Cards) -->
                 ${p.isCombo && p.comboVariants?.length > 1 ? `
                     <div class="v2-variants-group">
                         <div class="v2-variant-title">
-                            PHÂN LOẠI COMBO: <span id="v2-selected-combo-label">${escapeHTML(selectedComboVariant || p.comboVariants[0].name || 'Combo 1')}</span>
+                            <div class="v2-variant-title-left">
+                                PHÂN LOẠI COMBO: <span id="v2-selected-combo-label">${escapeHTML(selectedComboVariant || p.comboVariants[0].name || 'Combo 1')}</span>
+                            </div>
+                            ${!hasColorVariants && !hasPatternVariants ? variantViewToggleHtml : ''}
                         </div>
-                        <div class="v2-combo-chips">
+                        <div class="v2-variant-scroll-wrap ${isHorizVariantView ? 'has-horizontal' : ''}">
+                            <button type="button" class="v2-variant-scroll-btn prev" onclick="window.scrollV2VariantList(this, -1)" aria-label="Cuộn trái">&#10094;</button>
+                            <div class="v2-combo-chips v2-variant-list ${isHorizVariantView ? 'is-horizontal' : ''} ${p.comboVariants.length >= 4 ? 'is-two-rows' : ''}">
                             ${p.comboVariants.map((v, i) => {
             const cName = v.name || `Combo ${i + 1}`;
             const isActive = cName === selectedComboVariant;
-            const isOut = Boolean(v.manualOutOfStock) || Boolean(v.isOutOfStock) || (v.stock !== undefined && v.stock !== null && v.stock !== '' && Number(v.stock) <= 0);
+            const vImg = v.imageUrl || v.thumbUrl || '';
+            const hasStockField = v.stock !== undefined && v.stock !== null && v.stock !== '';
+            const vStockNum = hasStockField ? Number(v.stock) : null;
+            const isOut = Boolean(v.manualOutOfStock) || Boolean(v.isOutOfStock) || (vStockNum !== null && vStockNum <= 0);
+            const vBase = Number(v.price) > 0 ? Number(v.price) : (Number(p.price) || 0);
+            const vFsInfo = getProductFlashSaleInfo(p, currentProductId, fsSettingsGlobal, { type: 'combo', name: cName });
+            const isVFsActive = Boolean(vFsInfo && vFsInfo.isRunning && !vFsInfo.isSoldOut);
+            const vFsPrice = (isVFsActive && vFsInfo.salePrice > 0) ? vFsInfo.salePrice : 0;
+            const vEffPrice = vFsPrice > 0
+                ? vFsPrice
+                : (Number(v.salePrice) > 0 ? Number(v.salePrice) : (Number(v.sale) > 0 ? Math.round(vBase * (1 - Number(v.sale) / 100)) : (Number(v.price) > 0 ? Number(v.price) : 0)));
+            let vBadgeLabel = '';
+            if (isVFsActive) {
+                if (vFsInfo.isB2G1) vBadgeLabel = '2+1';
+                else if (vFsInfo.isBogo) vBadgeLabel = '1+1';
+                else if (vFsPrice > 0 && vBase > vFsPrice) vBadgeLabel = `-${Math.max(1, Math.round((1 - vFsPrice / vBase) * 100))}%`;
+                else vBadgeLabel = 'Sale';
+            } else if (Number(v.salePrice) > 0 && vBase > Number(v.salePrice)) {
+                vBadgeLabel = `-${Math.max(1, Math.round((1 - Number(v.salePrice) / vBase) * 100))}%`;
+            } else if (Number(v.sale) > 0) {
+                vBadgeLabel = `-${Number(v.sale)}%`;
+            }
+            const vBadgeHtml = vBadgeLabel
+                ? `<span style="position:absolute; top:4px; left:4px; z-index:3; display:inline-flex; align-items:center; background:#111111; color:#FFFFFF; font-size:0.6rem; font-weight:800; padding:1px 6px; border-radius:999px; letter-spacing:0.3px; line-height:1.35; box-shadow:0 1px 4px rgba(0,0,0,0.25); pointer-events:none;">${vBadgeLabel}</span>`
+                : '';
+            const stockText = isOut ? 'Hết hàng' : (vStockNum !== null ? `Còn ${vStockNum} bộ` : 'Còn hàng');
             return `
-                                    <div class="v2-combo-chip ${isActive ? 'active' : ''} ${isOut ? 'disabled-variant' : ''}" onclick="window.selectV2Combo(${i})" title="${isOut ? 'Phân loại đã hết hàng' : ''}">
-                                        ${v.imageUrl ? `<img src="${v.imageUrl}" alt="${escapeHTML(cName)}">` : ''}
-                                        <span>${escapeHTML(cName)}${isOut ? ' (Hết)' : ''}</span>
+                                    <div class="v2-combo-chip v2-variant-row ${isActive ? 'active' : ''} ${isOut ? 'disabled-variant' : ''}" onclick="window.selectV2Combo(${i})" title="${isOut ? 'Phân loại đã hết hàng' : ''}">
+                                        <div class="v2-variant-row-left">
+                                            ${vImg
+                ? `<div class="v2-variant-thumb" style="position:relative;">${vBadgeHtml}<img src="${vImg}" alt="${escapeHTML(cName)}"></div>`
+                : `<div class="v2-variant-thumb v2-variant-thumb--icon" style="position:relative;">${vBadgeHtml}<i class="ti ti-gift"></i></div>`
+            }
+                                            <div class="v2-variant-meta">
+                                                <div class="v2-variant-name"><span>${escapeHTML(cName)}</span></div>
+                                                <div class="v2-variant-sub ${isOut ? 'is-oos' : ''}">${stockText}</div>
+                                            </div>
+                                        </div>
+                                        <div class="v2-variant-row-right">
+                                            ${vEffPrice > 0 ? `<span class="v2-variant-price">${new Intl.NumberFormat('vi-VN').format(vEffPrice)}đ</span>` : ''}
+                                            <span class="v2-variant-check" aria-hidden="true">
+                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                            </span>
+                                        </div>
                                     </div>
                                 `;
         }).join('')}
+                            </div>
+                            <button type="button" class="v2-variant-scroll-btn next" onclick="window.scrollV2VariantList(this, 1)" aria-label="Cuộn phải">&#10095;</button>
                         </div>
                     </div>
                 ` : ''}
@@ -1191,6 +1520,7 @@ async function fetchProductDetailV2() {
                 </div>
             </div>
         `;
+        initV2VariantHorizontalScroll();
 
         // 2. RENDER STRUCTURED TABS (Mô tả, Thông số & An toàn, Bảo quản, Đánh giá)
         // Tab 1: Description
@@ -1688,7 +2018,30 @@ async function initWebProductReviews(productId, productData) {
             }
         });
 
-        const avg = total > 0 ? (sum / total).toFixed(1) : '5.0';
+        const avg = total > 0 ? (sum / total).toFixed(1) : null;
+        // Đồng bộ lại aggregateRating trong JSON-LD theo số đánh giá thực tế từ Firestore
+        try {
+            const schemaEl = document.getElementById('product-schema');
+            if (schemaEl && schemaEl.textContent) {
+                const parsed = JSON.parse(schemaEl.textContent);
+                const prodObj = Array.isArray(parsed) ? parsed.find(x => x && x['@type'] === 'Product') : parsed;
+                if (prodObj) {
+                    if (total > 0 && avg) {
+                        prodObj.aggregateRating = {
+                            "@type": "AggregateRating",
+                            "ratingValue": avg,
+                            "bestRating": "5",
+                            "worstRating": "1",
+                            "reviewCount": String(total)
+                        };
+                    } else {
+                        delete prodObj.aggregateRating;
+                    }
+                    schemaEl.textContent = JSON.stringify(parsed);
+                }
+            }
+        } catch (_) {}
+        const avgDisplay = avg || '5.0';
         const filtered = allReviews.filter((r) => {
             if (currentFilter === 'photos') return r.images.length > 0;
             if (currentFilter === 'verified') return Boolean(r.verifiedPurchase);
@@ -1713,8 +2066,8 @@ async function initWebProductReviews(productId, productData) {
             <div class="tng-rv-wrap">
                 <div class="tng-rv-summary">
                     <div class="tng-rv-score-col">
-                        <div class="tng-rv-score-big">${avg}<span>/5</span></div>
-                        <div style="margin: 6px 0;">${renderWebStarsHtml(total > 0 ? Number(avg) : 5, 17)}</div>
+                        <div class="tng-rv-score-big">${avgDisplay}<span>/5</span></div>
+                        <div style="margin: 6px 0;">${renderWebStarsHtml(total > 0 ? Number(avgDisplay) : 5, 17)}</div>
                         <div style="font-size: 0.84rem; color: #71717a;">${total} lượt đánh giá</div>
                         <button type="button" id="tng-open-review-modal-btn" class="tng-rv-write-btn">Viết đánh giá</button>
                     </div>

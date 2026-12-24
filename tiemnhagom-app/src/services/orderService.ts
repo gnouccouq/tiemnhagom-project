@@ -75,31 +75,73 @@ export async function createOrder(orderData: Omit<Order, 'orderCode' | 'orderDat
     let newOrderId = '';
 
     await runTransaction(db, async (transaction) => {
-      // 1. Read product stocks
+      // 1. Đọc tồn kho sản phẩm SONG SONG (tối ưu gấp 5-10 lần cho đơn nhiều sản phẩm trên Android)
       const productSnapshots: any[] = [];
       const items = cleanOrderData.items || [];
       const productDocsMap: Record<string, any> = {};
-      
-      for (const item of items) {
-        if (!item.id) continue;
-        const productRef = doc(db, 'products', item.id);
-        const snap = await transaction.get(productRef);
+
+      const uniqueProductIds: string[] = Array.from(
+        new Set<string>(
+          items
+            .map((it: any) => String(it.isGift ? (it.realProductId || it.productId || it.id || '') : (it.productId || it.id || '')))
+            .filter(Boolean)
+        )
+      );
+
+      const [productSnaps, couponSnap] = await Promise.all([
+        Promise.all(
+          uniqueProductIds.map(async (pid) => {
+            const ref = doc(db, 'products', pid);
+            const snap = await transaction.get(ref);
+            return { pid, ref, snap };
+          })
+        ),
+        cleanOrderData.couponCode
+          ? transaction.get(doc(db, 'coupons', cleanOrderData.couponCode))
+          : Promise.resolve(null),
+      ]);
+
+      for (const { pid, ref, snap } of productSnaps) {
         if (snap.exists()) {
-           const productData = snap.data();
-           productDocsMap[item.id] = { ref: productRef, data: productData };
-           productSnapshots.push({ item, productRef, productData, isChild: false });
+          productDocsMap[pid] = { ref, data: snap.data() };
         }
       }
 
-      // Đọc coupon doc nếu có để cập nhật lượt dùng trong write phase
-      let couponDocRef: any = null;
-      if (cleanOrderData.couponCode) {
-        const cRef = doc(db, 'coupons', cleanOrderData.couponCode);
-        const cSnap = await transaction.get(cRef);
-        if (cSnap.exists()) {
-          couponDocRef = cRef;
+      for (const item of items) {
+        const pid = String(item.isGift ? (item.realProductId || item.productId || item.id || '') : (item.productId || item.id || ''));
+        if (!pid || !productDocsMap[pid]) continue;
+        if (item.isGift && Array.isArray(item.giftSelections) && item.giftSelections.length > 0) {
+          item.giftSelections.forEach((sel: any) => {
+            const q = Number(sel?.qty) || 0;
+            if (q <= 0) return;
+            productSnapshots.push({
+              item: {
+                ...item,
+                id: pid,
+                productId: pid,
+                price: 0,
+                quantity: q,
+                variant: { type: sel.type || 'pattern', name: sel.name || '' },
+              },
+              productRef: productDocsMap[pid].ref,
+              productData: productDocsMap[pid].data,
+              isChild: false,
+            });
+          });
+        } else {
+          productSnapshots.push({
+            item: { ...item, id: pid, price: item.isGift ? 0 : item.price },
+            productRef: productDocsMap[pid].ref,
+            productData: productDocsMap[pid].data,
+            isChild: false,
+          });
         }
       }
+
+      const couponDocRef: any =
+        cleanOrderData.couponCode && couponSnap && couponSnap.exists()
+          ? doc(db, 'coupons', cleanOrderData.couponCode)
+          : null;
 
       // Second pass: Fetch child items of combo variants
       // Need a traditional loop because we are pushing to productSnapshots while iterating
@@ -516,46 +558,56 @@ export async function getUserOrders(
     let phoneToSearch = userPhone;
     let emailToSearch = userEmail;
     let mergedToId: string | undefined;
+    const mergedAccountIds = new Set<string>();
 
-    // Nếu thiếu số điện thoại hoặc email, đọc doc users/{userId} để bổ sung
-    if (!phoneToSearch || !emailToSearch) {
-      try {
-        const uSnap = await getDoc(doc(db, 'users', userId));
-        if (uSnap.exists()) {
-          const uData = uSnap.data() as any;
-          if (uData.mergedTo && uData.mergedTo !== userId) {
-            mergedToId = uData.mergedTo;
-          }
-          if (!phoneToSearch) {
-            phoneToSearch = uData.phone || uData.phoneNumber || '';
-            if (!phoneToSearch && Array.isArray(uData.addresses) && uData.addresses.length > 0) {
-              const firstAddr = uData.addresses.find((a: any) => a && a.phone);
-              if (firstAddr) phoneToSearch = firstAddr.phone;
-            }
-          }
-          if (!emailToSearch) {
-            emailToSearch = uData.email || '';
-          }
+    // Đọc doc users/{userId} để bổ sung SĐT chính tài khoản, email, mergedTo & mergedAccounts
+    try {
+      const uSnap = await getDoc(doc(db, 'users', userId));
+      if (uSnap.exists()) {
+        const uData = uSnap.data() as any;
+        if (uData.mergedTo && uData.mergedTo !== userId) {
+          mergedToId = uData.mergedTo;
         }
-      } catch {}
-    }
+        if (Array.isArray(uData.mergedAccounts)) {
+          uData.mergedAccounts.forEach((mId: any) => {
+            if (typeof mId === 'string' && mId.trim() && mId !== userId) {
+              mergedAccountIds.add(mId.trim());
+            }
+          });
+        }
+        if (!phoneToSearch) {
+          phoneToSearch = uData.phone || uData.phoneNumber || '';
+        }
+        if (!emailToSearch && uData.email) {
+          emailToSearch = uData.email;
+        }
+      }
+    } catch {}
 
     // Tập hợp TẤT CẢ các truy vấn cần thực hiện
     const queriesToRun: any[] = [
-      query(ordersRef, where('userId', '==', userId), limit(100)),
+      query(ordersRef, where('userId', '==', userId), limit(300)),
     ];
 
     if (mergedToId) {
-      queriesToRun.push(query(ordersRef, where('userId', '==', mergedToId), limit(100)));
+      queriesToRun.push(query(ordersRef, where('userId', '==', mergedToId), limit(300)));
+    }
+
+    const mergedList = Array.from(mergedAccountIds);
+    for (let i = 0; i < mergedList.length; i += 10) {
+      const chunk = mergedList.slice(i, i + 10);
+      if (chunk.length > 0) {
+        queriesToRun.push(query(ordersRef, where('userId', 'in', chunk), limit(200)));
+      }
     }
 
     if (phoneToSearch) {
       const variants = getPhoneVariants(phoneToSearch);
       if (variants.length > 0) {
         queriesToRun.push(
-          query(ordersRef, where('shippingAddress.phone', 'in', variants), limit(50)),
-          query(ordersRef, where('customerPhone', 'in', variants), limit(50)),
-          query(ordersRef, where('phone', 'in', variants), limit(50))
+          query(ordersRef, where('shippingAddress.phone', 'in', variants), limit(100)),
+          query(ordersRef, where('customerPhone', 'in', variants), limit(100)),
+          query(ordersRef, where('phone', 'in', variants), limit(100))
         );
       }
     }
@@ -624,5 +676,49 @@ export async function getUserOrders(
     const cached = _ordersMemoryCache.get(userId);
     if (cached && cached.orders) return cached.orders;
     return [];
+  }
+}
+
+/**
+ * Khách hàng tự hủy đơn hàng đang ở trạng thái Chờ xác nhận / Đang xử lý (chưa giao hàng) + hoàn tồn kho an toàn
+ */
+export async function cancelProcessingOrder(
+  orderId: string,
+  reason = 'Khách hàng tự hủy đơn hàng'
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!orderId || !orderId.trim()) {
+      return { success: false, error: 'Thiếu mã đơn hàng.' };
+    }
+
+    const resp = await fetch('https://tiemnhagom.vn/api/cancel-unpaid-order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orderId: orderId.trim(),
+        reason,
+        allowProcessing: true,
+      }),
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.success) {
+      return {
+        success: false,
+        error:
+          (typeof data?.message === 'string' && data.message.trim()) ||
+          'Không thể hủy đơn hàng lúc này. Vui lòng thử lại sau hoặc liên hệ Tiệm Nhà Gốm để được hỗ trợ.',
+      };
+    }
+
+    // Xóa cache đơn hàng trong RAM để màn hình Đơn hàng cập nhật ngay trạng thái Đã hủy
+    _ordersMemoryCache.clear();
+    return { success: true };
+  } catch (err: any) {
+    console.warn('[cancelProcessingOrder] Error:', err);
+    return {
+      success: false,
+      error: 'Kết nối mạng không ổn định. Vui lòng kiểm tra mạng và thử hủy lại sau.',
+    };
   }
 }

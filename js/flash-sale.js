@@ -1,20 +1,20 @@
 import {
     db, auth, toggleFavoriteLogic, initHeader, updateSEO, fetchFlashSaleSettings,
-    dynamicCategories, DEFAULT_PRODUCT_CATEGORIES, escapeHTML
+    dynamicCategories, DEFAULT_PRODUCT_CATEGORIES, escapeHTML, isVariantEligibleForFlashSale
 } from "./utils.js";
 import {
     collection, getDocs, doc, getDoc, query, where, orderBy, onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
-// Cấu hình mặc định cho Sự kiện Ngày Đôi 12.12 (tự động áp dụng nếu Admin chưa đặt ngày mới)
-function getDefault1212Window() {
+// Cấu hình mặc định cho Sự kiện Mùa Lễ Hội Cuối Năm / Giáng Sinh (tự động áp dụng nếu Admin chưa đặt ngày mới)
+function getDefaultHolidayWindow() {
     const now = new Date();
-    let year = now.getFullYear();
-    const endThisYear = new Date(year, 11, 12, 23, 59, 59);
-    if (now > endThisYear) year += 1;
+    const year = now.getFullYear();
+    const endThisYear = new Date(year, 11, 31, 23, 59, 59);
+    const targetYear = now > endThisYear ? year + 1 : year;
     return {
-        start: new Date(year, 11, 12, 0, 0, 0),
-        end: new Date(year, 11, 12, 23, 59, 59)
+        start: new Date(targetYear, 11, 14, 0, 0, 0),
+        end: new Date(targetYear, 11, 31, 23, 59, 59)
     };
 }
 
@@ -56,7 +56,7 @@ async function refreshFavoritesOnly() {
 
 function getEffectiveCampaignState() {
     const now = new Date();
-    const def1212 = getDefault1212Window();
+    const defHoliday = getDefaultHolidayWindow();
 
     let startTime = flashSaleSettings?.startTime?.toDate
         ? flashSaleSettings.startTime.toDate()
@@ -70,9 +70,9 @@ function getEffectiveCampaignState() {
     );
 
     if (!hasValidConfiguredCampaign) {
-        // Mặc định hướng về sự kiện Ngày Đôi 12.12 duy nhất 1 ngày
-        startTime = def1212.start;
-        endTime = def1212.end;
+        // Mặc định hướng về sự kiện Mùa Lễ Hội Giáng Sinh & Năm Mới
+        startTime = defHoliday.start;
+        endTime = defHoliday.end;
     }
 
     const isRunning = now >= startTime && now <= endTime;
@@ -81,26 +81,33 @@ function getEffectiveCampaignState() {
     return {
         isRunning,
         isUpcoming,
+        isDailyFallback: !hasValidConfiguredCampaign,
+        hasValidConfiguredCampaign,
         startTime,
         endTime,
         hasConfiguredItems: Boolean(hasValidConfiguredCampaign && flashSaleSettings?.items && Object.keys(flashSaleSettings.items).length > 0),
         title: (hasValidConfiguredCampaign && flashSaleSettings?.title)
             ? flashSaleSettings.title
-            : "Ngày Đôi 12.12 — Siêu Sale Gốm Thủ Công",
+            : "Mùa Lễ Hội Ấm Áp — Săn Quà Gốm Thủ Công",
         subtitle: (hasValidConfiguredCampaign && flashSaleSettings?.subtitle)
             ? flashSaleSettings.subtitle
-            : "Đại tiệc ưu đãi duy nhất 1 ngày 12/12 tại Tiệm Nhà Gốm. Tham khảo trước các kệ gốm phân loại theo không gian và lưu món yêu thích để sẵn sàng săn deal lúc 00:00!"
+            : "Đón Giáng Sinh & năm mới an yên cùng các tác phẩm gốm đang ưu đãi hằng ngày theo từng không gian sống. Miễn phí gói hộp quà & thiệp viết tay cho đơn từ 120K!"
     };
 }
 
 function computeProductDealMeta(product, campaignState) {
     const pid = product.id;
-    const itemCfg = (flashSaleSettings?.items && flashSaleSettings.items[pid]) ? flashSaleSettings.items[pid] : null;
+    const rawItemCfg = (campaignState?.hasValidConfiguredCampaign && flashSaleSettings?.items && flashSaleSettings.items[pid])
+        ? flashSaleSettings.items[pid]
+        : null;
+    const isVariantEligible = !rawItemCfg || !product._variantContext || isVariantEligibleForFlashSale(rawItemCfg.appliedVariants, product._variantContext);
+    const itemCfg = isVariantEligible ? rawItemCfg : null;
     const basePrice = Number(product.price) || 0;
 
     let dealPrice = basePrice;
     let discountPercent = 0;
     let isBogo = false;
+    let isB2G1 = false;
     let dealLabel = '';
     let limit = 0;
     let sold = Number(product.sold) || 0;
@@ -110,15 +117,27 @@ function computeProductDealMeta(product, campaignState) {
         isCampaignHero = true;
         limit = itemCfg.limit !== undefined ? Number(itemCfg.limit) : 10;
         sold = itemCfg.sold !== undefined ? Number(itemCfg.sold) : 0;
-        if (itemCfg.dealType === 'bogo_same' || itemCfg.dealType === 'bogo_custom') {
+        const appliedCount = Array.isArray(itemCfg.appliedVariants) ? itemCfg.appliedVariants.filter(Boolean).length : 0;
+        const partialSuffix = (!product._variantContext && appliedCount > 0) ? ` · ${appliedCount} phân loại` : '';
+        if (itemCfg.dealType === 'b2g1_same' || itemCfg.dealType === 'b2g1_custom') {
             isBogo = true;
-            dealPrice = basePrice;
-            discountPercent = 50;
-            dealLabel = 'MUA 1 TẶNG 1';
+            isB2G1 = true;
+            const customSale = Number(itemCfg.salePrice) || 0;
+            dealPrice = customSale > 0 ? customSale : basePrice;
+            const pct = (customSale > 0 && basePrice > customSale) ? Math.max(1, Math.round((1 - customSale / basePrice) * 100)) : 0;
+            discountPercent = pct > 0 ? pct : 33;
+            dealLabel = pct > 0 ? `MUA 2 TẶNG 1 • -${pct}%${partialSuffix}` : `MUA 2 TẶNG 1${partialSuffix}`;
+        } else if (itemCfg.dealType === 'bogo_same' || itemCfg.dealType === 'bogo_custom') {
+            isBogo = true;
+            const customSale = Number(itemCfg.salePrice) || 0;
+            dealPrice = customSale > 0 ? customSale : basePrice;
+            const pct = (customSale > 0 && basePrice > customSale) ? Math.max(1, Math.round((1 - customSale / basePrice) * 100)) : 0;
+            discountPercent = pct > 0 ? pct : 50;
+            dealLabel = pct > 0 ? `MUA 1 TẶNG 1 • -${pct}%${partialSuffix}` : `MUA 1 TẶNG 1${partialSuffix}`;
         } else if (Number(itemCfg.salePrice) > 0) {
             dealPrice = Number(itemCfg.salePrice);
             discountPercent = basePrice > 0 ? Math.max(1, Math.round((1 - dealPrice / basePrice) * 100)) : 0;
-            dealLabel = `DEAL SỐC 12.12 • -${discountPercent}%`;
+            dealLabel = `DEAL LỄ HỘI • -${discountPercent}%${partialSuffix}`;
         }
     } else if (product.flashSaleGroup && Number(product.flashSaleGroup) > 0) {
         dealPrice = Number(product.flashSaleGroup);
@@ -134,7 +153,7 @@ function computeProductDealMeta(product, campaignState) {
             discountPercent = Number(product.sale);
             dealPrice = Math.round(basePrice * (1 - discountPercent / 100));
         }
-        dealLabel = discountPercent > 0 ? `ƯU ĐÃI 12.12 • GIẢM ${discountPercent}%` : 'ƯU ĐÃI NGÀY ĐÔI';
+        dealLabel = discountPercent > 0 ? `ƯU ĐÃI GIÁNG SINH • GIẢM ${discountPercent}%` : 'ƯU ĐÃI MÙA LỄ HỘI';
         const stockNum = Number(product.stock) || 8;
         limit = Math.max(sold + Math.min(stockNum, 10), 5);
     }
@@ -146,6 +165,7 @@ function computeProductDealMeta(product, campaignState) {
         dealPrice,
         discountPercent,
         isBogo,
+        isB2G1,
         dealLabel,
         limit,
         sold,
@@ -180,19 +200,21 @@ function buildCategorizedStages(campaignState) {
 
     const stages = [];
 
-    // Khối 1: TÂM ĐIỂM FLASH SALE 12.12 (nếu có sản phẩm được ghim riêng trong chiến dịch Flash Sale)
-    const campaignHeroItems = baseList.filter(p => flashSaleSettings?.items && flashSaleSettings.items[p.id]);
+    // Khối 1: TÂM ĐIỂM FLASH SALE MÙA LỄ HỘI (chỉ hiển thị khi có chiến dịch ngày lớn đang hiệu lực)
+    const campaignHeroItems = campaignState.hasValidConfiguredCampaign
+        ? baseList.filter(p => flashSaleSettings?.items && flashSaleSettings.items[p.id])
+        : [];
     if (campaignHeroItems.length > 0) {
         const subSet = new Set();
         campaignHeroItems.forEach(p => { if (p.category) subSet.add(p.category); });
         stages.push({
-            id: 'stage-hero-1212',
-            shortNav: 'Tâm điểm 12.12',
-            crownTitle: 'FLASH SALE • TÂM ĐIỂM 12.12',
+            id: 'stage-hero-holiday',
+            shortNav: 'Tâm điểm Lễ Hội',
+            crownTitle: 'FLASH SALE • TÂM ĐIỂM GIÁNG SINH',
             theme: 'terracotta',
             subCategories: Array.from(subSet),
             products: sortProductsList(campaignHeroItems, campaignState),
-            note: 'Suất ưu đãi đặc quyền Ngày Đôi 12.12 — Giá tự động áp dụng trong khung giờ mở bán — Tặng kèm hộp quà & thiệp viết tay'
+            note: 'Suất ưu đãi đặc quyền Mùa Lễ Hội — Đóng gói 5 lớp chống vỡ — Miễn phí gói hộp quà từ 120K'
         });
     }
 
@@ -220,7 +242,7 @@ function buildCategorizedStages(campaignState) {
                 theme: (stages.length % 2 === 1) ? 'kiln' : 'terracotta',
                 subCategories: activeSubs,
                 products: sortProductsList(matched, campaignState),
-                note: `Ưu đãi chuyên mục ${group.name} duy nhất ngày 12.12 — Kiểm tra kỹ chống sốc 3 lớp & miễn phí gói quà`
+                note: `Ưu đãi chuyên mục ${group.name} Mùa Lễ Hội — Đóng gói 5 lớp chống sốc & miễn phí gói quà từ 120K`
             });
         }
     });
@@ -246,28 +268,71 @@ function buildCategorizedStages(campaignState) {
 
 function expandIndependentSaleProducts(products) {
     const result = [];
-    (products || []).forEach(p => {
-        result.push(p);
+    const campaignState = getEffectiveCampaignState();
 
-        const pushVariant = (v, type, vIdx) => {
-            if (!v || !v.showOnProductPage) return;
-            const label = v.name || v.color || v.pattern || v.label || `Mẫu ${vIdx + 1}`;
-            const vImg = v.imageUrl || v.image || p.thumbUrl || p.imageUrl;
-            const vPrice = (v.price !== undefined && v.price !== null && v.price !== '' && Number(v.price) > 0) ? Number(v.price) : p.price;
-            const vSalePrice = (v.salePrice !== undefined && v.salePrice !== null && v.salePrice !== '' && Number(v.salePrice) > 0) ? Number(v.salePrice) : p.salePrice;
-            const vSale = (v.sale !== undefined && v.sale !== null && v.sale !== '') ? Number(v.sale) : p.sale;
-            result.push({
+    (products || []).forEach(p => {
+        const itemCfg = (campaignState?.hasValidConfiguredCampaign && flashSaleSettings?.items && flashSaleSettings.items[p.id])
+            ? flashSaleSettings.items[p.id]
+            : null;
+        const appliedVariants = Array.isArray(itemCfg?.appliedVariants)
+            ? itemCfg.appliedVariants.filter(Boolean)
+            : [];
+        const hasSpecificVariants = appliedVariants.length > 0;
+
+        const buildVariantCard = (v, type, vIdx) => {
+            const label = (typeof v === 'string' ? v : (v.name || v.color || v.pattern || v.label || `Mẫu ${vIdx + 1}`)).trim();
+            const vObj = (v && typeof v === 'object') ? v : {};
+            const vImg = vObj.imageUrl || vObj.image || vObj.thumbUrl || p.thumbUrl || p.imageUrl;
+            const vPrice = (vObj.price !== undefined && vObj.price !== null && vObj.price !== '' && Number(vObj.price) > 0) ? Number(vObj.price) : p.price;
+            const vSalePrice = (vObj.salePrice !== undefined && vObj.salePrice !== null && vObj.salePrice !== '' && Number(vObj.salePrice) > 0) ? Number(vObj.salePrice) : p.salePrice;
+            const vSale = (vObj.sale !== undefined && vObj.sale !== null && vObj.sale !== '') ? Number(vObj.sale) : p.sale;
+            return {
                 ...p,
                 _variantKey: `${p.id}__${type}_${vIdx}`,
                 _variantQuery: `${type}=${encodeURIComponent(label)}`,
+                _variantContext: { type, name: label },
                 name: `${p.name} - ${label}`,
                 imageUrl: vImg,
                 thumbUrl: vImg,
                 price: vPrice,
                 salePrice: vSalePrice,
                 sale: vSale,
-                stock: (v.stock !== undefined && v.stock !== null && v.stock !== '') ? Number(v.stock) : p.stock
-            });
+                stock: (vObj.stock !== undefined && vObj.stock !== null && vObj.stock !== '') ? Number(vObj.stock) : p.stock,
+                isOutOfStock: Boolean(vObj.isOutOfStock || p.isOutOfStock),
+                manualOutOfStock: Boolean(vObj.manualOutOfStock || p.manualOutOfStock)
+            };
+        };
+
+        // Nếu sản phẩm được cấu hình chỉ chạy Sale cho các biến thể cụ thể -> CHỈ hiện đúng các biến thể đã chọn
+        if (hasSpecificVariants) {
+            let matchedCount = 0;
+            const pushEligible = (arr, type) => {
+                if (!Array.isArray(arr)) return;
+                arr.forEach((v, i) => {
+                    if (!v) return;
+                    const label = (typeof v === 'string' ? v : (v.name || v.color || v.pattern || v.label || `Mẫu ${i + 1}`)).trim();
+                    if (isVariantEligibleForFlashSale(appliedVariants, { type, name: label })) {
+                        result.push(buildVariantCard(v, type, i));
+                        matchedCount++;
+                    }
+                });
+            };
+            pushEligible(p.colorVariants, 'color');
+            pushEligible(p.patternVariants || p.patterns, 'pattern');
+            pushEligible(p.comboVariants, 'combo');
+
+            if (matchedCount === 0) {
+                result.push(p);
+            }
+            return;
+        }
+
+        // Không giới hạn biến thể -> áp dụng toàn bộ sản phẩm (giữ cơ chế tách biến thể độc lập showOnProductPage)
+        result.push(p);
+
+        const pushVariant = (v, type, vIdx) => {
+            if (!v || !v.showOnProductPage) return;
+            result.push(buildVariantCard(v, type, vIdx));
         };
 
         if (Array.isArray(p.colorVariants)) p.colorVariants.forEach((v, i) => pushVariant(v, 'color', i));
@@ -281,13 +346,15 @@ function renderDealCardHtml(product, campaignState) {
     const meta = computeProductDealMeta(product, campaignState);
     const img = product.thumbUrl || product.imageUrl || (Array.isArray(product.images) && product.images[0]) || '../Asset/images/homedecor.jpg';
     const isFav = userFavIds.includes(product.id);
-    const baseHref = `../product/index.html?id=${encodeURIComponent(product.slug || product.id)}`;
+    const baseHref = `../product/index.html?id=${encodeURIComponent(product.id)}`;
     const href = product._variantQuery ? `${baseHref}&${product._variantQuery}` : baseHref;
     const fmt = (n) => new Intl.NumberFormat('vi-VN').format(Math.max(0, Math.round(n))) + 'đ';
 
-    const topTag = meta.isBogo
-        ? 'Mua 1 Tặng 1'
-        : (meta.discountPercent > 0 ? `-${meta.discountPercent}%` : '12.12');
+    const topTag = meta.isB2G1
+        ? 'Mua 2 Tặng 1'
+        : (meta.isBogo
+            ? 'Mua 1 Tặng 1'
+            : (meta.discountPercent > 0 ? `-${meta.discountPercent}%` : 'NOEL'));
 
     const subSpec = [product.category || 'Gốm thủ công', product.details?.material || 'Tuyển chọn'].filter(Boolean).slice(0, 2).join(' · ');
 
@@ -304,7 +371,7 @@ function renderDealCardHtml(product, campaignState) {
     } else if (campaignState.isUpcoming) {
         barClass = 'is-upcoming';
         fillPct = 0;
-        barText = `Mở bán 12.12 · ${meta.limit} suất`;
+        barText = `Mở bán Lễ Hội · ${meta.limit} suất`;
         barIcon = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`;
     } else {
         fillPct = meta.limit > 0 ? Math.min(100, Math.max(0, Math.round((meta.sold / meta.limit) * 100))) : 0;
@@ -464,9 +531,9 @@ function renderPriceGroupBanner(campaignState) {
         host.innerHTML = `
             <div class="fs-tier-banner">
                 <div class="fs-tier-banner-left">
-                    <span class="fs-tier-kicker">KỆ ĐỒNG GIÁ NGÀY ĐÔI 12.12</span>
+                    <span class="fs-tier-kicker">KỆ ĐỒNG GIÁ MÙA LỄ HỘI</span>
                     <h2 class="fs-tier-title">Đồng Giá ${fmtTier} — ${cnt} mẫu gốm tuyển chọn</h2>
-                    <p class="fs-tier-sub">Tất cả sản phẩm bên dưới đều áp dụng mức giá ưu đãi đồng giá ${fmtTier} duy nhất trong khung giờ Flash Sale 12.12.</p>
+                    <p class="fs-tier-sub">Tất cả sản phẩm bên dưới đều áp dụng mức giá ưu đãi đồng giá ${fmtTier} trong chương trình Flash Sale Giáng Sinh.</p>
                 </div>
                 <div class="fs-tier-tickets">
                     ${ticketsHtml}
@@ -478,7 +545,7 @@ function renderPriceGroupBanner(campaignState) {
         host.innerHTML = `
             <div class="fs-tier-banner">
                 <div class="fs-tier-banner-left">
-                    <span class="fs-tier-kicker">SĂN GỐM ĐỒNG GIÁ • NGÀY ĐÔI 12.12</span>
+                    <span class="fs-tier-kicker">SĂN GỐM ĐỒNG GIÁ • MÙA LỄ HỘI</span>
                     <h2 class="fs-tier-title">Chọn nhanh Kệ Đồng Giá yêu thích</h2>
                     <p class="fs-tier-sub">Bấm vào từng mốc đồng giá bên cạnh để lọc ngay những món gốm thủ công đúng tầm ngân sách của bạn.</p>
                 </div>
@@ -592,13 +659,13 @@ function updateHeroBannerUI(campaignState) {
 
     if (campaignState.isRunning) {
         statusPill?.classList.remove('is-upcoming');
-        if (statusText) statusText.textContent = 'ĐANG MỞ BÁN • DUY NHẤT NGÀY HỘI 12.12';
+        if (statusText) statusText.textContent = 'ĐANG MỞ BÁN • FLASH SALE MÙA LỄ HỘI';
         if (caption) caption.textContent = 'CHƯƠNG TRÌNH KẾT THÚC SAU';
         if (miniPrefix) miniPrefix.textContent = 'Kết thúc sau:';
         if (remindBtn) remindBtn.style.display = 'none';
     } else {
         statusPill?.classList.add('is-upcoming');
-        if (statusText) statusText.textContent = 'SỰ KIỆN NGÀY ĐÔI 12.12 • SẮP MỞ BÁN';
+        if (statusText) statusText.textContent = 'MÙA LỄ HỘI GIÁNG SINH • SẮP MỞ BÁN';
         if (caption) caption.textContent = 'ĐẾM NGƯỢC TỚI GIỜ MỞ BÁN';
         if (miniPrefix) miniPrefix.textContent = 'Mở bán sau:';
         if (remindBtn) remindBtn.style.display = 'inline-flex';
@@ -660,7 +727,7 @@ function tickAllCountdowns() {
 async function loadFlashSalePage() {
     const gridContainer = document.getElementById('flash-sale-grid');
     if (gridContainer) {
-        gridContainer.innerHTML = `<div style="text-align:center; padding: 64px 20px; color:#6E665D;">Đang tải các kệ sản phẩm Flash Sale 12.12...</div>`;
+        gridContainer.innerHTML = `<div style="text-align:center; padding: 64px 20px; color:#E5C287;">Đang tải các kệ sản phẩm Flash Sale Mùa Lễ Hội...</div>`;
     }
 
     flashSaleSettings = await fetchFlashSaleSettings(true);
@@ -688,35 +755,68 @@ async function loadFlashSalePage() {
             userFavIds = JSON.parse(localStorage.getItem('favorites') || '[]');
         }
 
-        // 2. CHỈ LẤY sản phẩm thuộc chiến dịch Flash Sale 12.12 (flashSaleSettings.items + đồng giá nếu có), KHÔNG trộn sản phẩm sale thường ngày
+        // 2. Lấy sản phẩm cho trang Flash Sale:
+        // - Nếu có chiến dịch Sale Ngày Lớn đang hiệu lực: lấy đúng sản phẩm của chiến dịch (items + priceGroups)
+        // - Nếu chưa set chiến dịch Sale Ngày Lớn (hoặc chiến dịch cũ đã hết hạn): tự động lấy toàn bộ sản phẩm đang giảm giá thường hằng ngày (sale > 0 hoặc salePrice < price)
         const seenIds = new Set();
         const collected = [];
 
-        const itemIds = flashSaleSettings?.items ? Object.keys(flashSaleSettings.items) : [];
-        if (itemIds.length > 0) {
-            const snaps = await Promise.all(itemIds.map(pid => getDoc(doc(db, "products", pid))));
-            snaps.forEach(snap => {
-                if (snap.exists()) {
-                    const data = snap.data();
-                    if (!data.isHidden && !data.isOnlyEvent) {
-                        collected.push({ id: snap.id, ...data });
-                        seenIds.add(snap.id);
+        if (campaignState.hasValidConfiguredCampaign) {
+            const itemIds = flashSaleSettings?.items ? Object.keys(flashSaleSettings.items) : [];
+            if (itemIds.length > 0) {
+                const snaps = await Promise.all(itemIds.map(pid => getDoc(doc(db, "products", pid))));
+                snaps.forEach(snap => {
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        if (!data.isHidden && !data.isOnlyEvent) {
+                            collected.push({ id: snap.id, ...data });
+                            seenIds.add(snap.id);
+                        }
                     }
-                }
-            });
+                });
+            }
+
+            const priceGroups = Array.isArray(flashSaleSettings?.priceGroups) ? flashSaleSettings.priceGroups.filter(n => Number(n) > 0) : [];
+            if (priceGroups.length > 0) {
+                const qGroup = query(collection(db, "products"), where("flashSaleGroup", ">", 0));
+                const groupSnap = await getDocs(qGroup);
+                groupSnap.docs.forEach(docSnap => {
+                    if (!seenIds.has(docSnap.id)) {
+                        const p = { id: docSnap.id, ...docSnap.data() };
+                        if (!p.isHidden && !p.isOnlyEvent && priceGroups.includes(Number(p.flashSaleGroup))) {
+                            collected.push(p);
+                            seenIds.add(docSnap.id);
+                        }
+                    }
+                });
+            }
         }
 
-        const priceGroups = Array.isArray(flashSaleSettings?.priceGroups) ? flashSaleSettings.priceGroups.filter(n => Number(n) > 0) : [];
-        if (priceGroups.length > 0) {
-            const qGroup = query(collection(db, "products"), where("flashSaleGroup", ">", 0));
-            const groupSnap = await getDocs(qGroup);
-            groupSnap.docs.forEach(docSnap => {
-                if (!seenIds.has(docSnap.id)) {
-                    const p = { id: docSnap.id, ...docSnap.data() };
-                    if (!p.isHidden && !p.isOnlyEvent && priceGroups.includes(Number(p.flashSaleGroup))) {
-                        collected.push(p);
-                        seenIds.add(docSnap.id);
-                    }
+        // Fallback: Khi chưa bật chiến dịch Sale Ngày Lớn (hoặc chiến dịch chưa gắn sản phẩm), tự động gom sản phẩm giảm giá thường hằng ngày
+        if (collected.length === 0) {
+            const hasVariantDiscount = (p) => {
+                const base = Number(p.price) || 0;
+                const lists = [p.variants, p.colors, p.patterns, p.comboVariants];
+                return lists.some(list => Array.isArray(list) && list.some(v => {
+                    if (!v || typeof v !== 'object') return false;
+                    const vBase = Number(v.price) > 0 ? Number(v.price) : base;
+                    return Number(v.sale) > 0 || (Number(v.salePrice) > 0 && vBase > 0 && Number(v.salePrice) < vBase);
+                }));
+            };
+
+            const allSnap = await getDocs(collection(db, "products"));
+            allSnap.docs.forEach(docSnap => {
+                if (seenIds.has(docSnap.id)) return;
+                const data = docSnap.data();
+                if (data.isHidden || data.isOnlyEvent) return;
+                const base = Number(data.price) || 0;
+                const isDailySale =
+                    Number(data.sale) > 0 ||
+                    (Number(data.salePrice) > 0 && base > 0 && Number(data.salePrice) < base) ||
+                    hasVariantDiscount(data);
+                if (isDailySale) {
+                    collected.push({ id: docSnap.id, ...data });
+                    seenIds.add(docSnap.id);
                 }
             });
         }
@@ -755,11 +855,11 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('fs-showcase-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
-    // Nút Đặt lịch nhắc mở bán 12.12 trên Google Calendar
+    // Nút Đặt lịch nhắc mở bán trên Google Calendar
     document.getElementById('btn-remind-1212')?.addEventListener('click', () => {
         const st = getEffectiveCampaignState();
-        const start = st.startTime || getDefault1212Window().start;
-        const end = st.endTime || getDefault1212Window().end;
+        const start = st.startTime || getDefaultHolidayWindow().start;
+        const end = st.endTime || getDefaultHolidayWindow().end;
         const pad = (n) => String(n).padStart(2, '0');
         const toCal = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
         const calUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(st.title + ' - Tiệm Nhà Gốm')}&dates=${toCal(start)}/${toCal(end)}&details=${encodeURIComponent('Săn Flash Sale gốm thủ công tại ' + window.location.href)}`;

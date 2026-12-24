@@ -17,12 +17,278 @@ export interface ReleaseVersion {
 
 export const CHANGELOG_HISTORY: ReleaseVersion[] = [
   {
+    version: '1.1.0',
+    buildNumber: '6',
+    otaVersion: '20261221.03',
+    releaseDate: '21/12/2026',
+    title: 'Tự Động Thêm Quà Tặng & Chọn Nhiều Mẫu Quà Trực Quan Trong Giỏ Hàng',
+    badge: 'Mới nhất',
+    changes: [
+      {
+        title: 'Tự động tính & thêm quà tặng 0đ khi đạt điều kiện ưu đãi',
+        description: 'Khi thêm sản phẩm hoặc điều chỉnh số lượng trong giỏ hàng (Mua 1 Tặng 1 / Mua 2 Tặng 1), hệ thống tự động tính số suất quà tặng 0đ và đồng bộ xuyên suốt giữa Web và App.',
+      },
+      {
+        title: 'Giao diện chọn nhiều mẫu quà tặng tùy ý trực quan',
+        description: 'Bổ sung màn hình chọn mẫu quà dạng lưới 2 cột có hình ảnh, ô tìm kiếm nhanh và bộ đếm số lượng — khi được tặng từ 2 món trở lên, bạn có thể tự do chọn các mẫu giống hoặc khác nhau tùy thích.',
+      },
+    ],
+  },
+  {
+    version: '1.1.0',
+    buildNumber: '6',
+    otaVersion: '20261221.02',
+    releaseDate: '21/12/2026',
+    title: 'Lọc Chính Xác Biến Thể Chạy Sale Trên Trang Flash Sale',
+    changes: [
+      {
+        title: 'Chỉ hiển thị đúng các biến thể được chọn chạy Flash Sale',
+        description: 'Khi sản phẩm chỉ áp dụng khuyến mãi cho một số biến thể cụ thể, trang Flash Sale chỉ hiển thị đúng các biến thể đó kèm ảnh và giá ưu đãi riêng, ẩn toàn bộ biến thể không tham gia chương trình.',
+      },
+    ],
+  },
+  {
+    version: '1.1.0',
+    buildNumber: '6',
+    otaVersion: '20261221.01',
+    releaseDate: '21/12/2026',
+    title: 'Ưu Đãi Mua 2 Tặng 1, Sale Theo Biến Thể & Nhãn Phân Loại Khuyến Mãi',
+    changes: [
+      {
+        title: 'Chương trình Mua 2 Tặng 1 & Kết hợp giảm giá trực tiếp',
+        description: 'Hỗ trợ đồng bộ ưu đãi Mua 2 Tặng 1 (cùng loại hoặc tặng sản phẩm tùy chọn) và cho phép kết hợp thêm giá giảm trực tiếp song song với quà tặng 0đ.',
+      },
+      {
+        title: 'Áp dụng Flash Sale chính xác theo từng biến thể',
+        description: 'Tự động nhận diện danh sách biến thể được chọn chạy chương trình (hoặc toàn bộ biến thể nếu không giới hạn) và áp đúng giá ưu đãi khi chọn màu sắc, họa tiết hoặc combo.',
+      },
+      {
+        title: 'Gắn tag 2+1 / 1+1 / -% trực tiếp trên thẻ chọn biến thể',
+        description: 'Hiển thị nhãn ưu đãi nổi bật ngay góc trên từng phân loại trong trang chi tiết sản phẩm, giúp nhận diện nhanh các mẫu đang giảm giá hoặc tặng quà.',
+      },
+    ],
+  },
+  {
+    version: '1.1.0',
+    buildNumber: '6',
+    otaVersion: '20261215.02',
+    releaseDate: '15/12/2026',
+    title: 'Làm Mới Toàn Diện Trang Ưu Đãi, Điểm Danh Xu Gốm & Giới Thiệu Điểm Gốm',
+    changes: [
+      {
+        title: 'Thẻ Điểm Gốm theo màu hạng hội viên & 4 phím tắt tiện ích',
+        description: 'Gộp thẻ Điểm Gốm và Kho quà thành thẻ tổng quan đồng bộ đúng màu ánh men của 4 hạng hội viên, bổ sung minh họa hộp quà 3D đất sét lì cùng 4 phím tắt Đổi quà, Kho quà, Thẻ QR và Lịch sử điểm.',
+      },
+      {
+        title: 'Điểm danh 7 ngày Xu Gốm, Deal Hot cuộn ngang & Trạm thông tin',
+        description: 'Làm mới khối điểm danh 7 ngày với minh họa lịch 3D và biểu tượng Xu Gốm chính thức, bổ sung cụm DEAL HOT ưu tiên các ưu đãi được đổi nhiều và mục Trạm thông tin giải đáp nhanh.',
+      },
+      {
+        title: 'Trang Đổi quà 2 cột & Trang Giới thiệu Điểm Gốm riêng biệt',
+        description: 'Ra mắt màn hình Đổi quà có ô tìm kiếm, bộ lọc nhanh, lưới 2 cột trực quan và trang Giới thiệu Điểm Gốm kèm hướng dẫn tích/dùng điểm dạng slider trượt mượt.',
+      },
+      {
+        title: 'Đồng bộ lại hạng hội viên theo mốc chi tiêu mới (3tr / 10tr / 25tr)',
+        description: 'Chuẩn hóa công thức tính hạng hội viên hoàn toàn theo tổng chi tiêu thực tế mới trên cả App và Web, đồng thời khắc phục hiện tượng nháy số dư điểm khi mới mở trang Ưu đãi.',
+      },
+    ],
+  },
+  {
+    version: '1.1.0',
+    buildNumber: '6',
+    otaVersion: '20261215.01',
+    releaseDate: '15/12/2026',
+    title: 'Splash Screen Zoom Bình Gốm, Icon Thông Báo & Tối Ưu Chuẩn Android 15+',
+    changes: [
+      {
+        title: 'Hiệu ứng mở màn hình Splash Screen xuyên qua bình gốm',
+        description: 'Khi khởi động ứng dụng, chiếc bình gốm từ logo chính sẽ phóng mượt xuyên qua màn hình để mở ra Trang chủ sống động phía sau, đồng bộ cả giao diện Sáng và Dark Mode OLED.',
+      },
+      {
+        title: 'Icon bình gốm trên thanh trạng thái Android & Material You',
+        description: 'Hiển thị biểu tượng bình gốm đơn sắc tinh gọn trên thanh trạng thái khi có thông báo mới, đồng thời hỗ trợ Biểu tượng theo chủ đề (Material You) trên Android 13 trở lên.',
+      },
+      {
+        title: 'Tối ưu hiệu năng, dung lượng & chuẩn Android 15+ Edge-to-Edge',
+        description: 'Kích hoạt nén tài nguyên release giúp giảm dung lượng gói cài đặt, hỗ trợ hiển thị tràn viền Edge-to-Edge và mở rộng liên kết trực tiếp tới trang Flash Sale.',
+      },
+    ],
+  },
+  {
+    version: '1.0.2',
+    buildNumber: '5',
+    otaVersion: '20261214.01',
+    releaseDate: '14/12/2026',
+    title: 'Flash Sale Mùa Lễ Hội, Gốm-Membership Mới & Tùy Chọn Đóng Gói 120K',
+    changes: [
+      {
+        title: 'Giao diện Flash Sale Mùa Lễ Hội Giáng Sinh & Tự động ưu đãi hằng ngày',
+        description: 'Khoác áo mới Đỏ rượu vang & Vàng đồng cho trang Flash Sale, tự động hiển thị toàn bộ sản phẩm giảm giá hằng ngày khi chưa mở chiến dịch ngày lớn.',
+      },
+      {
+        title: 'Cập nhật Gốm-Membership mới (3tr / 10tr / 25tr) & Chiết khấu 0.5%–5% theo danh mục',
+        description: 'Áp dụng mốc thăng hạng mới cùng chiết khấu tự động theo 6 danh mục cha, ưu đãi 5% dịch vụ Hoa Nhà Gốm / Decor và chính sách miễn phí vận chuyển dành riêng cho Gốm Men & Gốm Độc Bản.',
+      },
+      {
+        title: 'Tùy chọn Túi giấy & Hộp quà cao cấp theo mốc 120.000đ',
+        description: 'Miễn phí gói hộp quà cao cấp + ruy băng & thiệp cho đơn từ 120.000đ (hoặc hội viên Gốm Men / Gốm Độc Bản), hỗ trợ tùy chọn thêm Túi giấy (+15K) hoặc Hộp quà (+20K) cho đơn sale nhỏ.',
+      },
+    ],
+  },
+  {
+    version: '1.0.2',
+    buildNumber: '5',
+    otaVersion: '20261213.01',
+    releaseDate: '13/12/2026',
+    title: 'Đồng Bộ Tự Động Hủy Đơn Khi Hủy Thanh Toán Trên Cổng ApiPay',
+    changes: [
+      {
+        title: 'Hủy đơn tức thì khi bấm Hủy thanh toán trên ApiPay',
+        description: 'Ngay khi khách hàng bấm Hủy thanh toán trên cổng thanh toán ApiPay và quay lại ứng dụng (màn hình đặt hàng thành công hoặc chi tiết đơn hàng), hệ thống tự động đối chiếu trạng thái và hủy đơn ngay lập tức thay vì tiếp tục đếm ngược chờ.',
+      },
+    ],
+  },
+  {
+    version: '1.0.2',
+    buildNumber: '5',
+    otaVersion: '20261212.01',
+    releaseDate: '12/12/2026',
+    title: 'Đồng Bộ Giá Flash Sale 12.12 Khi Mua Hàng & Tinh Chỉnh Giao Diện Đơn Hàng',
+    changes: [
+      {
+        title: 'Hiển thị và áp dụng đúng giá Flash Sale 12.12 khi mua sản phẩm',
+        description: 'Tự động đồng bộ giá Flash Sale 12.12 đang diễn ra trên trang chi tiết sản phẩm, modal chọn biến thể, nút Thêm vào giỏ hàng, Mua ngay và giỏ hàng thanh toán.',
+      },
+      {
+        title: 'Tinh chỉnh biểu tượng trạng thái trống ở trang Đơn hàng',
+        description: 'Thay thế cụm icon bị chồng đè ở màn hình chưa có đơn hàng bằng biểu tượng đơn sắc gọn gàng, hài hòa theo bảng màu men gốm.',
+      },
+    ],
+  },
+  {
+    version: '1.0.2',
+    buildNumber: '5',
+    otaVersion: '20261211.01',
+    releaseDate: '11/12/2026',
+    title: 'Khắc Phục Lỗi Quyền Truy Cập Khi Tự Hủy Đơn Hàng',
+    changes: [
+      {
+        title: 'Sửa triệt để lỗi hủy đơn hàng Đang xử lý',
+        description: 'Chuyển toàn bộ thao tác hủy đơn và hoàn tồn kho lên máy chủ an toàn, khắc phục lỗi Missing or insufficient permissions và Việt hóa hoàn toàn thông báo hướng dẫn người dùng.',
+      },
+    ],
+  },
+  {
+    version: '1.0.2',
+    buildNumber: '5',
+    otaVersion: '20261210.01',
+    releaseDate: '10/12/2026',
+    title: 'Tracking Đơn Hàng 17TRACK Thực, Nâng Cấp Passkey Bảo Mật & Sửa Lỗi Trải Nghiệm',
+    changes: [
+      {
+        title: 'Theo dõi hành trình đơn hàng thực (17TRACK & Bản đồ trực tiếp)',
+        description: 'Ra mắt trang Hành trình đơn hàng mới với timeline dọc chi tiết từng chặng bưu cục (Viettel Post, SPX, VNPost, GHN, GHTK), nút xem vị trí tài xế trực tiếp (Grab, Ahamove, Xanh SM), phóng to ảnh đóng gói/giao hàng và hiển thị chuẩn xác cho đơn mua tại cửa hàng (POS).',
+      },
+      {
+        title: 'Nâng cấp Passkey (Face ID / Vân tay) & Đồng bộ Điểm Gốm',
+        description: 'Nâng cấp đăng nhập sinh trắc học dùng phiên xác thực Firebase Custom Token thật giúp điểm danh 7 ngày và đổi ưu đãi mượt mà trên iOS; tối ưu đồng bộ Điểm Gốm và danh sách đơn hàng Đang diễn ra cho tài khoản đăng nhập SĐT / tài khoản đã gộp.',
+      },
+      {
+        title: 'Tinh chỉnh giao diện Trang chủ, Sản phẩm, Đơn hàng & Chọn địa chỉ',
+        description: 'Bỏ nút âm lượng video trang chủ (tap 1 lần tạm dừng, tap 2 lần chuyển slider ảnh), lọc sạch ảnh thumbnail trùng lặp, căn chuẩn khoảng đệm header Android, đồng bộ icon giỏ hàng và icon đặc ở bảng Truy cập nhanh, sửa địa chỉ chi nhánh 37 Nguyễn Duy, hiển thị đầy đủ ngày/tháng/năm đặt hàng và sửa lỗi chọn trùng địa chỉ.',
+      },
+    ],
+  },
+  {
+    version: '1.0.2',
+    buildNumber: '5',
+    otaVersion: '20261209.02',
+    releaseDate: '09/12/2026',
+    title: 'Nâng Cấp Modal Chọn Biến Thể Ảnh Lớn 2 Hàng, Menu Truy Cập Nhanh & Tối Ưu Trang Sản Phẩm',
+    changes: [
+      {
+        title: 'Modal chọn biến thể giao diện Ảnh lớn 2 hàng & Chế độ Danh sách',
+        description: 'Thiết kế lại hoàn toàn bảng chọn phân loại sản phẩm với thẻ ảnh vuông lớn lướt ngang 2 hàng, hỗ trợ phóng to ảnh biến thể, chuyển nhanh sang chế độ Danh sách kèm bộ đếm số lượng trực tiếp và tối ưu chiều cao gọn gàng cho màn hình 9:16.',
+      },
+      {
+        title: 'Header trang chi tiết sản phẩm mới & Menu Truy cập nhanh',
+        description: 'Bổ sung nút Tìm kiếm và nút 3 chấm mở bảng Truy cập nhanh 8 chức năng (Trang chủ, Giỏ hàng, Tìm kiếm, Yêu thích, Đơn hàng, Mã QR, Phản hồi, Hỗ trợ); tự động gộp cụm nút header thành 1 khối Liquid Glass tinh gọn trên iOS.',
+      },
+      {
+        title: 'Tối ưu thanh mua hàng dưới đáy trang sản phẩm',
+        description: 'Đưa nút Yêu thích xuống cạnh nút Thêm vào giỏ và Mua ngay, tinh giản biểu tượng để bố cục cân đối, dễ thao tác bằng một tay.',
+      },
+    ],
+  },
+  {
+    version: '1.0.2',
+    buildNumber: '5',
+    otaVersion: '20261209.01',
+    releaseDate: '09/12/2026',
+    title: 'Tối Ưu Tốc Độ Đặt Hàng, Chống Nhảy Số Lượng Giỏ Hàng, Nút Hủy Đơn & Làm Mới Đăng Nhập',
+    changes: [
+      {
+        title: 'Chống nhảy số lượng giỏ hàng & Tăng tốc đặt hàng gấp 5 lần',
+        description: 'Khắc phục triệt để lỗi số lượng sản phẩm tự thay đổi khi đồng bộ giỏ hàng trên Android, tối ưu tốc độ tạo đơn nhiều sản phẩm và hiển thị rõ trạng thái Đang tạo đơn hàng.',
+      },
+      {
+        title: 'Thêm nút Hủy đơn cho đơn Đang xử lý',
+        description: 'Cho phép khách hàng tự hủy đơn hàng đang ở trạng thái Đang xử lý (chưa giao hàng) ngay trong Chi tiết đơn hàng và tự động hoàn tồn kho an toàn.',
+      },
+      {
+        title: 'Làm mới giao diện Đăng nhập, Đăng ký & Cấp quyền',
+        description: 'Đồng bộ toàn bộ ô nhập liệu với nhãn nổi kèm biểu tượng, kiểm tra số điện thoại Việt Nam 10 chữ số, tinh gọn màn hình Đăng ký, sửa lỗi xem Điều khoản bị quay lại màn Đăng nhập và làm rõ nút Bật thông báo / Bật vị trí.',
+      },
+    ],
+  },
+  {
+    version: '1.0.2',
+    buildNumber: '5',
+    otaVersion: '20261207.01',
+    releaseDate: '07/12/2026',
+    title: 'Cổng Thanh Toán ApiPay, Giao Diện Chi Tiết Đơn Hàng Mới, Sale 12.12 & Tối Ưu Android',
+    changes: [
+      {
+        title: 'Thanh toán chuyển khoản tự động qua Cổng ApiPay',
+        description: 'Tích hợp Cổng thanh toán ApiPay (VietQR tự động) với xác nhận đơn hàng theo thời gian thực, hỗ trợ thanh toán lại ngay trong Chi tiết đơn hàng và tự động hủy hoàn tồn kho nếu đơn quá hạn.',
+      },
+      {
+        title: 'Thiết kế mới trang Chi tiết đơn hàng & Nâng cấp mục Đơn hàng',
+        description: 'Làm mới hoàn toàn bố cục Chi tiết đơn hàng theo chuẩn men gốm sắc nét, hiển thị đầy đủ mã đơn hàng và địa chỉ giao hàng với biểu tượng xe giao hàng mới, bổ sung huy hiệu Chờ thanh toán và đổi tên mục Đơn hàng kèm biểu tượng mới tại Tài khoản.',
+      },
+      {
+        title: 'Ra mắt lối tắt Sale 12.12, đồng bộ nút Android & Sửa lỗi trải nghiệm',
+        description: 'Thêm huy hiệu Sale 12.12 nổi bật ngay hàng danh mục sản phẩm, đồng bộ giao diện toàn bộ nút tròn trên Android, sửa lỗi bàn phím Android che nút Đặt hàng ngay, nút Theo dõi đơn mở thẳng chi tiết đơn vừa đặt và bổ sung cơ chế tự động ghi nhận lỗi ứng dụng.',
+      },
+    ],
+  },
+  {
+    version: '1.0.2',
+    buildNumber: '5',
+    otaVersion: '20261205.02',
+    releaseDate: '05/12/2026',
+    title: 'Đánh Giá Sản Phẩm Kèm Ảnh, Tinh Chỉnh Flash Sale, Voucher & Lịch Sử Điểm',
+    changes: [
+      {
+        title: 'Đánh giá sản phẩm theo tài khoản kèm ảnh thực tế',
+        description: 'Ra mắt tính năng Đánh giá & nhận xét ngay trên trang chi tiết sản phẩm với 3 tiêu chí trải nghiệm (Chất liệu & Hoàn thiện, Đóng gói & Giao hàng, Xứng đáng với giá tiền), hỗ trợ tải tối đa 3 ảnh thật và tự động gắn nhãn Đã mua hàng.',
+      },
+      {
+        title: 'Hoàn thiện Flash Sale & Phối bộ sản phẩm',
+        description: 'Sửa lỗi rớt 1 cột Flash Sale trên màn hình tỷ lệ dài, làm mới thanh phân loại gốm trầm liền khối với Header, và sửa lỗi Phối cùng bộ gốm thêm đủ tất cả sản phẩm đã chọn vào giỏ hàng.',
+      },
+      {
+        title: 'Làm mới Voucher & Lịch sử Điểm Gốm rõ ràng',
+        description: 'Chuyển khối Mã giảm giá khả dụng sang dạng dọc dễ bấm (mở thẳng Kho quà), làm mới icon Voucher nổi bật trên Dark Mode, cập nhật đúng trạng thái Đã đổi quà và hiển thị rõ nguồn gốc mọi giao dịch trong Lịch sử Điểm.',
+      },
+    ],
+  },
+  {
     version: '1.0.2',
     buildNumber: '5',
     otaVersion: '20261204.01',
     releaseDate: '04/12/2026',
     title: 'Bộ Icon Danh Mục Gốm Thủ Công, Góp Ý & Thông Báo Tặng Điểm',
-    badge: 'Mới nhất',
     changes: [
       {
         title: 'Bộ icon danh mục gốm thủ công & Bộ lọc đồng bộ',

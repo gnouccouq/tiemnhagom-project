@@ -115,7 +115,9 @@ export const FlashSaleCard: React.FC<FlashSaleCardProps> = React.memo(({
         <View style={styles.badgeContainer}>
           {fsInfo?.isBogo ? (
             <View style={styles.discountPill}>
-              <Text style={styles.discountPillText}>{t('buy1Get1Badge')}</Text>
+              <Text style={styles.discountPillText}>
+                {fsInfo.isB2G1 ? t('buy2Get1Badge') : t('buy1Get1Badge')}
+              </Text>
             </View>
           ) : hasDiscount ? (
             <View style={styles.discountPill}>
@@ -151,7 +153,7 @@ export const FlashSaleCard: React.FC<FlashSaleCardProps> = React.memo(({
       {/* 2. Nội dung thẻ trắng chuẩn đồng bộ Web 12.12 */}
       <View style={styles.content}>
         <Text style={styles.dealHighlight} numberOfLines={1}>
-          {product.dealLabel || (hasDiscount ? `DEAL SỐC 12.12 • -${discountPercent}%` : 'ƯU ĐÃI 12.12')}
+          {product.dealLabel || (hasDiscount ? `DEAL LỄ HỘI • -${discountPercent}%` : 'ƯU ĐÃI GIÁNG SINH')}
         </Text>
 
         <Text style={styles.name} numberOfLines={2}>
@@ -206,7 +208,7 @@ export const FlashSaleCard: React.FC<FlashSaleCardProps> = React.memo(({
               {isSoldOut
                 ? `${t('outOfStock')} (${limitCount}/${limitCount})`
                 : isUpcoming
-                ? `Mở bán 12.12 · ${limitCount} suất`
+                ? `Mở bán Lễ Hội · ${limitCount} suất`
                 : `Đã bán ${soldCount}/${limitCount} suất`}
             </Text>
           </View>

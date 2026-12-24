@@ -54,9 +54,43 @@ export default function FlashSaleScreen() {
   const [pickerSearchQuery, setPickerSearchQuery] = useState('');
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
 
-  // Gift picker modal for bogo_custom
+  // Gift picker modal for bogo_custom / b2g1_custom
   const [giftModalTargetPid, setGiftModalTargetPid] = useState<string | null>(null);
   const [giftSearchQuery, setGiftSearchQuery] = useState('');
+
+  // Variant picker modal for per-product appliedVariants
+  const [variantModalTargetPid, setVariantModalTargetPid] = useState<string | null>(null);
+  // Gift variant picker modal (empty = any variant of gift product)
+  const [giftVariantModalTargetPid, setGiftVariantModalTargetPid] = useState<string | null>(null);
+
+  const getAllProductVariants = (prod: any) => {
+    if (!prod) return [] as { key: string; type: string; typeLabel: string; name: string; price: number; stock: number; imageUrl: string }[];
+    const list: { key: string; type: string; typeLabel: string; name: string; price: number; stock: number; imageUrl: string }[] = [];
+    const pushList = (arr: any, type: string, typeLabel: string) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((v: any, idx: number) => {
+        if (!v) return;
+        const name = (typeof v === 'string' ? v : (v.name || v.color || v.pattern || v.label || `Mẫu ${idx + 1}`)).trim();
+        if (!name) return;
+        const key = `${type}:${name}`;
+        if (!list.some((item) => item.key === key)) {
+          list.push({
+            key,
+            type,
+            typeLabel,
+            name,
+            price: typeof v === 'object' && v.price && Number(v.price) > 0 ? Number(v.price) : (Number(prod.price) || 0),
+            stock: typeof v === 'object' && v.stock !== undefined && v.stock !== null && v.stock !== '' ? Number(v.stock) : (Number(prod.stock) || 0),
+            imageUrl: (typeof v === 'object' && (v.imageUrl || v.thumbUrl)) ? (v.imageUrl || v.thumbUrl) : (prod.imageUrl || ''),
+          });
+        }
+      });
+    };
+    pushList(prod.colorVariants, 'color', 'Màu');
+    pushList(prod.patternVariants || prod.patterns, 'pattern', 'Họa tiết');
+    pushList(prod.comboVariants, 'combo', 'Combo');
+    return list;
+  };
 
   useEffect(() => {
     const unsubProducts = subscribeProducts(
@@ -537,7 +571,19 @@ export default function FlashSaleScreen() {
               <View style={styles.itemsContainer}>
                 {flashSaleProductList.map(({ pid, prod, config }) => {
                   const dealType = config.dealType || 'sale';
-                  const salePrice = config.salePrice ?? Math.round((prod.price || 0) * 0.8);
+                  const isGiftDealType =
+                    dealType === 'bogo_same' ||
+                    dealType === 'bogo_custom' ||
+                    dealType === 'b2g1_same' ||
+                    dealType === 'b2g1_custom';
+                  const salePrice =
+                    config.salePrice !== undefined
+                      ? Number(config.salePrice) || 0
+                      : isGiftDealType
+                      ? 0
+                      : Math.round((prod.price || 0) * 0.8);
+                  const salePriceFormatted =
+                    salePrice > 0 ? String(salePrice).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
                   const limit = config.limit ?? 20;
                   const sold = config.sold ?? 0;
                   const giftProd = config.giftProductId
@@ -656,34 +702,121 @@ export default function FlashSaleScreen() {
                             1 Tặng 1 (Tùy chọn quà)
                           </Text>
                         </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[
+                            styles.dealTypeChip,
+                            dealType === 'b2g1_same' && styles.dealTypeChipActive,
+                            {
+                              backgroundColor:
+                                dealType === 'b2g1_same' ? '#9C7156' : isDark ? '#1E1E1E' : '#F6F4EC',
+                              borderColor: dealType === 'b2g1_same' ? '#9C7156' : Colors.border,
+                            },
+                          ]}
+                          onPress={() => updateItemConfig(pid, { dealType: 'b2g1_same' })}
+                        >
+                          <Text
+                            style={[
+                              styles.dealTypeChipText,
+                              { color: dealType === 'b2g1_same' ? '#FFFFFF' : Colors.textPrimary },
+                            ]}
+                          >
+                            2 Tặng 1 (Cùng loại)
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[
+                            styles.dealTypeChip,
+                            dealType === 'b2g1_custom' && styles.dealTypeChipActive,
+                            {
+                              backgroundColor:
+                                dealType === 'b2g1_custom' ? '#9C7156' : isDark ? '#1E1E1E' : '#F6F4EC',
+                              borderColor: dealType === 'b2g1_custom' ? '#9C7156' : Colors.border,
+                            },
+                          ]}
+                          onPress={() => {
+                            updateItemConfig(pid, { dealType: 'b2g1_custom' });
+                            setGiftModalTargetPid(pid);
+                            setGiftSearchQuery('');
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.dealTypeChipText,
+                              { color: dealType === 'b2g1_custom' ? '#FFFFFF' : Colors.textPrimary },
+                            ]}
+                          >
+                            2 Tặng 1 (Tùy chọn quà)
+                          </Text>
+                        </TouchableOpacity>
                       </View>
 
-                      {/* Deal Type Specific Settings */}
-                      {dealType === 'sale' ? (
-                        <View style={styles.dealSettingRow}>
-                          <Text style={[styles.settingLabel, { color: Colors.textSecondary }]}>
-                            Giá Flash Sale (VNĐ):
-                          </Text>
-                          <TextInput
-                            style={[
-                              styles.settingInput,
-                              {
-                                backgroundColor: Colors.surface,
-                                borderColor: Colors.border,
-                                color: '#9C7156',
-                              },
-                            ]}
-                            keyboardType="numeric"
-                            value={String(salePrice)}
-                            onChangeText={(val) => {
-                              const num = parseInt(val.replace(/\D/g, ''), 10) || 0;
-                              updateItemConfig(pid, { salePrice: num });
-                            }}
-                          />
-                        </View>
-                      ) : null}
+                      {/* Variant Selector (empty = all variants) */}
+                      {(() => {
+                        const prodVariants = getAllProductVariants(prod);
+                        if (prodVariants.length === 0) return null;
+                        const applied = Array.isArray(config.appliedVariants) ? config.appliedVariants.filter(Boolean) : [];
+                        const isAll = applied.length === 0;
+                        return (
+                          <View style={styles.dealSettingRow}>
+                            <Text style={[styles.settingLabel, { color: Colors.textSecondary }]}>
+                              Biến thể áp dụng:
+                            </Text>
+                            <TouchableOpacity
+                              style={[
+                                styles.giftSelectBtn,
+                                {
+                                  backgroundColor: Colors.surface,
+                                  borderColor: isAll ? Colors.border : '#9C7156',
+                                },
+                              ]}
+                              onPress={() => setVariantModalTargetPid(pid)}
+                            >
+                              <Text
+                                style={[
+                                  styles.giftSelectBtnText,
+                                  { color: isAll ? Colors.textSecondary : '#9C7156', fontWeight: isAll ? '500' : '700' },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {isAll
+                                  ? `Tất cả (${prodVariants.length} biến thể)`
+                                  : `Đã chọn ${applied.length}/${prodVariants.length} biến thể`}
+                              </Text>
+                              <Ionicons name="options-outline" size={16} color="#9C7156" />
+                            </TouchableOpacity>
+                          </View>
+                        );
+                      })()}
 
-                      {dealType === 'bogo_custom' ? (
+                      {/* Deal Type Specific Settings — Cho phép đặt giá giảm cho cả Sale, Mua 1 Tặng 1 và Mua 2 Tặng 1 */}
+                      <View style={styles.dealSettingRow}>
+                        <Text style={[styles.settingLabel, { color: Colors.textSecondary }]}>
+                          {dealType === 'sale' ? 'Giá Flash Sale (VNĐ):' : 'Giá giảm thêm (tuỳ chọn):'}
+                        </Text>
+                        <TextInput
+                          style={[
+                            styles.settingInput,
+                            {
+                              backgroundColor: Colors.surface,
+                              borderColor: Colors.border,
+                              color: '#9C7156',
+                            },
+                          ]}
+                          keyboardType="numeric"
+                          placeholder={dealType === 'sale' ? 'Nhập giá Sale...' : 'Trống = giá gốc'}
+                          placeholderTextColor={Colors.textMuted}
+                          value={salePriceFormatted}
+                          onChangeText={(val) => {
+                            const digits = val.replace(/\D/g, '');
+                            const num = digits ? parseInt(digits, 10) : 0;
+                            updateItemConfig(pid, { salePrice: num });
+                          }}
+                        />
+                      </View>
+
+                      {dealType === 'bogo_custom' || dealType === 'b2g1_custom' ? (
                         <View style={styles.dealSettingRow}>
                           <Text style={[styles.settingLabel, { color: Colors.textSecondary }]}>
                             Tác phẩm tặng kèm:
@@ -714,6 +847,52 @@ export default function FlashSaleScreen() {
                           </TouchableOpacity>
                         </View>
                       ) : null}
+
+                      {isGiftDealType ? (() => {
+                        const targetGiftPid =
+                          dealType === 'bogo_same' || dealType === 'b2g1_same'
+                            ? pid
+                            : config.giftProductId || '';
+                        const targetGiftProd = targetGiftPid ? productLookup.get(targetGiftPid) : null;
+                        const giftVariants = getAllProductVariants(targetGiftProd);
+                        if (giftVariants.length === 0) return null;
+                        const selectedGVList = Array.isArray(config.giftVariants)
+                          ? config.giftVariants.filter(Boolean)
+                          : config.giftVariant
+                          ? [config.giftVariant]
+                          : [];
+                        const isAllGift = selectedGVList.length === 0;
+                        return (
+                          <View style={styles.dealSettingRow}>
+                            <Text style={[styles.settingLabel, { color: Colors.textSecondary }]}>
+                              Biến thể được tặng:
+                            </Text>
+                            <TouchableOpacity
+                              style={[
+                                styles.giftSelectBtn,
+                                {
+                                  backgroundColor: Colors.surface,
+                                  borderColor: isAllGift ? Colors.border : '#9C7156',
+                                },
+                              ]}
+                              onPress={() => setGiftVariantModalTargetPid(pid)}
+                            >
+                              <Text
+                                style={[
+                                  styles.giftSelectBtnText,
+                                  { color: isAllGift ? Colors.textSecondary : '#9C7156', fontWeight: isAllGift ? '500' : '700' },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {isAllGift
+                                  ? `Tất cả (${giftVariants.length} biến thể)`
+                                  : `Đã chọn ${selectedGVList.length}/${giftVariants.length} biến thể`}
+                              </Text>
+                              <Ionicons name="options-outline" size={16} color="#9C7156" />
+                            </TouchableOpacity>
+                          </View>
+                        );
+                      })() : null}
 
                       {/* Limit & Sold counters */}
                       <View style={styles.limitSoldRow}>
@@ -1000,6 +1179,208 @@ export default function FlashSaleScreen() {
             })}
           </ScrollView>
         </View>
+      </Modal>
+
+      {/* Variant Picker Modal */}
+      <Modal
+        visible={variantModalTargetPid !== null}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setVariantModalTargetPid(null)}
+      >
+        {(() => {
+          const targetProd = variantModalTargetPid ? productLookup.get(variantModalTargetPid) : null;
+          const targetVariants = getAllProductVariants(targetProd);
+          const currentApplied =
+            variantModalTargetPid && Array.isArray(itemsMap[variantModalTargetPid]?.appliedVariants)
+              ? itemsMap[variantModalTargetPid].appliedVariants!
+              : [];
+
+          const toggleVariantKey = (vKey: string) => {
+            if (!variantModalTargetPid) return;
+            const exists = currentApplied.includes(vKey);
+            const next = exists
+              ? currentApplied.filter((k) => k !== vKey)
+              : [...currentApplied, vKey];
+            const finalNext = next.length === targetVariants.length ? [] : next;
+            updateItemConfig(variantModalTargetPid, { appliedVariants: finalNext });
+          };
+
+          return (
+            <View style={[styles.modalContainer, { backgroundColor: Colors.background }]}>
+              <View style={[styles.modalHeader, { paddingTop: insets.top + 10 }]}>
+                <TouchableOpacity onPress={() => setVariantModalTargetPid(null)}>
+                  <Text style={[styles.modalCancelText, { color: Colors.textSecondary }]}>Đóng</Text>
+                </TouchableOpacity>
+                <Text style={[styles.modalTitle, { color: Colors.textPrimary }]} numberOfLines={1}>
+                  Chọn biến thể Sale
+                </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (variantModalTargetPid) {
+                      updateItemConfig(variantModalTargetPid, { appliedVariants: [] });
+                    }
+                  }}
+                >
+                  <Text style={{ color: '#9C7156', fontWeight: '700', fontSize: 13 }}>Áp dụng hết</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
+                <Text style={{ fontSize: 12.5, color: Colors.textSecondary, lineHeight: 18 }}>
+                  Không chọn biến thể nào = áp dụng cho tất cả biến thể của{' '}
+                  <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>{targetProd?.name || ''}</Text>.
+                </Text>
+              </View>
+
+              <ScrollView contentContainerStyle={styles.modalListContent}>
+                {targetVariants.map((v) => {
+                  const isChecked = currentApplied.includes(v.key) || currentApplied.includes(v.name);
+                  return (
+                    <TouchableOpacity
+                      key={v.key}
+                      style={[
+                        styles.pickerRow,
+                        {
+                          backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
+                          borderColor: isChecked ? '#9C7156' : isDark ? 'transparent' : '#E8E1D8',
+                          borderWidth: isChecked ? 1.5 : isDark ? 0 : 1,
+                        },
+                      ]}
+                      onPress={() => toggleVariantKey(v.key)}
+                      activeOpacity={0.8}
+                    >
+                      <Image
+                        source={{ uri: v.imageUrl || 'https://placehold.co/80x80?text=SP' }}
+                        style={styles.pickerThumb}
+                        contentFit="cover"
+                      />
+                      <View style={styles.pickerInfo}>
+                        <Text style={[styles.pickerName, { color: Colors.textPrimary }]} numberOfLines={1}>
+                          [{v.typeLabel}] {v.name}
+                        </Text>
+                        <Text style={[styles.pickerPrice, { color: Colors.textSecondary }]}>
+                          Giá: {(v.price || 0).toLocaleString('vi-VN')} đ · Kho: {v.stock || 0}
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name={isChecked ? 'checkbox' : 'square-outline'}
+                        size={24}
+                        color={isChecked ? '#9C7156' : Colors.textMuted}
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          );
+        })()}
+      </Modal>
+
+      {/* Gift Variant Picker Modal */}
+      <Modal
+        visible={giftVariantModalTargetPid !== null}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setGiftVariantModalTargetPid(null)}
+      >
+        {(() => {
+          const cfg = giftVariantModalTargetPid ? itemsMap[giftVariantModalTargetPid] : null;
+          const dt = cfg?.dealType || 'sale';
+          const targetGiftPid =
+            dt === 'bogo_same' || dt === 'b2g1_same'
+              ? giftVariantModalTargetPid || ''
+              : cfg?.giftProductId || '';
+          const targetGiftProd = targetGiftPid ? productLookup.get(targetGiftPid) : null;
+          const giftVars = getAllProductVariants(targetGiftProd);
+          const currentGVList = Array.isArray(cfg?.giftVariants)
+            ? cfg!.giftVariants.filter(Boolean)
+            : cfg?.giftVariant
+            ? [cfg.giftVariant]
+            : [];
+
+          const toggleGiftVariantKey = (vKey: string) => {
+            if (!giftVariantModalTargetPid) return;
+            const exists = currentGVList.includes(vKey);
+            const next = exists
+              ? currentGVList.filter((k) => k !== vKey)
+              : [...currentGVList, vKey];
+            const finalNext = next.length === giftVars.length ? [] : next;
+            updateItemConfig(giftVariantModalTargetPid, {
+              giftVariants: finalNext,
+              giftVariant: finalNext.length === 1 ? finalNext[0] : '',
+            });
+          };
+
+          return (
+            <View style={[styles.modalContainer, { backgroundColor: Colors.background }]}>
+              <View style={[styles.modalHeader, { paddingTop: insets.top + 10 }]}>
+                <TouchableOpacity onPress={() => setGiftVariantModalTargetPid(null)}>
+                  <Text style={[styles.modalCancelText, { color: Colors.textSecondary }]}>Đóng</Text>
+                </TouchableOpacity>
+                <Text style={[styles.modalTitle, { color: Colors.textPrimary }]} numberOfLines={1}>
+                  Biến thể được tặng
+                </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    if (giftVariantModalTargetPid) {
+                      updateItemConfig(giftVariantModalTargetPid, { giftVariants: [], giftVariant: '' });
+                    }
+                  }}
+                >
+                  <Text style={{ color: '#9C7156', fontWeight: '700', fontSize: 13 }}>Tặng bất kỳ</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
+                <Text style={{ fontSize: 12.5, color: Colors.textSecondary, lineHeight: 18 }}>
+                  Không chọn biến thể nào = cho phép tặng bất kỳ biến thể nào của{' '}
+                  <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>{targetGiftProd?.name || 'sản phẩm quà'}</Text>.
+                </Text>
+              </View>
+
+              <ScrollView contentContainerStyle={styles.modalListContent}>
+                {giftVars.map((v) => {
+                  const isChecked = currentGVList.includes(v.key) || currentGVList.includes(v.name);
+                  return (
+                    <TouchableOpacity
+                      key={v.key}
+                      style={[
+                        styles.pickerRow,
+                        {
+                          backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
+                          borderColor: isChecked ? '#9C7156' : isDark ? 'transparent' : '#E8E1D8',
+                          borderWidth: isChecked ? 1.5 : isDark ? 0 : 1,
+                        },
+                      ]}
+                      onPress={() => toggleGiftVariantKey(v.key)}
+                      activeOpacity={0.8}
+                    >
+                      <Image
+                        source={{ uri: v.imageUrl || 'https://placehold.co/80x80?text=SP' }}
+                        style={styles.pickerThumb}
+                        contentFit="cover"
+                      />
+                      <View style={styles.pickerInfo}>
+                        <Text style={[styles.pickerName, { color: Colors.textPrimary }]} numberOfLines={1}>
+                          [{v.typeLabel}] {v.name}
+                        </Text>
+                        <Text style={[styles.pickerPrice, { color: Colors.textSecondary }]}>
+                          Kho: {v.stock || 0} món
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name={isChecked ? 'checkbox' : 'square-outline'}
+                        size={24}
+                        color={isChecked ? '#9C7156' : Colors.textMuted}
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          );
+        })()}
       </Modal>
     </View>
   );

@@ -1,7 +1,8 @@
 import {
     db, auth, initHeader, updateCartCount, showToast, formatPhoneNumber, fetchFlashSaleSettings,
-    getProductCurrentPrice, getMembershipTier, sendEmailNotification, generateOrderId, showModalConfirm,
-    isUserInHCM, fetchUserMembershipInfo
+    getProductCurrentPrice, getProductFlashSaleInfo, isVariantEligibleForFlashSale, getProductAllVariants, escapeHTML,
+    getMembershipTier, sendEmailNotification, generateOrderId, showModalConfirm,
+    isUserInHCM, fetchUserMembershipInfo, getCategoryDiscountPercent
 } from "./utils.js";
 import {
     doc, getDoc, setDoc, collection, addDoc, serverTimestamp, updateDoc, increment, runTransaction,
@@ -13,6 +14,53 @@ import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/
 
 // API Endpoints
 const LOCAL_PROVINCES_URL = "../provinces.json";
+
+// Quy tắc đóng gói & gói quà (Mốc 120.000đ):
+// - Đơn >= 120K hoặc hội viên Gốm Men / Gốm Độc Bản: Miễn phí cả Túi giấy & Gói hộp quà cao cấp
+// - Đơn < 120K (hàng nguyên giá): Tặng miễn phí Túi giấy, Gói hộp quà +20.000đ
+// - Đơn < 120K (có hàng Sale / Đồng giá rẻ): Túi giấy +15.000đ, Gói hộp quà +20.000đ
+const FREE_GIFT_WRAP_THRESHOLD = 120000;
+const PAPER_BAG_FEE = 15000;
+const GIFT_BOX_FEE = 20000;
+
+function getSelectedPackagingOption() {
+    const saved = localStorage.getItem('tng_packaging_opt');
+    if (saved === 'none' || saved === 'paper_bag' || saved === 'gift_box') return saved;
+    if (localStorage.getItem('tng_noel_giftwrap_opt') === '1') return 'gift_box';
+    return 'none';
+}
+
+function hasSaleItemInCart(cart) {
+    return Array.isArray(cart) && cart.some(item => {
+        const orig = Number(item.originalPrice) || 0;
+        const price = Number(item.price) || 0;
+        return (orig > 0 && price < orig) || Number(item.sale) > 0 || Boolean(item.isFlashSale);
+    });
+}
+
+function getPackagingInfo(option, cart, subtotal, userTier) {
+    const isFreeGiftTier = Boolean(userTier && userTier.freeShipping); // Gốm Men & Gốm Độc Bản
+    const qualifiesFreeBox = subtotal >= FREE_GIFT_WRAP_THRESHOLD || isFreeGiftTier;
+    const isSaleOrder = hasSaleItemInCart(cart);
+
+    const paperBagFee = (qualifiesFreeBox || !isSaleOrder) ? 0 : PAPER_BAG_FEE;
+    const giftBoxFee = qualifiesFreeBox ? 0 : GIFT_BOX_FEE;
+
+    if (option === 'gift_box') {
+        return { option, fee: giftBoxFee, label: 'Gói hộp quà cao cấp + ruy băng & thiệp', paperBagFee, giftBoxFee, qualifiesFreeBox, isSaleOrder };
+    }
+    if (option === 'paper_bag') {
+        return { option, fee: paperBagFee, label: 'Túi giấy Tiệm Nhà Gốm', paperBagFee, giftBoxFee, qualifiesFreeBox, isSaleOrder };
+    }
+    return { option: 'none', fee: 0, label: 'Đóng gói chống sốc tiêu chuẩn', paperBagFee, giftBoxFee, qualifiesFreeBox, isSaleOrder };
+}
+
+window.setCartPackagingOption = (opt) => {
+    const valid = (opt === 'paper_bag' || opt === 'gift_box') ? opt : 'none';
+    localStorage.setItem('tng_packaging_opt', valid);
+    localStorage.setItem('tng_noel_giftwrap_opt', valid === 'gift_box' ? '1' : '0');
+    if (typeof renderCart === 'function') renderCart();
+};
 
 let savedAddressesLocal = [];
 
@@ -112,17 +160,8 @@ async function calculateMembershipDiscount(cart, userTier) {
         }
 
         let subtotal = item.price * item.quantity;
-        let baseDisc = (subtotal * userTier.discount) / 100;
-
-        let catDiscPercent = 0;
-        if (userTier.categoryDiscounts && itemCategory) {
-            const matchingCat = Object.keys(userTier.categoryDiscounts).find(c => c.toLowerCase() === itemCategory.toLowerCase());
-            if (matchingCat) {
-                catDiscPercent = userTier.categoryDiscounts[matchingCat];
-            }
-        }
-
-        totalDiscount += (baseDisc + (subtotal * catDiscPercent) / 100);
+        const catDiscPercent = getCategoryDiscountPercent(userTier, itemCategory || item);
+        totalDiscount += (subtotal * catDiscPercent) / 100;
     }
     return Math.round(totalDiscount);
 }
@@ -151,9 +190,9 @@ async function renderCart() {
     cartGrid.style.display = 'block';
     emptyMsg.style.display = 'none';
 
-    // Đối chiếu tồn kho thực tế mới nhất từ Firestore cho toàn bộ sản phẩm trong giỏ
+    // Đối chiếu tồn kho thực tế mới nhất từ Firestore cho toàn bộ sản phẩm trong giỏ (bao gồm cả SP quà tặng)
     const liveProductsMap = {};
-    const uniqueIds = [...new Set(cart.map(i => i.id).filter(Boolean))];
+    const uniqueIds = [...new Set(cart.map(i => i.isGift ? (i.realProductId || i.parentProductId || i.id) : i.id).filter(Boolean))];
     await Promise.all(uniqueIds.map(async (pid) => {
         try {
             const pSnap = await getDoc(doc(db, "products", pid));
@@ -164,7 +203,8 @@ async function renderCart() {
     let hasStockIssue = false;
     let total = 0;
     const itemsHtml = cart.map((item, index) => {
-        const pData = liveProductsMap[item.id];
+        const lookupPid = item.isGift ? (item.realProductId || item.parentProductId || item.id) : item.id;
+        const pData = liveProductsMap[lookupPid];
         let availableStock = Infinity;
         if (pData) {
             availableStock = (pData.isOutOfStock || pData.manualOutOfStock) ? 0 : Number(pData.stock ?? 0);
@@ -199,28 +239,85 @@ async function renderCart() {
                 ? `<div style="display:inline-block; margin-top:4px; padding:2px 8px; border-radius:999px; font-size:0.74rem; font-weight:700; background:#fffbeb; color:#b45309; border:1px solid #fde68a;">Kho chỉ còn ${availableStock} sản phẩm</div>`
                 : '');
 
+        // Giao diện thẻ quà tặng thông minh (Monochrome luxury, cho phép chọn nhiều mẫu quà khác nhau khi SL >= 2)
+        if (isGift) {
+            const allGiftVars = pData ? getProductAllVariants(pData) : [];
+            const allowedGiftKeys = Array.isArray(item.allowedGiftVariants) ? item.allowedGiftVariants.filter(Boolean) : [];
+            const eligibleGiftVars = allowedGiftKeys.length > 0
+                ? allGiftVars.filter(v => isVariantEligibleForFlashSale(allowedGiftKeys, { type: v.type, name: v.name }))
+                : allGiftVars;
+            const canPickGift = item.allowGiftVariantChoice !== false && eligibleGiftVars.length > 1;
+            const giftQty = Math.max(1, Number(item.quantity) || 1);
+
+            let selections = Array.isArray(item.giftSelections) && item.giftSelections.length > 0
+                ? item.giftSelections.filter(s => s && (Number(s.qty) || 0) > 0)
+                : [];
+            if (selections.length === 0 && (item.color || item.pattern || item.comboVariant)) {
+                const vName = item.color || item.pattern || item.comboVariant;
+                selections = [{
+                    key: item.giftVariantKey || '',
+                    name: vName,
+                    imageUrl: item.image,
+                    qty: giftQty
+                }];
+            }
+
+            const selectedChipsHtml = selections.length > 0
+                ? `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+                    ${selections.map(s => `
+                        <div style="display:inline-flex; align-items:center; gap:6px; background:#FFFFFF; border:1px solid #E4E4E7; border-radius:999px; padding:3px 10px 3px 4px; max-width:100%;">
+                            <img src="${escapeHTML(s.imageUrl || item.image)}" alt="${escapeHTML(s.name)}" style="width:24px; height:24px; border-radius:999px; object-fit:cover; border:1px solid #F4F4F5; flex-shrink:0;">
+                            <span style="font-size:0.78rem; font-weight:600; color:#111111; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px;">${escapeHTML(s.name)}</span>
+                            <span style="font-size:0.72rem; font-weight:800; color:#FFFFFF; background:#111111; border-radius:999px; padding:1px 6px; flex-shrink:0;">&times;${s.qty}</span>
+                        </div>
+                    `).join('')}
+                   </div>`
+                : `<p class="summary-item-variant" style="margin-top:4px;">${escapeHTML(item.variant || 'Quà tặng kèm (0đ)')}</p>`;
+
+            const pickBtnHtml = canPickGift
+                ? `<button type="button" onclick="window.openCartGiftPicker(${index})" style="margin-top:10px; display:inline-flex; align-items:center; gap:6px; background:#111111; color:#FFFFFF; border:none; border-radius:999px; padding:7px 14px; font-size:0.76rem; font-weight:700; cursor:pointer; letter-spacing:0.2px; transition:opacity 0.15s;" onmouseover="this.style.opacity='0.86'" onmouseout="this.style.opacity='1'">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                        <span>${giftQty > 1 ? `Chọn ${giftQty} mẫu quà tùy ý` : 'Đổi mẫu quà'}</span>
+                   </button>`
+                : '';
+
+            return `
+                <div class="summary-item is-bogo-gift-item" style="display:flex; align-items:flex-start; gap:12px; background:#FAF9F6; border:1px solid #E5E2DC; border-radius:14px; padding:12px 14px; margin-bottom:10px;">
+                    <img src="${escapeHTML(item.image)}" alt="${escapeHTML(item.name)}" class="summary-item-img" style="width:58px; height:58px; border-radius:10px; object-fit:cover; border:1px solid #EAE6DF; flex-shrink:0;">
+                    <div class="summary-item-details" style="flex:1; min-width:0;">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
+                            <span style="display:inline-flex; align-items:center; font-size:0.66rem; background:#111111; color:#FFFFFF; padding:2px 8px; border-radius:999px; font-weight:800; letter-spacing:0.4px; white-space:nowrap;">${escapeHTML(item.dealLabel ? item.dealLabel.toUpperCase() : 'QUÀ TẶNG')}</span>
+                            <span style="display:inline-flex; align-items:center; font-size:0.7rem; background:#FFFFFF; color:#111111; border:1px solid #D4D4D8; padding:1px 8px; border-radius:999px; font-weight:700; white-space:nowrap;">Tặng ${giftQty} món</span>
+                        </div>
+                        <h4 style="margin:2px 0 0; font-size:0.9rem; font-weight:700; color:#111111; line-height:1.35;">${escapeHTML(item.name)}</h4>
+                        ${selectedChipsHtml}
+                        ${pickBtnHtml}
+                    </div>
+                    <div class="summary-item-price" style="flex-shrink:0; text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+                        <p style="margin:0; color:#111111; font-weight:800; font-size:0.9rem; white-space:nowrap;">0đ</p>
+                        <span style="font-size:0.7rem; color:#71717A; font-weight:600; white-space:nowrap;">Miễn phí</span>
+                    </div>
+                </div>
+            `;
+        }
+
         return `
-            <div class="summary-item ${isGift ? 'is-bogo-gift-item' : ''}" style="${isGift ? 'background: #fffaf5; border: 1px dashed #E8CCB2; border-radius: 8px; padding: 10px; margin-bottom: 8px;' : (isItemOutOfStock ? 'opacity: 0.72;' : '')}">
+            <div class="summary-item" style="${isItemOutOfStock ? 'opacity: 0.72;' : ''}">
                 <img src="${item.image}" alt="${item.name}" class="summary-item-img" style="border-radius: 6px;">
                 <div class="summary-item-details">
                     <h4 style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                         ${item.name}
-                        ${isGift ? '<span style="font-size: 0.68rem; background: #9C7156; color: #fff; padding: 1px 6px; border-radius: 4px; font-weight: 700;">QUÀ TẶNG 20/10</span>' : ''}
                     </h4>
                     <p class="summary-item-variant">${item.variant || 'Mặc định'}</p>
                     ${stockNoticeHtml}
                     <div class="quantity-controls">
-                        ${isGift ? `
-                            <span class="qty-value" style="font-size: 0.82rem; color: #9C7156; font-weight: 700;">SL: ${item.quantity} (Tặng kèm)</span>
-                        ` : `
-                            <button class="q-btn" onclick="window.changeQty(${index}, -1)">-</button>
-                            <span class="qty-value">${item.quantity}</span>
-                            <button class="q-btn" ${isItemOutOfStock || item.quantity >= availableStock ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''} onclick="window.changeQty(${index}, 1)">+</button>
-                        `}
+                        <button class="q-btn" onclick="window.changeQty(${index}, -1)">-</button>
+                        <span class="qty-value">${item.quantity}</span>
+                        <button class="q-btn" ${isItemOutOfStock || item.quantity >= availableStock ? 'disabled style="opacity:0.4; cursor:not-allowed;"' : ''} onclick="window.changeQty(${index}, 1)">+</button>
                     </div>
                 </div>
                 <div class="summary-item-price">
-                    <p style="${isGift ? 'color: #9C7156; font-weight: 800;' : ''}">${isGift ? '0đ (Miễn phí)' : `${new Intl.NumberFormat('vi-VN').format(subtotal)}đ`}</p>
+                    <p>${new Intl.NumberFormat('vi-VN').format(subtotal)}đ</p>
                     <button class="btn-remove-small" onclick="window.removeItem(${index})">Xóa</button>
                 </div>
             </div>
@@ -284,15 +381,34 @@ async function renderCart() {
         shippingLabel = '<i class="ti ti-building-store"></i> Nhận tại cửa hàng';
     }
 
-    const finalTotal = Math.max(0, total + shippingFee - discountAmount - membershipDiscountVal);
+    const packagingOpt = getSelectedPackagingOption();
+    const pkgInfo = getPackagingInfo(packagingOpt, cart, total, userTier);
+    window.__tngLastPkgInfo = pkgInfo;
+
+    const finalTotal = Math.max(0, total + shippingFee + pkgInfo.fee - discountAmount - membershipDiscountVal);
 
     priceBreakdownEl.innerHTML = `
         <div class="price-row"><span>Tạm tính (Gồm VAT)</span><span>${new Intl.NumberFormat('vi-VN').format(total)}đ</span></div>
-        <div class="price-row"><span>${shippingLabel}</span><span>${shippingFee > 0 ? `${new Intl.NumberFormat('vi-VN').format(shippingFee)}đ` : '<span style="color: #16a34a; font-weight: 600;">0đ (Miễn phí)</span>'}</span></div>
+        <div class="price-row"><span>${shippingLabel}</span><span>${shippingFee > 0 ? `${new Intl.NumberFormat('vi-VN').format(shippingFee)}đ` : '<span style="color: #9C7156; font-weight: 600;">0đ (Miễn phí)</span>'}</span></div>
+        ${pkgInfo.option !== 'none' ? `<div class="price-row"><span>${pkgInfo.label}</span><span>${pkgInfo.fee > 0 ? `+${new Intl.NumberFormat('vi-VN').format(pkgInfo.fee)}đ` : '<span style="color: #9C7156; font-weight: 600;">0đ (Miễn phí)</span>'}</span></div>` : ''}
         ${discountAmount > 0 ? `<div class="price-row discount"><span>Mã giảm giá</span><span>-${new Intl.NumberFormat('vi-VN').format(discountAmount)}đ</span></div>` : ''}
         ${membershipDiscountVal > 0 ? `<div class="price-row discount"><span>Ưu đãi hạng ${userTier.name}</span><span>-${new Intl.NumberFormat('vi-VN').format(membershipDiscountVal)}đ</span></div>` : ''}
         <div class="price-row total"><span>Tổng thanh toán</span><span>${new Intl.NumberFormat('vi-VN').format(finalTotal)}đ</span></div>
     `;
+
+    // Cập nhật giá hiển thị trên cụm chọn Gói quà / Túi giấy (nếu đã render)
+    const bagFeeEl = document.getElementById('pkg-paper-bag-fee');
+    const boxFeeEl = document.getElementById('pkg-gift-box-fee');
+    const pkgHintEl = document.getElementById('pkg-threshold-hint');
+    if (bagFeeEl) bagFeeEl.textContent = pkgInfo.paperBagFee > 0 ? `+${new Intl.NumberFormat('vi-VN').format(pkgInfo.paperBagFee)}đ` : 'Miễn phí';
+    if (boxFeeEl) boxFeeEl.textContent = pkgInfo.giftBoxFee > 0 ? `+${new Intl.NumberFormat('vi-VN').format(pkgInfo.giftBoxFee)}đ` : 'Miễn phí';
+    if (pkgHintEl) {
+        pkgHintEl.textContent = pkgInfo.qualifiesFreeBox
+            ? 'Đơn hàng đủ điều kiện Miễn phí gói hộp quà cao cấp + giấy gói, ruy băng & thiệp viết tay.'
+            : (pkgInfo.isSaleOrder
+                ? 'Đơn sale dưới 120.000đ: Túi giấy +15.000đ · Gói hộp quà cao cấp +20.000đ (Miễn phí từ 120.000đ).'
+                : 'Đơn nhỏ dưới 120.000đ: Tặng miễn phí Túi giấy · Gói hộp quà cao cấp +20.000đ (Miễn phí từ 120.000đ).');
+    }
 
     if (checkoutFormContainer) {
         renderCheckoutForm(checkoutFormContainer);
@@ -522,14 +638,36 @@ async function renderCheckoutForm(container) {
             </div>
             <div class="form-group"><label>Shipping Address | Địa chỉ nhận hàng *</label><input type="text" id="shipping-address" required></div>
             
-            <div id="cart-noel-giftwrap-box" style="margin-bottom: 12px;">
-                <label class="noel-giftwrap-box" style="margin: 0;">
-                    <input type="checkbox" id="cart-giftwrap-check" ${localStorage.getItem('tng_noel_giftwrap_opt') === '1' ? 'checked' : ''} onchange="window.toggleNoelGiftWrapOption ? window.toggleNoelGiftWrapOption(this.checked) : localStorage.setItem('tng_noel_giftwrap_opt', this.checked ? '1' : '0')">
-                    <div class="noel-giftwrap-info">
-                        <div class="noel-giftwrap-title"><i class="ti ti-gift"></i> <span>${((window.noelHolidaySettings && window.noelHolidaySettings.giftWrapText && !/noel|giáng sinh/i.test(window.noelHolidaySettings.giftWrapText)) ? window.noelHolidaySettings.giftWrapText : 'Miễn phí Gói quà & Kèm thiệp viết tay từ Tiệm').replace(/^🎁\s*/, '')}</span></div>
-                        <div class="noel-giftwrap-desc">Tiệm hỗ trợ gói hộp quà chỉn chu, thắt nơ tinh tế và kèm thiệp viết tay miễn phí theo yêu cầu.</div>
-                    </div>
-                </label>
+            <div id="cart-noel-giftwrap-box" style="margin-bottom: 14px; padding: 14px; border-radius: 14px; background: #FAF8F5; border: 1px solid #E8E1D8;">
+                <div style="font-weight: 700; font-size: 0.92rem; color: #2B2928; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+                    <i class="ti ti-gift"></i> Tùy chọn Đóng gói &amp; Gói quà
+                </div>
+                <div id="pkg-threshold-hint" style="font-size: 0.78rem; color: #6E665D; margin-bottom: 10px; line-height: 1.5;">
+                    Miễn phí gói hộp quà cao cấp + ruy băng &amp; thiệp cho đơn từ 120.000đ (hoặc hội viên Gốm Men / Gốm Độc Bản).
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #FFFFFF; border: 1px solid ${getSelectedPackagingOption() === 'none' ? '#111111' : '#E8E1D8'}; cursor: pointer; font-size: 0.85rem;">
+                        <span style="display:flex; align-items:center; gap:8px;">
+                            <input type="radio" name="cart-packaging-opt" value="none" ${getSelectedPackagingOption() === 'none' ? 'checked' : ''} onchange="window.setCartPackagingOption('none')">
+                            <span>Đóng gói chống sốc tiêu chuẩn</span>
+                        </span>
+                        <strong style="color: #6E665D;">0đ</strong>
+                    </label>
+                    <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #FFFFFF; border: 1px solid ${getSelectedPackagingOption() === 'paper_bag' ? '#111111' : '#E8E1D8'}; cursor: pointer; font-size: 0.85rem;">
+                        <span style="display:flex; align-items:center; gap:8px;">
+                            <input type="radio" name="cart-packaging-opt" value="paper_bag" ${getSelectedPackagingOption() === 'paper_bag' ? 'checked' : ''} onchange="window.setCartPackagingOption('paper_bag')">
+                            <span>Thêm túi giấy Tiệm Nhà Gốm</span>
+                        </span>
+                        <strong id="pkg-paper-bag-fee" style="color: #2B2928;">${(window.__tngLastPkgInfo?.paperBagFee || 0) > 0 ? `+${new Intl.NumberFormat('vi-VN').format(window.__tngLastPkgInfo.paperBagFee)}đ` : 'Miễn phí'}</strong>
+                    </label>
+                    <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #FFFFFF; border: 1px solid ${getSelectedPackagingOption() === 'gift_box' ? '#111111' : '#E8E1D8'}; cursor: pointer; font-size: 0.85rem;">
+                        <span style="display:flex; align-items:center; gap:8px;">
+                            <input type="radio" name="cart-packaging-opt" value="gift_box" ${getSelectedPackagingOption() === 'gift_box' ? 'checked' : ''} onchange="window.setCartPackagingOption('gift_box')">
+                            <span>Gói hộp quà cao cấp + giấy xịn, ruy băng &amp; thiệp</span>
+                        </span>
+                        <strong id="pkg-gift-box-fee" style="color: #2B2928;">${(window.__tngLastPkgInfo?.giftBoxFee || 0) > 0 ? `+${new Intl.NumberFormat('vi-VN').format(window.__tngLastPkgInfo.giftBoxFee)}đ` : 'Miễn phí'}</strong>
+                    </label>
+                </div>
             </div>
 
             <div class="form-group">
@@ -597,7 +735,7 @@ async function renderCheckoutForm(container) {
                 </div>
                 <div class="bank-transfer-hint">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0; margin-top: 1px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                    <span>Mã VietQR tự động điền <strong>chính xác số tiền</strong> và <strong>mã đơn hàng</strong> sẽ hiển thị ngay khi bạn nhấn nút "Đặt hàng" bên dưới để quét thanh toán tiện lợi trong 3 giây.</span>
+                    <span>Khi nhấn "Đặt hàng", bạn sẽ được chuyển sang <strong>Cổng thanh toán ApiPay</strong> với mã VietQR tự động điền sẵn số tiền và mã đơn hàng. Đơn hàng sẽ tự động xác nhận ngay khi chuyển khoản thành công.</span>
                 </div>
             </div>
         </div>
@@ -952,6 +1090,365 @@ window.applyCoupon = async () => {
     }
 };
 
+async function syncCartGiftForProduct(cart, productId) {
+    if (!productId) return cart;
+    try {
+        const fsSettings = await fetchFlashSaleSettings();
+        const fsInfo = getProductFlashSaleInfo({ id: productId }, productId, fsSettings);
+        if (!fsInfo || !fsInfo.isRunning || fsInfo.isSoldOut || !fsInfo.isBogo) {
+            return cart;
+        }
+        const buyQty = fsInfo.buyQty || 1;
+        const getQty = fsInfo.getQty || 1;
+        const dealLabelText = fsInfo.isB2G1 ? 'Mua 2 Tặng 1' : 'Mua 1 Tặng 1';
+        const eligibleItems = cart.filter(it => !it.isGift && it.id === productId && isVariantEligibleForFlashSale(fsInfo.appliedVariants, {
+            color: it.color || null,
+            pattern: it.pattern || null,
+            comboVariant: it.comboVariant || it.combo || null,
+            variant: it.variant || null
+        }));
+        const totalEligibleQty = eligibleItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
+        const expectedGiftQty = Math.floor(totalEligibleQty / buyQty) * getQty;
+        const giftPid = fsInfo.giftProductId || productId;
+        const giftCartId = `gift_${giftPid}_for_${productId}`;
+        const existingGiftIdx = cart.findIndex(g => g.id === giftCartId || (g.isGift && g.parentProductId === productId));
+
+        if (expectedGiftQty > 0) {
+            if (existingGiftIdx > -1) {
+                const eg = cart[existingGiftIdx];
+                eg.quantity = expectedGiftQty;
+                eg.dealType = fsInfo.dealType;
+                eg.dealLabel = dealLabelText;
+                eg.buyQty = buyQty;
+                eg.getQty = getQty;
+                if (Array.isArray(eg.giftSelections) && eg.giftSelections.length > 0) {
+                    const curSum = eg.giftSelections.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+                    if (expectedGiftQty > curSum) {
+                        eg.giftSelections[0].qty = (Number(eg.giftSelections[0].qty) || 0) + (expectedGiftQty - curSum);
+                    } else if (expectedGiftQty < curSum) {
+                        let excess = curSum - expectedGiftQty;
+                        for (let i = eg.giftSelections.length - 1; i >= 0 && excess > 0; i--) {
+                            const take = Math.min(eg.giftSelections[i].qty, excess);
+                            eg.giftSelections[i].qty -= take;
+                            excess -= take;
+                            if (eg.giftSelections[i].qty <= 0) eg.giftSelections.splice(i, 1);
+                        }
+                    }
+                } else if (eg.giftVariantKey) {
+                    eg.giftSelections = [{
+                        key: eg.giftVariantKey,
+                        type: eg.color ? 'color' : (eg.pattern ? 'pattern' : (eg.comboVariant ? 'combo' : '')),
+                        name: eg.color || eg.pattern || eg.comboVariant || 'Mặc định',
+                        imageUrl: eg.image || '',
+                        qty: expectedGiftQty
+                    }];
+                }
+            } else if (eligibleItems.length > 0) {
+                const refItem = eligibleItems[0];
+                let giftName = `${refItem.name} (Quà tặng ${dealLabelText})`;
+                let giftImage = refItem.image;
+                let giftData = null;
+                try {
+                    const giftSnap = await getDoc(doc(db, "products", giftPid));
+                    if (giftSnap.exists()) {
+                        giftData = giftSnap.data();
+                        giftName = `${giftData.name} (Quà tặng ${dealLabelText})`;
+                        giftImage = giftData.thumbUrl || giftData.imageUrl || refItem.image;
+                    }
+                } catch (e) { /* ignore */ }
+
+                const allGiftVars = giftData ? getProductAllVariants(giftData) : [];
+                const allowedGiftKeys = Array.isArray(fsInfo.giftVariants)
+                    ? fsInfo.giftVariants.filter(Boolean)
+                    : (fsInfo.giftVariant ? [fsInfo.giftVariant] : []);
+                const eligibleGiftVars = allowedGiftKeys.length > 0
+                    ? allGiftVars.filter(v => isVariantEligibleForFlashSale(allowedGiftKeys, { type: v.type, name: v.name }))
+                    : allGiftVars;
+                const allowGiftVariantChoice = eligibleGiftVars.length > 1;
+                const chosenGiftVar = eligibleGiftVars.length > 0
+                    ? (eligibleGiftVars.find(v => (v.stock || 0) > 0) || eligibleGiftVars[0])
+                    : null;
+                if (chosenGiftVar?.imageUrl) giftImage = chosenGiftVar.imageUrl;
+
+                cart.push({
+                    id: giftCartId,
+                    realProductId: giftPid,
+                    name: giftName,
+                    price: 0,
+                    originalPrice: giftData?.price || refItem.price,
+                    image: giftImage,
+                    quantity: expectedGiftQty,
+                    variant: chosenGiftVar ? `Quà tặng (0đ) · ${chosenGiftVar.name}` : 'Quà tặng kèm (0đ)',
+                    giftVariantKey: chosenGiftVar ? chosenGiftVar.key : '',
+                    giftSelections: chosenGiftVar ? [{
+                        key: chosenGiftVar.key,
+                        type: chosenGiftVar.type,
+                        name: chosenGiftVar.name,
+                        imageUrl: chosenGiftVar.imageUrl || giftImage,
+                        qty: expectedGiftQty
+                    }] : [],
+                    allowedGiftVariants: allowedGiftKeys,
+                    color: chosenGiftVar?.type === 'color' ? chosenGiftVar.name : null,
+                    pattern: chosenGiftVar?.type === 'pattern' ? chosenGiftVar.name : null,
+                    comboVariant: chosenGiftVar?.type === 'combo' ? chosenGiftVar.name : null,
+                    allowGiftVariantChoice,
+                    isGift: true,
+                    parentProductId: productId,
+                    dealType: fsInfo.dealType,
+                    dealLabel: dealLabelText,
+                    buyQty,
+                    getQty,
+                    category: giftData?.category || refItem.category || 'Gifts'
+                });
+            }
+        } else if (existingGiftIdx > -1) {
+            cart.splice(existingGiftIdx, 1);
+        }
+    } catch (e) {
+        console.error("Lỗi đồng bộ quà tặng giỏ hàng:", e);
+    }
+    return cart;
+}
+
+// Modal trực quan chọn 1 hoặc nhiều mẫu quà tặng (vd: mua 4 tặng 2 -> chọn 2 mẫu bất kỳ)
+window.openCartGiftPicker = async (index) => {
+    let cart = [];
+    if (auth.currentUser) {
+        const snap = await getDoc(doc(db, "carts", auth.currentUser.uid));
+        cart = snap.exists() ? (snap.data().items || []) : [];
+    } else {
+        cart = JSON.parse(localStorage.getItem('cart')) || [];
+    }
+
+    const item = cart[index];
+    if (!item || !item.isGift) return;
+
+    const realPid = item.realProductId || item.parentProductId || item.id;
+    let pData = null;
+    try {
+        const pSnap = await getDoc(doc(db, "products", realPid));
+        if (pSnap.exists()) pData = pSnap.data();
+    } catch (e) { /* ignore */ }
+    if (!pData) return;
+
+    const allVars = getProductAllVariants(pData);
+    const allowedKeys = Array.isArray(item.allowedGiftVariants) ? item.allowedGiftVariants.filter(Boolean) : [];
+    const eligibleVars = allowedKeys.length > 0
+        ? allVars.filter(v => isVariantEligibleForFlashSale(allowedKeys, { type: v.type, name: v.name }))
+        : allVars;
+    if (eligibleVars.length === 0) return;
+
+    const maxQty = Math.max(1, Number(item.quantity) || 1);
+    const qtyMap = {};
+    if (Array.isArray(item.giftSelections) && item.giftSelections.length > 0) {
+        item.giftSelections.forEach(s => {
+            if (s && s.key && (Number(s.qty) || 0) > 0) {
+                qtyMap[s.key] = (qtyMap[s.key] || 0) + Number(s.qty);
+            }
+        });
+    } else {
+        const curKey = item.giftVariantKey
+            || (item.color ? `color:${item.color}` : (item.pattern ? `pattern:${item.pattern}` : (item.comboVariant ? `combo:${item.comboVariant}` : '')));
+        if (curKey && eligibleVars.some(v => v.key === curKey)) {
+            qtyMap[curKey] = maxQty;
+        }
+    }
+
+    let modal = document.getElementById('cart-gift-picker-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'cart-gift-picker-modal';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,0.52); backdrop-filter:blur(3px); align-items:center; justify-content:center; padding:16px;';
+        modal.innerHTML = `
+            <div style="background:#FFFFFF; width:100%; max-width:580px; max-height:86vh; border-radius:16px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(0,0,0,0.28);">
+                <div style="padding:16px 20px; border-bottom:1px solid #EAEAEA; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                    <div style="min-width:0;">
+                        <h3 id="cgp-title" style="margin:0; font-size:1.05rem; font-weight:700; color:#111111;">Chọn quà tặng kèm (0đ)</h3>
+                        <p id="cgp-sub" style="margin:3px 0 0; font-size:0.8rem; color:#71717A;"></p>
+                    </div>
+                    <button type="button" id="cgp-close" style="width:34px; height:34px; border-radius:999px; border:1px solid #E4E4E7; background:#FFFFFF; color:#111111; font-size:1.2rem; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0;">&times;</button>
+                </div>
+                <div style="padding:12px 20px; border-bottom:1px solid #F4F4F5; display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#FAFAFA;">
+                    <input type="text" id="cgp-search" placeholder="Tìm nhanh mẫu quà tặng..." style="flex:1; min-width:180px; height:40px; border-radius:999px; border:1px solid #E4E4E7; background:#FFFFFF; padding:0 16px; font-size:0.85rem; color:#111111; outline:none;">
+                    <span id="cgp-counter" style="font-size:0.78rem; font-weight:800; padding:6px 12px; border-radius:999px; white-space:nowrap;"></span>
+                    <button type="button" id="cgp-clear" style="font-size:0.76rem; font-weight:600; color:#52525B; background:transparent; border:none; cursor:pointer; text-decoration:underline; padding:4px;">Chọn lại</button>
+                </div>
+                <div id="cgp-grid" style="padding:16px 20px; overflow-y:auto; flex:1; display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px;"></div>
+                <div style="padding:14px 20px; border-top:1px solid #EAEAEA; display:flex; align-items:center; justify-content:space-between; gap:12px; background:#FFFFFF;">
+                    <span id="cgp-footer-hint" style="font-size:0.8rem; color:#52525B;"></span>
+                    <button type="button" id="cgp-confirm" style="border:none; border-radius:999px; padding:11px 24px; font-size:0.88rem; font-weight:700; cursor:pointer; transition:all 0.15s;">Xác nhận quà tặng</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    }
+
+    const titleEl = modal.querySelector('#cgp-title');
+    const subEl = modal.querySelector('#cgp-sub');
+    const searchEl = modal.querySelector('#cgp-search');
+    const counterEl = modal.querySelector('#cgp-counter');
+    const gridEl = modal.querySelector('#cgp-grid');
+    const footerHintEl = modal.querySelector('#cgp-footer-hint');
+    const confirmBtn = modal.querySelector('#cgp-confirm');
+
+    if (titleEl) titleEl.textContent = `Chọn ${maxQty} mẫu quà: ${pData.name || item.name}`;
+    if (subEl) subEl.textContent = maxQty > 1
+        ? `Bạn được tặng ${maxQty} món (0đ) — Có thể chọn ${maxQty} mẫu giống hoặc khác nhau tùy ý.`
+        : `Chạm vào mẫu bạn thích để chọn làm quà tặng 0đ.`;
+    if (searchEl) searchEl.value = '';
+
+    const getTotalSelected = () => Object.values(qtyMap).reduce((s, n) => s + (Number(n) || 0), 0);
+
+    const renderGrid = () => {
+        const kw = (searchEl?.value || '').trim().toLowerCase();
+        const totalSel = getTotalSelected();
+        const remaining = maxQty - totalSel;
+
+        if (counterEl) {
+            counterEl.textContent = `Đã chọn ${totalSel} / ${maxQty}`;
+            counterEl.style.background = totalSel === maxQty ? '#111111' : '#F4F4F5';
+            counterEl.style.color = totalSel === maxQty ? '#FFFFFF' : '#111111';
+        }
+        if (footerHintEl) {
+            footerHintEl.textContent = remaining > 0
+                ? `Còn chọn thêm ${remaining} món nữa`
+                : `Đã chọn đủ ${maxQty} món quà tặng`;
+        }
+        if (confirmBtn) {
+            const ready = totalSel === maxQty;
+            confirmBtn.disabled = !ready;
+            confirmBtn.style.background = ready ? '#111111' : '#E4E4E7';
+            confirmBtn.style.color = ready ? '#FFFFFF' : '#71717A';
+            confirmBtn.style.cursor = ready ? 'pointer' : 'not-allowed';
+        }
+
+        const filtered = eligibleVars.filter(v => !kw || v.name.toLowerCase().includes(kw) || v.typeLabel.toLowerCase().includes(kw));
+        if (filtered.length === 0) {
+            gridEl.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:32px 12px; color:#71717A; font-size:0.86rem;">Không tìm thấy mẫu quà phù hợp.</div>`;
+            return;
+        }
+
+        gridEl.innerHTML = filtered.map(v => {
+            const cur = Number(qtyMap[v.key]) || 0;
+            const stock = Number(v.stock) || 0;
+            const isOos = stock <= 0 && cur === 0;
+            const canInc = !isOos && totalSel < maxQty && cur < Math.max(stock, 1);
+            return `
+                <div class="cgp-card" data-vkey="${escapeHTML(v.key)}" style="border:1.5px solid ${cur > 0 ? '#111111' : '#E4E4E7'}; border-radius:12px; overflow:hidden; background:${cur > 0 ? '#FAF9F6' : '#FFFFFF'}; opacity:${isOos ? '0.45' : '1'}; display:flex; flex-direction:column; transition:border-color 0.15s; cursor:${isOos ? 'not-allowed' : 'pointer'};">
+                    <div style="position:relative; width:100%; aspect-ratio:1/1; background:#F4F4F5; overflow:hidden;">
+                        <img src="${escapeHTML(v.imageUrl || pData.thumbUrl || pData.imageUrl || '')}" alt="${escapeHTML(v.name)}" style="width:100%; height:100%; object-fit:cover;">
+                        ${cur > 0 ? `<span style="position:absolute; top:7px; right:7px; background:#111111; color:#FFFFFF; font-size:0.72rem; font-weight:800; padding:2px 8px; border-radius:999px;">&times;${cur}</span>` : ''}
+                        ${isOos ? `<span style="position:absolute; inset:0; background:rgba(255,255,255,0.65); display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; color:#52525B;">Hết hàng</span>` : ''}
+                    </div>
+                    <div style="padding:8px 10px 10px; display:flex; flex-direction:column; gap:6px; flex:1; justify-content:space-between;">
+                        <div style="font-size:0.8rem; font-weight:700; color:#111111; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">${escapeHTML(v.name)}</div>
+                        ${maxQty > 1 ? `
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; margin-top:2px;">
+                                <button type="button" class="cgp-dec" data-vkey="${escapeHTML(v.key)}" ${cur <= 0 ? 'disabled' : ''} style="width:28px; height:28px; border-radius:999px; border:1px solid #D4D4D8; background:#FFFFFF; color:#111111; font-weight:700; cursor:${cur > 0 ? 'pointer' : 'not-allowed'}; opacity:${cur > 0 ? '1' : '0.35'};">-</button>
+                                <span style="font-size:0.82rem; font-weight:800; color:#111111;">${cur}</span>
+                                <button type="button" class="cgp-inc" data-vkey="${escapeHTML(v.key)}" ${!canInc ? 'disabled' : ''} style="width:28px; height:28px; border-radius:999px; border:1px solid ${canInc ? '#111111' : '#D4D4D8'}; background:${canInc ? '#111111' : '#FFFFFF'}; color:${canInc ? '#FFFFFF' : '#A1A1AA'}; font-weight:700; cursor:${canInc ? 'pointer' : 'not-allowed'};">+</button>
+                            </div>
+                        ` : `
+                            <div style="font-size:0.72rem; font-weight:700; color:${cur > 0 ? '#111111' : '#71717A'};">${cur > 0 ? '✓ Đang chọn' : (isOos ? 'Hết hàng' : 'Chạm để chọn')}</div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        gridEl.querySelectorAll('.cgp-card').forEach(card => {
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('.cgp-dec') || e.target.closest('.cgp-inc')) return;
+                const key = card.getAttribute('data-vkey');
+                const v = eligibleVars.find(x => x.key === key);
+                if (!v || ((Number(v.stock) || 0) <= 0 && !(qtyMap[key] > 0))) return;
+
+                if (maxQty === 1) {
+                    Object.keys(qtyMap).forEach(k => delete qtyMap[k]);
+                    qtyMap[key] = 1;
+                    renderGrid();
+                } else {
+                    const cur = Number(qtyMap[key]) || 0;
+                    if (getTotalSelected() < maxQty && cur < Math.max(Number(v.stock) || 0, 1)) {
+                        qtyMap[key] = cur + 1;
+                        renderGrid();
+                    }
+                }
+            });
+        });
+
+        gridEl.querySelectorAll('.cgp-inc').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const key = btn.getAttribute('data-vkey');
+                const v = eligibleVars.find(x => x.key === key);
+                const cur = Number(qtyMap[key]) || 0;
+                if (v && getTotalSelected() < maxQty && cur < Math.max(Number(v.stock) || 0, 1)) {
+                    qtyMap[key] = cur + 1;
+                    renderGrid();
+                }
+            });
+        });
+
+        gridEl.querySelectorAll('.cgp-dec').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const key = btn.getAttribute('data-vkey');
+                const cur = Number(qtyMap[key]) || 0;
+                if (cur > 1) qtyMap[key] = cur - 1;
+                else delete qtyMap[key];
+                renderGrid();
+            });
+        });
+    };
+
+    renderGrid();
+
+    const closeModal = () => { modal.style.display = 'none'; };
+    modal.querySelector('#cgp-close').onclick = closeModal;
+    modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+    if (searchEl) searchEl.oninput = renderGrid;
+    modal.querySelector('#cgp-clear').onclick = () => {
+        Object.keys(qtyMap).forEach(k => delete qtyMap[k]);
+        renderGrid();
+    };
+    confirmBtn.onclick = async () => {
+        if (getTotalSelected() !== maxQty) return;
+        const nextSelections = Object.entries(qtyMap)
+            .filter(([, q]) => Number(q) > 0)
+            .map(([k, q]) => {
+                const v = eligibleVars.find(x => x.key === k);
+                return {
+                    key: k,
+                    type: v?.type || '',
+                    name: v?.name || k,
+                    imageUrl: v?.imageUrl || pData.thumbUrl || pData.imageUrl || item.image,
+                    qty: Number(q)
+                };
+            });
+
+        const firstSel = nextSelections[0];
+        item.giftSelections = nextSelections;
+        item.giftVariantKey = firstSel?.key || '';
+        item.color = firstSel?.type === 'color' ? firstSel.name : null;
+        item.pattern = firstSel?.type === 'pattern' ? firstSel.name : null;
+        item.comboVariant = firstSel?.type === 'combo' ? firstSel.name : null;
+        item.variant = nextSelections.map(s => `${s.name} (x${s.qty})`).join(', ');
+        if (firstSel?.imageUrl) item.image = firstSel.imageUrl;
+
+        if (auth.currentUser) {
+            await setDoc(doc(db, "carts", auth.currentUser.uid), { items: cart });
+        } else {
+            localStorage.setItem('cart', JSON.stringify(cart));
+        }
+        closeModal();
+        await renderCart();
+        showToast("Đã lưu danh sách mẫu quà tặng!");
+    };
+
+    modal.style.display = 'flex';
+};
+
 window.changeQty = async (index, delta) => {
     let cart = [];
     if (auth.currentUser) {
@@ -967,11 +1464,8 @@ window.changeQty = async (index, delta) => {
     item.quantity += delta;
     if (item.quantity < 1) item.quantity = 1;
 
-    // Nếu sản phẩm này có quà tặng BOGO kèm theo, đồng bộ số lượng quà tặng
-    const associatedGift = cart.find(g => g.isGift && g.parentProductId === item.id);
-    if (associatedGift) {
-        associatedGift.quantity = item.quantity;
-    }
+    // Đồng bộ số lượng quà tặng (Mua 1 Tặng 1 / Mua 2 Tặng 1) theo tổng số lượng biến thể hợp lệ
+    cart = await syncCartGiftForProduct(cart, item.id);
 
     if (auth.currentUser) {
         await setDoc(doc(db, "carts", auth.currentUser.uid), { items: cart });
@@ -1008,12 +1502,15 @@ window.removeItem = async (index) => {
 
         const removedItem = cart[index];
         if (removedItem) {
-            // Xóa cả quà tặng đi kèm nếu là sản phẩm chính
-            cart = cart.filter((item, idx) => {
-                if (idx === index) return false;
-                if (item.isGift && item.parentProductId === removedItem.id) return false;
-                return true;
-            });
+            cart.splice(index, 1);
+            if (!removedItem.isGift) {
+                const hasOtherSameProduct = cart.some(it => !it.isGift && it.id === removedItem.id);
+                if (!hasOtherSameProduct) {
+                    cart = cart.filter(it => !(it.isGift && it.parentProductId === removedItem.id));
+                } else {
+                    cart = await syncCartGiftForProduct(cart, removedItem.id);
+                }
+            }
         }
 
         if (auth.currentUser) await setDoc(doc(db, "carts", auth.currentUser.uid), { items: cart });
@@ -1117,12 +1614,19 @@ window.placeOrder = async () => {
         shippingFee = 0;
     }
 
-    const finalTotal = Math.max(0, total + shippingFee - discountAmount - membershipDiscountVal);
+    const packagingOpt = document.querySelector('input[name="cart-packaging-opt"]:checked')?.value || getSelectedPackagingOption();
+    const pkgInfo = getPackagingInfo(packagingOpt, cart, total, userTier);
 
-    const isGiftWrapped = document.getElementById('cart-giftwrap-check')?.checked || localStorage.getItem('tng_noel_giftwrap_opt') === '1';
+    const finalTotal = Math.max(0, total + shippingFee + pkgInfo.fee - discountAmount - membershipDiscountVal);
+
+    const isGiftWrapped = packagingOpt === 'gift_box';
     let finalNote = note || "";
-    if (isGiftWrapped && !finalNote.includes('GÓI QUÀ')) {
-        finalNote = `[🎁 YÊU CẦU: GÓI QUÀ & KÈM THIỆP VIẾT TAY MIỄN PHÍ] ${finalNote}`.trim();
+    if (packagingOpt === 'gift_box' && !finalNote.includes('GÓI QUÀ')) {
+        const feeTag = pkgInfo.fee > 0 ? `(+${new Intl.NumberFormat('vi-VN').format(pkgInfo.fee)}đ)` : '(MIỄN PHÍ)';
+        finalNote = `[YÊU CẦU: GÓI HỘP QUÀ CAO CẤP + RUY BĂNG & THIỆP ${feeTag}] ${finalNote}`.trim();
+    } else if (packagingOpt === 'paper_bag' && !finalNote.includes('TÚI GIẤY')) {
+        const feeTag = pkgInfo.fee > 0 ? `(+${new Intl.NumberFormat('vi-VN').format(pkgInfo.fee)}đ)` : '(MIỄN PHÍ)';
+        finalNote = `[YÊU CẦU: THÊM TÚI GIẤY TIỆM NHÀ GỐM ${feeTag}] ${finalNote}`.trim();
     }
 
     const orderData = {
@@ -1148,6 +1652,8 @@ window.placeOrder = async () => {
         },
         shippingMethod: shippingMethod,
         paymentMethod: paymentMethod || "COD",
+        packagingOption: packagingOpt,
+        packagingFee: pkgInfo.fee,
         isNoelGiftWrapped: !!isGiftWrapped,
         note: finalNote
     };
@@ -1198,15 +1704,42 @@ window.placeOrder = async () => {
             const productSnapshots = [];
             const productDocsMap = {};
             for (const item of cart) {
-                const productRef = doc(db, "products", item.id);
-                const productSnap = await transaction.get(productRef);
-
-                if (!productSnap.exists()) {
-                    throw new Error(`Sản phẩm ID ${item.id} không tồn tại.`);
+                const lookupId = item.isGift ? (item.realProductId || item.parentProductId || item.id) : item.id;
+                let productRef = productDocsMap[lookupId]?.ref;
+                let product = productDocsMap[lookupId]?.product;
+                if (!product) {
+                    productRef = doc(db, "products", lookupId);
+                    const productSnap = await transaction.get(productRef);
+                    if (!productSnap.exists()) {
+                        throw new Error(`Sản phẩm ID ${lookupId} không tồn tại.`);
+                    }
+                    product = productSnap.data();
+                    productDocsMap[lookupId] = { ref: productRef, product };
                 }
-                const product = productSnap.data();
-                productDocsMap[item.id] = { ref: productRef, product };
-                productSnapshots.push({ item, productRef, product, isChild: false });
+
+                // Nếu là quà tặng có nhiều mẫu quà đã chọn (vd: mua 4 tặng 2 -> 2 mẫu khác nhau) -> tách từng mẫu để ghi đơn & trừ kho chuẩn xác
+                if (item.isGift && Array.isArray(item.giftSelections) && item.giftSelections.length > 0) {
+                    item.giftSelections.forEach(sel => {
+                        const q = Number(sel.qty) || 0;
+                        if (q <= 0) return;
+                        productSnapshots.push({
+                            item: {
+                                ...item,
+                                quantity: q,
+                                color: sel.type === 'color' ? sel.name : null,
+                                pattern: sel.type === 'pattern' ? sel.name : null,
+                                comboVariant: sel.type === 'combo' ? sel.name : null,
+                                variant: `Quà tặng (0đ) · ${sel.name}`
+                            },
+                            productRef,
+                            product,
+                            lookupId,
+                            isChild: false
+                        });
+                    });
+                } else {
+                    productSnapshots.push({ item, productRef, product, lookupId, isChild: false });
+                }
             }
 
             // Second pass: Fetch child items of combo variants
@@ -1339,15 +1872,24 @@ window.placeOrder = async () => {
                     mockProduct.salePrice = null;
                 }
                 if (!isChild) {
-                    const currentUnitPrice = getProductCurrentPrice(mockProduct, fsSettings);
+                    const realPid = item.isGift ? (item.realProductId || item.parentProductId || item.id) : item.id;
+                    const itemVariantCtx = {
+                        color: item.color || null,
+                        pattern: item.pattern || null,
+                        comboVariant: matchedComboName || item.comboVariant || null,
+                        variant: item.variant || null
+                    };
+                    const currentUnitPrice = item.isGift ? 0 : getProductCurrentPrice(mockProduct, fsSettings, realPid, itemVariantCtx);
                     finalSubtotal += currentUnitPrice * item.quantity;
 
                     processedOrderItems.push({
-                        id: item.id,
-                        name: product.name,
+                        id: realPid,
+                        name: item.isGift ? (item.name || `${product.name} (Quà tặng)`) : product.name,
                         price: currentUnitPrice,
                         image: variantImage,
                         quantity: item.quantity,
+                        isGift: Boolean(item.isGift),
+                        parentProductId: item.parentProductId || null,
                         color: item.color || null,
                         pattern: item.pattern || null,
                         comboVariant: matchedComboName || item.comboVariant || null,
@@ -1357,7 +1899,7 @@ window.placeOrder = async () => {
                 }
 
                 // Gom nhóm cập nhật kho theo Product ID
-                const pId = item.id;
+                const pId = item.isGift ? (item.realProductId || item.parentProductId || item.id) : item.id;
                 if (!productUpdatesMap[pId]) {
                     productUpdatesMap[pId] = {
                         productRef,
@@ -1519,34 +2061,66 @@ window.placeOrder = async () => {
                 localStorage.removeItem('cart');
             }
 
-            // Gửi email xác nhận đơn hàng
-            const ordersForEmail = transactionResult.items.map(item => ({
-                image_url: item.image || 'https://via.placeholder.com/64',
-                name: item.name,
-                units: item.quantity,
-                price: new Intl.NumberFormat('vi-VN').format(item.price)
-            }));
+            const isOnlinePayment = paymentMethod === 'bank_transfer' || paymentMethod === 'vnpay';
 
-            sendEmailNotification('order', {
-                to_email: email || (auth.currentUser ? auth.currentUser.email : ''),
-                customer_name: name,
-                customer_phone: formattedPhone,
-                order_id: orderId,
-                subtotal_amount: new Intl.NumberFormat('vi-VN').format(total),
-                shipping_fee: new Intl.NumberFormat('vi-VN').format(shippingFee),
-                total_amount: new Intl.NumberFormat('vi-VN').format(finalTotal),
-                'cost.shipping': new Intl.NumberFormat('vi-VN').format(shippingFee), // Giữ lại để tránh lỗi template cũ
-                discount_amount: discountAmount > 0 ? new Intl.NumberFormat('vi-VN').format(discountAmount) : '0',
-                coupon_code: appliedCoupon ? appliedCoupon.code : 'Không có',
-                membership_discount: membershipDiscountVal > 0 ? new Intl.NumberFormat('vi-VN').format(membershipDiscountVal) : '0',
-                payment_method: paymentMethod || "Thanh toán khi nhận hàng (COD)",
-                note: note || "Không có ghi chú",
-                orders: ordersForEmail,
-                shipping_address: `${address}, ${wardName}, ${provinceName}`
-            });
+            // Chỉ gửi email & báo "Đặt hàng thành công" ngay với đơn COD.
+            // Đơn chuyển khoản / VNPay sẽ chỉ gửi email xác nhận sau khi thanh toán thành công.
+            if (!isOnlinePayment) {
+                const ordersForEmail = transactionResult.items.map(item => ({
+                    image_url: item.image || 'https://via.placeholder.com/64',
+                    name: item.name,
+                    units: item.quantity,
+                    price: new Intl.NumberFormat('vi-VN').format(item.price)
+                }));
 
-            showToast("Đặt hàng thành công! Đang xử lý thanh toán...", "success");
+                sendEmailNotification('order', {
+                    to_email: email || (auth.currentUser ? auth.currentUser.email : ''),
+                    customer_name: name,
+                    customer_phone: formattedPhone,
+                    order_id: orderId,
+                    subtotal_amount: new Intl.NumberFormat('vi-VN').format(total),
+                    shipping_fee: new Intl.NumberFormat('vi-VN').format(shippingFee),
+                    total_amount: new Intl.NumberFormat('vi-VN').format(finalTotal),
+                    'cost.shipping': new Intl.NumberFormat('vi-VN').format(shippingFee), // Giữ lại để tránh lỗi template cũ
+                    discount_amount: discountAmount > 0 ? new Intl.NumberFormat('vi-VN').format(discountAmount) : '0',
+                    coupon_code: appliedCoupon ? appliedCoupon.code : 'Không có',
+                    membership_discount: membershipDiscountVal > 0 ? new Intl.NumberFormat('vi-VN').format(membershipDiscountVal) : '0',
+                    payment_method: paymentMethod || "Thanh toán khi nhận hàng (COD)",
+                    note: note || "Không có ghi chú",
+                    orders: ordersForEmail,
+                    shipping_address: `${address}, ${wardName}, ${provinceName}`
+                });
+
+                showToast("Đặt hàng thành công!", "success");
+            } else {
+                showToast("Đang chuyển đến cổng thanh toán...", "info");
+            }
             updateCartCount();
+
+            if (paymentMethod === 'bank_transfer') {
+                const functions = getFunctions(db.app, 'asia-southeast1');
+                const createApiPayCheckout = httpsCallable(functions, 'createApiPayCheckout');
+                try {
+                    const result = await createApiPayCheckout({
+                        orderId: orderId,
+                        amount: finalTotal
+                    });
+
+                    if (result.data && result.data.success && result.data.payUrl) {
+                        window.location.href = result.data.payUrl;
+                        return;
+                    } else {
+                        throw new Error("Không nhận được đường dẫn thanh toán từ ApiPay");
+                    }
+                } catch (e) {
+                    console.error("Lỗi tạo cổng thanh toán ApiPay:", e);
+                    showToast("Chưa kết nối được cổng ApiPay. Đang chuyển sang trang đơn hàng...", "error");
+                    setTimeout(() => {
+                        window.location.href = `thank-you.html?id=${orderId}&apipay=error`;
+                    }, 1200);
+                    return;
+                }
+            }
 
             if (paymentMethod === 'vnpay') {
                 const functions = getFunctions(db.app, 'asia-southeast1');

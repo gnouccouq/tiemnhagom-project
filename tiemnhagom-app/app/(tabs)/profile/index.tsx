@@ -65,8 +65,8 @@ const MEMBERSHIP_TIERS = [
     id: 'new',
     nameKey: 'tierGomNung',
     defaultName: 'Gốm Nung',
-    min: 1000000,
-    discount: 1,
+    min: 3000000,
+    discount: 2,
     color: '#DC2626',
     gradientColors: ['#A31D1D', '#821414', '#520B0B'] as [string, string, ...string[]],
     watercolorBlobs: ['#DC2626', '#E11D48', '#D97706', '#991B1B'],
@@ -75,13 +75,13 @@ const MEMBERSHIP_TIERS = [
     flameColor: '#FDE68A',
     badge: '🔥',
     perkKey: 'tierPerkGomNung',
-    defaultPerk: 'Giảm 1% toàn đơn + Quà sinh nhật',
+    defaultPerk: 'Giảm 0.5% - 2% theo danh mục + Quà sinh nhật',
   },
   {
     id: 'mem',
     nameKey: 'tierGomMen',
     defaultName: 'Gốm Men',
-    min: 5000000,
+    min: 10000000,
     discount: 3,
     color: '#CA8A04',
     gradientColors: ['#B45309', '#92400E', '#5C2D07'] as [string, string, ...string[]],
@@ -91,13 +91,13 @@ const MEMBERSHIP_TIERS = [
     flameColor: '#FEF08A',
     badge: '✨',
     perkKey: 'tierPerkGomMen',
-    defaultPerk: 'Giảm 3% toàn đơn + Miễn phí vận chuyển',
+    defaultPerk: 'Giảm 1% - 3% theo danh mục + Miễn phí vận chuyển',
   },
   {
     id: 'vip',
     nameKey: 'tierGomDocBan',
     defaultName: 'Gốm Độc Bản',
-    min: 10000000,
+    min: 25000000,
     discount: 5,
     color: '#EF4444',
     gradientColors: ['#27272A', '#18181B', '#09090B'] as [string, string, ...string[]],
@@ -107,7 +107,7 @@ const MEMBERSHIP_TIERS = [
     flameColor: '#F59E0B',
     badge: '👑',
     perkKey: 'tierPerkGomDocBan',
-    defaultPerk: 'Giảm 5% toàn đơn + Ưu tiên bộ sưu tập giới hạn',
+    defaultPerk: 'Giảm 2% - 5% theo danh mục + Đặt trước không cọc',
   },
 ];
 
@@ -217,10 +217,10 @@ export default function ProfileScreen() {
 
   // Xác định hạng hội viên theo chi tiêu (đồng bộ chuẩn xác 100% với hệ thống Web Tiệm Nhà Gốm)
   // Mốc phân hạng:
-  // - Gốm Mộc: Từ 0đ đến dưới 1.000.000đ
-  // - Gốm Nung: Từ 1.000.000đ đến dưới 5.000.000đ
-  // - Gốm Men: Từ 5.000.000đ đến dưới 10.000.000đ
-  // - Gốm Độc Bản: Từ 10.000.000đ trở lên
+  // - Gốm Mộc: Từ 0đ đến dưới 3.000.000đ
+  // - Gốm Nung: Từ 3.000.000đ đến dưới 10.000.000đ
+  // - Gốm Men: Từ 10.000.000đ đến dưới 25.000.000đ
+  // - Gốm Độc Bản: Từ 25.000.000đ trở lên
   let currentTier = MEMBERSHIP_TIERS[0];
   let nextTier: (typeof MEMBERSHIP_TIERS)[0] | null = MEMBERSHIP_TIERS[1];
 
@@ -232,8 +232,8 @@ export default function ProfileScreen() {
     }
   }
 
-  // Chỉ ghi đè nếu admin gán thủ công trường membershipTier cụ thể
-  const manualTierRaw = userProfile?.membershipTier || userProfile?.tier;
+  // Chỉ ghi đè nếu admin gắn cờ manualTierOverride riêng (tránh kẹt hạng cũ khi nâng mốc chi tiêu 3tr/10tr/25tr)
+  const manualTierRaw = (userProfile as any)?.manualTierOverride;
   if (manualTierRaw && typeof manualTierRaw === 'string') {
     const cTier = manualTierRaw.toLowerCase().trim();
     let manualIdx = -1;
@@ -673,8 +673,8 @@ export default function ProfileScreen() {
               activeOpacity={0.7}
               onPress={() => router.push('/orders')}
             >
-              <View style={[styles.gridIconWrap, { backgroundColor: isDark ? '#2D2A27' : '#EAE4DC' }]}>
-                <Ionicons name="receipt" size={22} color={isDark ? '#D5CBC0' : '#5E554C'} />
+              <View style={[styles.gridIconWrap, { backgroundColor: isDark ? '#33281D' : '#F4E4CE' }]}>
+                <Ionicons name="bag-handle" size={22} color={isDark ? '#E8CCB2' : '#7C5332'} />
                 {shippingCount > 0 && (
                   <View
                     pointerEvents="none"

@@ -8,8 +8,40 @@ const CLAIM_OR_REDEEM_ENDPOINT =
 const DAILY_CHECKIN_ENDPOINT =
   'https://asia-southeast1-tiemnhagom-project.cloudfunctions.net/dailyCheckIn';
 
+import { NativeModules, TurboModuleRegistry } from 'react-native';
+
+// Lấy user Firebase đang đăng nhập từ cả JS SDK lẫn Native SDK (@react-native-firebase/auth cho Phone OTP)
+function getActiveFirebaseAuthUser(): { uid: string; getIdToken: (forceRefresh?: boolean) => Promise<string> } | null {
+  if (auth.currentUser) {
+    return auth.currentUser;
+  }
+  try {
+    // Chỉ load @react-native-firebase/auth khi native binary thực sự có RNFB (tránh lỗi NativeRNFBTurboApp trên Expo Go / bản build cũ)
+    const hasNativeRNFB = Boolean(
+      TurboModuleRegistry?.get?.('NativeRNFBTurboApp') ||
+      NativeModules?.RNFBAppModule
+    );
+    if (!hasNativeRNFB) return null;
+
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const rnfbAuth = require('@react-native-firebase/auth');
+    const authInstance =
+      typeof rnfbAuth.getAuth === 'function'
+        ? rnfbAuth.getAuth()
+        : typeof rnfbAuth.default === 'function'
+        ? rnfbAuth.default()
+        : null;
+    if (authInstance?.currentUser && typeof authInstance.currentUser.getIdToken === 'function') {
+      return authInstance.currentUser;
+    }
+  } catch {
+    // Không có native module (Expo Go / Web)
+  }
+  return null;
+}
+
 async function postAuthedJson(endpoint: string, payload: Record<string, any>) {
-  const currentUser = auth.currentUser;
+  const currentUser = getActiveFirebaseAuthUser();
   if (!currentUser) {
     throw new Error('UNAUTHENTICATED');
   }
@@ -141,7 +173,7 @@ export async function dailyCheckInSecure(): Promise<DailyCheckInResult> {
     return { success: false, errorCode: 'IN_PROGRESS', message: 'Đang xử lý điểm danh...' };
   }
 
-  const currentUser = auth.currentUser;
+  const currentUser = getActiveFirebaseAuthUser();
   if (!currentUser) {
     return {
       success: false,
@@ -227,10 +259,10 @@ export async function getDealsCatalog(userId?: string, secondaryUserId?: string)
       snap = await getDocs(couponsRef);
     }
 
-    // Đọc lịch sử đã đổi / đã thu thập của chính tài khoản này (cả UID chính và UID phụ nếu mergedTo)
+    // Đọc lịch sử đã đổi / đã thu thập của chính tài khoản này (chỉ gọi khi Firebase Auth thực sự có phiên đăng nhập)
     const userClaimsMap = new Map<string, number>();
     const uidsToCheck = Array.from(new Set([userId, secondaryUserId].filter(Boolean) as string[]));
-    if (uidsToCheck.length > 0) {
+    if (uidsToCheck.length > 0 && getActiveFirebaseAuthUser()) {
       await Promise.all(
         uidsToCheck.map(async (uid) => {
           try {
@@ -351,7 +383,7 @@ export async function claimOrRedeemDealSecure(couponId: string): Promise<ClaimOr
     return { success: false, errorCode: 'IN_PROGRESS', message: 'Đang xử lý yêu cầu trước đó...' };
   }
 
-  const currentUser = auth.currentUser;
+  const currentUser = getActiveFirebaseAuthUser();
   if (!currentUser) {
     return {
       success: false,

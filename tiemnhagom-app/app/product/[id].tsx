@@ -12,6 +12,7 @@ import {
   Share,
   Platform,
   Clipboard,
+  Modal,
   Animated as RNAnimated,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -24,8 +25,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeColor, Typography, Spacing, BorderRadius, Shadows } from '../../src/constants/theme';
 import { getProductById, getProducts, getCachedProductById, incrementProductViews } from '../../src/services/productService';
 import { getActiveCoupons, CouponItem } from '../../src/services/couponService';
+import {
+  fetchFlashSaleSettings,
+  getCachedFlashSaleSettings,
+  getFlashSaleStatus,
+  getProductFlashSaleInfo,
+  FlashSaleSettings,
+} from '../../src/services/flashSaleService';
 import { Product, ProductVariant } from '../../src/types';
 import { formatCurrency, checkOutOfStock } from '../../src/utils/format';
+import { getCategoryDiscountPercent } from '../../src/utils/shipping';
 import { addRecentlyViewed, getRecentlyViewed, RecentlyViewedItem } from '../../src/utils/recentViews';
 import { useCart } from '../../src/context/CartContext';
 import { useWishlist } from '../../src/context/WishlistContext';
@@ -44,7 +53,7 @@ import { ProductReviewsSection } from '../../src/components/ProductReviewsSectio
 import { useDialog } from '../../src/context/DialogContext';
 import { useSettings } from '../../src/context/SettingsContext';
 
-const { width } = Dimensions.get('window');
+const { width, height: windowHeight } = Dimensions.get('window');
 
 const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 const StatusBarComp = StatusBar as any;
@@ -79,6 +88,7 @@ export default function ProductDetailScreen() {
 
   const cachedInitial = useMemo(() => (id ? getCachedProductById(id) : null), [id]);
   const [product, setProduct] = useState<Product | null>(cachedInitial);
+  const [flashSaleSettings, setFlashSaleSettings] = useState<FlashSaleSettings | null>(() => getCachedFlashSaleSettings());
   const [loading, setLoading] = useState<boolean>(!cachedInitial);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | undefined>(undefined);
   const [quantity, setQuantity] = useState<number>(1);
@@ -90,6 +100,8 @@ export default function ProductDetailScreen() {
   const [modalActionType, setModalActionType] = useState<'cart' | 'buy'>('cart');
   const [modalVariant, setModalVariant] = useState<ProductVariant | undefined>(undefined);
   const [modalQuantity, setModalQuantity] = useState<number>(1);
+  const [variantViewMode, setVariantViewMode] = useState<'large' | 'list'>('large');
+  const [previewVariantImage, setPreviewVariantImage] = useState<{ uri: string; name: string; price: number } | null>(null);
 
   // Vouchers, Gợi ý, Lịch sử đã xem, Phối theo bộ & Chia sẻ
   const [availableCoupons, setAvailableCoupons] = useState<CouponItem[]>([]);
@@ -99,6 +111,7 @@ export default function ProductDetailScreen() {
   const [selectedBundleIds, setSelectedBundleIds] = useState<string[]>([]);
   const [shareModalVisible, setShareModalVisible] = useState<boolean>(false);
   const [copiedShareLink, setCopiedShareLink] = useState<boolean>(false);
+  const [quickMenuVisible, setQuickMenuVisible] = useState<boolean>(false);
 
   useEffect(() => {
     if (id) {
@@ -160,6 +173,13 @@ export default function ProductDetailScreen() {
         .then((recents) => setRecentProducts(recents))
         .catch(() => {});
 
+      // Tải cấu hình Flash Sale 12.12 song song để áp đúng giá sale ngay khi mở trang sản phẩm
+      fetchFlashSaleSettings()
+        .then((fsCfg) => {
+          if (fsCfg) setFlashSaleSettings(fsCfg);
+        })
+        .catch(() => {});
+
       // Tải voucher khả dụng
       getActiveCoupons(user?.uid)
         .then((coupons) => {
@@ -169,43 +189,66 @@ export default function ProductDetailScreen() {
     }
   }, [id, variantParam, user?.uid]);
 
-  // Danh sách hình ảnh chuẩn Web (js/product-detail-v2.js):
-  // Gộp đầy đủ imageUrl + additionalImages + images + ảnh các biến thể
-  const baseImages = (() => {
+  // Chuẩn hóa đường dẫn ảnh (bỏ query token) để lọc trùng 100% khi ảnh biến thể chọn lại từ ảnh gốc
+  const normalizeImageKey = (url?: string): string => {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    try {
+      return decodeURIComponent(trimmed.split('?')[0].split('#')[0]).toLowerCase();
+    } catch {
+      return trimmed.split('?')[0].toLowerCase();
+    }
+  };
+
+  // Danh sách hình ảnh gốc của sản phẩm (imageUrl + additionalImages + images) — giữ thứ tự ổn định, không nhân bản ảnh biến thể
+  const images = (() => {
     if (!product) return [];
-    const list = [
-      product.imageUrl,
-      ...(Array.isArray(product.additionalImages) ? product.additionalImages : []),
-      ...(Array.isArray(product.images) ? product.images : []),
-    ].filter((u): u is string => typeof u === 'string' && u.trim().length > 0);
-    const unique = Array.from(new Set(list));
-    return unique.length > 0
-      ? unique
+    const seen = new Set<string>();
+    const result: string[] = [];
+
+    const pushUnique = (u?: string) => {
+      if (typeof u !== 'string' || u.trim().length === 0) return;
+      const key = normalizeImageKey(u);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      result.push(u.trim());
+    };
+
+    pushUnique(product.imageUrl);
+    if (Array.isArray(product.additionalImages)) product.additionalImages.forEach(pushUnique);
+    if (Array.isArray(product.images)) product.images.forEach(pushUnique);
+
+    // Chỉ lấy ảnh từ biến thể khi sản phẩm hoàn toàn chưa có ảnh gốc nào
+    if (result.length === 0) {
+      const collectVariantImages = (variants?: ProductVariant[]) => {
+        if (!Array.isArray(variants)) return;
+        variants.forEach((v) => pushUnique(v.imageUrl || v.thumbUrl));
+      };
+      collectVariantImages(product.colorVariants);
+      collectVariantImages(product.patternVariants);
+      collectVariantImages(product.comboVariants);
+    }
+
+    return result.length > 0
+      ? result
       : ['https://images.unsplash.com/photo-1612196808214-b8e1d6145a8c?q=80&w=800&auto=format&fit=crop'];
   })();
 
-  const variantImg = selectedVariant?.imageUrl || selectedVariant?.thumbUrl;
-  const allImages = variantImg ? [variantImg] : [];
-  baseImages.forEach((img) => {
-    if (!allImages.includes(img)) allImages.push(img);
-  });
-
-  const collectImages = (variants?: ProductVariant[]) => {
-    if (!variants) return;
-    variants.forEach((v) => {
-      const vImg = v.imageUrl || v.thumbUrl;
-      if (vImg && !allImages.includes(vImg)) {
-        allImages.push(vImg);
-      }
-    });
-  };
-  if (product) {
-    collectImages(product.colorVariants);
-    collectImages(product.patternVariants);
-    collectImages(product.comboVariants);
-  }
-
-  const images = allImages;
+  // Khi selectedVariant thay đổi (mở từ link biến thể hoặc chọn trong modal), cuộn ảnh lớn tới đúng ảnh biến thể đó
+  useEffect(() => {
+    const vImg = selectedVariant?.imageUrl || selectedVariant?.thumbUrl;
+    if (!vImg || images.length <= 1) return;
+    const targetKey = normalizeImageKey(vImg);
+    const matchIdx = images.findIndex((u) => normalizeImageKey(u) === targetKey);
+    if (matchIdx >= 0 && matchIdx !== activeImageIndex) {
+      setActiveImageIndex(matchIdx);
+      scrollViewRef.current?.scrollTo({ x: matchIdx * width, animated: true });
+      thumbnailScrollRef.current?.scrollTo({
+        x: Math.max(0, matchIdx * 76 - width / 2 + 38),
+        animated: true,
+      });
+    }
+  }, [selectedVariant?.name, selectedVariant?.imageUrl, selectedVariant?.thumbUrl]);
 
   // Tự động lướt slider và cuộn hàng ảnh nhỏ theo ảnh đang hiện
   useEffect(() => {
@@ -300,9 +343,61 @@ export default function ProductDetailScreen() {
   ];
   const hasVariants = allVariants.length > 0;
 
-  // Tính giá hiệu lực trang chính
+  const variantGroups: {
+    key: 'color' | 'pattern' | 'combo';
+    title: string;
+    items: ProductVariant[];
+  }[] = [];
+  if (product.colorVariants && product.colorVariants.length > 0) {
+    variantGroups.push({
+      key: 'color',
+      title: t('colorLabel').replace(':', ''),
+      items: product.colorVariants.map((v) => ({ ...v, type: 'color' as const })),
+    });
+  }
+  if (product.patternVariants && product.patternVariants.length > 0) {
+    variantGroups.push({
+      key: 'pattern',
+      title: t('patternLabel').replace(':', ''),
+      items: product.patternVariants.map((v) => ({ ...v, type: 'pattern' as const })),
+    });
+  }
+  if (product.comboVariants && product.comboVariants.length > 0) {
+    variantGroups.push({
+      key: 'combo',
+      title: t('comboLabel') || 'Combo',
+      items: product.comboVariants.map((v) => ({ ...v, type: 'combo' as const })),
+    });
+  }
+  const isCompactScreen = windowHeight < 720;
+  const modalSheetMaxHeight = Math.round(windowHeight * 0.78);
+  const modalScrollMaxHeight = Math.max(200, Math.min(370, Math.round(windowHeight * 0.42)));
+  const largeVariantCardWidth = isCompactScreen
+    ? Math.min(98, Math.max(86, Math.round((width - 56) / 3.35)))
+    : Math.min(116, Math.max(100, Math.round((width - 52) / 3.05)));
+
+  // Kiểm tra giá Flash Sale 12.12 đang diễn ra cho sản phẩm hiện tại
+  const flashSaleStatus = getFlashSaleStatus(flashSaleSettings);
+  const activeFlashSale = getProductFlashSaleInfo(
+    product,
+    flashSaleSettings,
+    flashSaleStatus,
+    selectedVariant ? { type: selectedVariant.type, name: selectedVariant.name } : null
+  );
+  const activeFlashSalePrice =
+    activeFlashSale &&
+    activeFlashSale.isRunning &&
+    !activeFlashSale.isSoldOut &&
+    activeFlashSale.salePrice > 0
+      ? activeFlashSale.salePrice
+      : 0;
+
+  // Tính giá hiệu lực trang chính (ưu tiên giá Flash Sale 12.12 đang diễn ra)
   const getVariantEffectivePrice = (v?: ProductVariant, p?: Product) => {
     if (!p) return 0;
+    if (activeFlashSalePrice > 0) {
+      return activeFlashSalePrice;
+    }
     const basePrice = (v?.price && v.price > 0) ? v.price : p.price;
     if (v?.salePrice && v.salePrice > 0) {
       return v.salePrice;
@@ -331,9 +426,9 @@ export default function ProductDetailScreen() {
     : (Number(product.stock) || 0);
   const isOutOfStock = checkOutOfStock(product, selectedVariant);
 
-  // Chiết khấu thành viên
-  const hasMemberDiscount = Boolean(memberTier && memberTier.discount > 0 && currentPrice > 0);
-  const memberDiscountPercent = hasMemberDiscount ? memberTier.discount : 0;
+  // Chiết khấu thành viên theo Danh mục cha của sản phẩm (0.5% -> 5%)
+  const memberDiscountPercent = currentPrice > 0 ? getCategoryDiscountPercent(memberTier, product as any) : 0;
+  const hasMemberDiscount = Boolean(memberTier && memberDiscountPercent > 0 && currentPrice > 0);
   const memberPrice = hasMemberDiscount
     ? Math.round(currentPrice * (1 - memberDiscountPercent / 100))
     : currentPrice;
@@ -357,6 +452,24 @@ export default function ProductDetailScreen() {
     product.imageUrl ||
     (product.images && product.images[0]) ||
     'https://images.unsplash.com/photo-1612196808214-b8e1d6145a8c?q=80&w=800&auto=format&fit=crop';
+
+  const modalOriginalPrice =
+    activeModalVariant?.price && activeModalVariant.price > 0 ? activeModalVariant.price : product.price;
+  const modalUnitPrice = hasMemberDiscount ? modalMemberPrice : modalEffectivePrice;
+  const modalTotalPrice = isModalOutOfStock ? 0 : modalUnitPrice * modalQuantity;
+
+  const handleSelectModalVariant = (v: ProductVariant, nextQty?: number) => {
+    Haptics.selectionAsync().catch(() => {});
+    const vStock = v.stock !== undefined && v.stock !== null ? Number(v.stock) : Number(product.stock) || 0;
+    setModalVariant(v);
+    if (vStock <= 0) {
+      setModalQuantity(1);
+    } else if (typeof nextQty === 'number') {
+      setModalQuantity(Math.max(1, Math.min(vStock, nextQty)));
+    } else {
+      setModalQuantity((prev) => Math.max(1, Math.min(vStock, prev || 1)));
+    }
+  };
 
   // Kích hoạt animation bay vào giỏ hàng ở header
   const triggerFlyToHeaderCart = (imageUrl: string) => {
@@ -404,7 +517,11 @@ export default function ProductDetailScreen() {
       dialog.alert(t('notification'), t('outOfStockAlert'));
       return;
     }
-    addToCart(prod, qty, variant);
+    const prodWithFlashSale =
+      activeFlashSalePrice > 0
+        ? ({ ...prod, salePrice: activeFlashSalePrice, _flashSalePrice: activeFlashSalePrice } as Product)
+        : prod;
+    addToCart(prodWithFlashSale, qty, variant);
 
     // Bắn animation hình ảnh bay lên icon giỏ hàng ở Header
     const flyImg = variant?.imageUrl || variant?.thumbUrl || prod.imageUrl || (prod.images && prod.images[0]) || '';
@@ -416,7 +533,11 @@ export default function ProductDetailScreen() {
       dialog.alert(t('notification'), t('outOfStockAlert'));
       return;
     }
-    addToCart(prod, qty, variant);
+    const prodWithFlashSale =
+      activeFlashSalePrice > 0
+        ? ({ ...prod, salePrice: activeFlashSalePrice, _flashSalePrice: activeFlashSalePrice } as Product)
+        : prod;
+    addToCart(prodWithFlashSale, qty, variant);
     router.push('/checkout');
   };
 
@@ -531,30 +652,34 @@ export default function ProductDetailScreen() {
           </Stack.Toolbar>
           <Stack.Toolbar placement="right">
             <Stack.Toolbar.Button
-              separateBackground
-              icon="square.and.arrow.up"
-              accessibilityLabel="Chia sẻ sản phẩm"
-              onPress={handleShareProduct}
+              icon="magnifyingglass"
+              accessibilityLabel={t('quickMenuSearch')}
+              onPress={() => router.push('/search')}
             />
             <Stack.Toolbar.Button
-              separateBackground
-              icon={favorite ? 'heart.fill' : 'heart'}
-              tintColor={favorite ? Colors.badgeSale : undefined}
-              accessibilityLabel="Yêu thích"
-              onPress={() => toggleFavorite(product.id)}
-            />
-            <Stack.Toolbar.Button
-              separateBackground
-              accessibilityLabel="Giỏ hàng"
+              accessibilityLabel={t('quickMenuCart')}
               onPress={() => router.push('/cart')}
             >
-              <Stack.Toolbar.Icon sf="bag" />
+              <Stack.Toolbar.Icon sf="cart" />
               {cartCount > 0 && (
                 <Stack.Toolbar.Badge>
                   {cartCount > 99 ? '99+' : String(cartCount)}
                 </Stack.Toolbar.Badge>
               )}
             </Stack.Toolbar.Button>
+            <Stack.Toolbar.Button
+              icon="square.and.arrow.up"
+              accessibilityLabel="Chia sẻ sản phẩm"
+              onPress={handleShareProduct}
+            />
+            <Stack.Toolbar.Button
+              icon="ellipsis"
+              accessibilityLabel={t('quickAccessTitle')}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                setQuickMenuVisible(true);
+              }}
+            />
           </Stack.Toolbar>
           <FadingHeaderBackdrop height={insets.top + 56 + 24} />
         </>
@@ -587,34 +712,16 @@ export default function ProductDetailScreen() {
               />
             </BlurButton>
 
-            <LiquidGlassContainerView spacing={20} style={styles.headerRightGroup} pointerEvents="box-none">
+            <LiquidGlassContainerView spacing={8} style={styles.headerRightGroup} pointerEvents="box-none">
               <BlurButton
-                onPress={handleShareProduct}
-                accessibilityLabel="Chia sẻ sản phẩm"
+                onPress={() => router.push('/search')}
+                accessibilityLabel={t('quickMenuSearch')}
               >
                 <SymbolView
-                  name="square.and.arrow.up"
-                  size={20}
+                  name="magnifyingglass"
+                  size={19}
                   tintColor={Colors.textPrimary}
-                  fallback={<Ionicons name="share-social-outline" size={21} color={Colors.textPrimary} />}
-                />
-              </BlurButton>
-
-              <BlurButton
-                onPress={() => toggleFavorite(product.id)}
-                accessibilityLabel="Yêu thích"
-              >
-                <SymbolView
-                  name={favorite ? 'heart.fill' : 'heart'}
-                  size={20}
-                  tintColor={favorite ? Colors.badgeSale : Colors.textPrimary}
-                  fallback={
-                    <Ionicons
-                      name={favorite ? 'heart' : 'heart-outline'}
-                      size={21}
-                      color={favorite ? Colors.badgeSale : Colors.textPrimary}
-                    />
-                  }
+                  fallback={<Ionicons name="search-outline" size={20} color={Colors.textPrimary} />}
                 />
               </BlurButton>
 
@@ -622,13 +729,13 @@ export default function ProductDetailScreen() {
                 <RNAnimated.View style={{ transform: [{ scale: headerCartScale }] }}>
                   <BlurButton
                     onPress={() => router.push('/cart')}
-                    accessibilityLabel="Giỏ hàng"
+                    accessibilityLabel={t('quickMenuCart')}
                   >
                     <SymbolView
-                      name="bag"
-                      size={20}
+                      name="cart"
+                      size={19}
                       tintColor={Colors.textPrimary}
-                      fallback={<Ionicons name="bag-handle-outline" size={21} color={Colors.textPrimary} />}
+                      fallback={<Ionicons name="cart-outline" size={21} color={Colors.textPrimary} />}
                     />
                     {cartCount > 0 && (
                       <View style={styles.cartBadge} pointerEvents="none">
@@ -638,6 +745,33 @@ export default function ProductDetailScreen() {
                   </BlurButton>
                 </RNAnimated.View>
               </View>
+
+              <BlurButton
+                onPress={handleShareProduct}
+                accessibilityLabel="Chia sẻ sản phẩm"
+              >
+                <SymbolView
+                  name="square.and.arrow.up"
+                  size={19}
+                  tintColor={Colors.textPrimary}
+                  fallback={<Ionicons name="share-social-outline" size={20} color={Colors.textPrimary} />}
+                />
+              </BlurButton>
+
+              <BlurButton
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                  setQuickMenuVisible(true);
+                }}
+                accessibilityLabel={t('quickAccessTitle')}
+              >
+                <SymbolView
+                  name="ellipsis"
+                  size={19}
+                  tintColor={Colors.textPrimary}
+                  fallback={<Ionicons name="ellipsis-horizontal" size={20} color={Colors.textPrimary} />}
+                />
+              </BlurButton>
             </LiquidGlassContainerView>
           </View>
         </>
@@ -649,7 +783,7 @@ export default function ProductDetailScreen() {
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: insets.top,
+            paddingTop: insets.top + (Platform.OS === 'android' ? 16 : 0),
             paddingBottom: Math.max(insets.bottom, 16) + 96,
           },
         ]}
@@ -705,12 +839,23 @@ export default function ProductDetailScreen() {
                   entering={ZoomIn.delay(200 + index * 40).springify()}
                   style={[styles.thumbnailWrap, activeImageIndex === index && styles.thumbnailActive]}
                   onPress={() => {
+                    isAutoPlayPaused.current = true;
                     setActiveImageIndex(index);
                     scrollViewRef.current?.scrollTo({ x: index * width, animated: true });
                     thumbnailScrollRef.current?.scrollTo({
                       x: Math.max(0, index * 76 - width / 2 + 38),
                       animated: true,
                     });
+                    // Nếu ảnh thumbnail trùng với ảnh của 1 biến thể -> chọn nhanh luôn biến thể đó
+                    const tappedKey = normalizeImageKey(imgUri);
+                    const matchedVariant = allVariants.find(
+                      (v) => normalizeImageKey(v.imageUrl || v.thumbUrl) === tappedKey
+                    );
+                    if (matchedVariant) {
+                      Haptics.selectionAsync().catch(() => {});
+                      setSelectedVariant(matchedVariant);
+                      setModalVariant(matchedVariant);
+                    }
                   }}
                   activeOpacity={0.8}
                 >
@@ -1157,16 +1302,30 @@ export default function ProductDetailScreen() {
       >
         <View style={styles.bottomBarContent}>
           <TouchableOpacity
+            style={[
+              styles.favoriteBottomBtn,
+              favorite && styles.favoriteBottomBtnActive,
+            ]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              toggleFavorite(product.id);
+            }}
+            activeOpacity={0.82}
+            accessibilityLabel={t('quickMenuFavorites')}
+          >
+            <Ionicons
+              name={favorite ? 'heart' : 'heart-outline'}
+              size={22}
+              color={favorite ? Colors.badgeSale : (isDark ? '#E8CCB2' : '#9C7156')}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[styles.addToCartBtn, isOutOfStock && styles.btnDisabled]}
             onPress={() => handleOpenActionModal('cart')}
             disabled={isOutOfStock}
             activeOpacity={0.84}
           >
-            <Ionicons
-              name="bag-add-outline"
-              size={20}
-              color={isOutOfStock ? (isDark ? '#6E665D' : '#A8A096') : (isDark ? '#E8CCB2' : '#9C7156')}
-            />
             <Text
               style={[styles.addToCartText, isOutOfStock && { color: isDark ? '#6E665D' : '#A8A096' }]}
               numberOfLines={1}
@@ -1191,7 +1350,6 @@ export default function ProductDetailScreen() {
             >
               {isOutOfStock ? t('outOfStock') : t('buyNowAction')}
             </Text>
-            {!isOutOfStock && <Ionicons name="arrow-forward" size={16} color="#FFFFFF" style={{ marginLeft: 4 }} />}
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -1199,42 +1357,68 @@ export default function ProductDetailScreen() {
       {/* ── MODAL CHỌN BIẾN THỂ TRƯỚC KHI THÊM GIỎ HOẶC MUA NGAY (ANIMATED BOTTOM SHEET MODAL UX) ── */}
       <AnimatedBottomSheetModal
         visible={variantModalVisible}
-        onClose={() => setVariantModalVisible(false)}
+        onClose={() => {
+          setPreviewVariantImage(null);
+          setVariantModalVisible(false);
+        }}
         showHandle={true}
-        contentStyle={styles.modalSheet}
+        contentStyle={[styles.modalSheet, { maxHeight: modalSheetMaxHeight }]}
       >
         <View style={{ paddingBottom: 6 }}>
           {/* Header Modal */}
           <View style={styles.modalHeader}>
             <View style={styles.modalProductInfo}>
-              <Image
-                source={{ uri: modalVariantImage }}
-                style={styles.modalThumbnail}
-                contentFit="cover"
-              />
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.modalThumbWrap}
+                onPress={() =>
+                  setPreviewVariantImage({
+                    uri: modalVariantImage,
+                    name: activeModalVariant?.name || product.name,
+                    price: modalUnitPrice,
+                  })
+                }
+              >
+                <Image
+                  source={{ uri: modalVariantImage }}
+                  style={styles.modalThumbnail}
+                  contentFit="cover"
+                />
+                <View style={styles.modalThumbZoomBadge}>
+                  <Ionicons name="resize-outline" size={12} color="#FFFFFF" />
+                </View>
+              </TouchableOpacity>
               <View style={styles.modalMetaWrap}>
-                {hasMemberDiscount ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-                    <Text style={styles.modalPriceText}>{formatCurrency(modalMemberPrice)}</Text>
-                    <Text style={[styles.strikePrice, { fontSize: 13 }]}>{formatCurrency(modalEffectivePrice)}</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.modalPriceText}>{formatCurrency(modalEffectivePrice)}</Text>
-                )}
-                <Text style={styles.modalSelectedVariantText}>
+                <View style={styles.modalPriceRow}>
+                  <Text style={styles.modalPriceText} numberOfLines={1} adjustsFontSizeToFit>
+                    {formatCurrency(modalUnitPrice)}
+                  </Text>
+                  {hasMemberDiscount ? (
+                    <Text style={[styles.strikePrice, { fontSize: 12.5 }]} numberOfLines={1}>
+                      {formatCurrency(modalEffectivePrice)}
+                    </Text>
+                  ) : modalEffectivePrice < modalOriginalPrice ? (
+                    <Text style={[styles.strikePrice, { fontSize: 12.5 }]} numberOfLines={1}>
+                      {formatCurrency(modalOriginalPrice)}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text style={styles.modalSelectedVariantText} numberOfLines={1}>
                   {t('variantLabel')}{' '}
                   <Text style={{ color: '#9C7156', fontWeight: '700' }}>
                     {activeModalVariant?.name || t('modalDefaultVariant')}
                   </Text>
                 </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                  <Text style={[styles.modalStockText, isModalOutOfStock && { color: '#DC2626' }]}>
-                    {isModalOutOfStock ? t('outOfStock') : `${t('modalStockLabel')} ${modalStock}`}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
+                  <Text style={[styles.modalStockText, isModalOutOfStock && { color: '#DC2626', fontWeight: '600' }]}>
+                    {isModalOutOfStock ? t('outOfStock') : `${t('modalInventoryLabel')} ${modalStock}`}
                   </Text>
                   {modalSold > 0 ? (
                     <>
-                      <Text style={{ color: '#D4CECA' }}>|</Text>
-                      <Text style={styles.modalSoldText}>{t('soldCount')} {modalSold}</Text>
+                      <Text style={{ color: isDark ? '#3A3A3A' : '#D4CECA' }}>·</Text>
+                      <Text style={styles.modalSoldText}>
+                        {t('soldCount')} {modalSold}
+                      </Text>
                     </>
                   ) : null}
                 </View>
@@ -1242,206 +1426,623 @@ export default function ProductDetailScreen() {
             </View>
             <TouchableOpacity
               style={styles.modalCloseBtn}
-              onPress={() => setVariantModalVisible(false)}
+              onPress={() => {
+                setPreviewVariantImage(null);
+                setVariantModalVisible(false);
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Ionicons name="close" size={20} color="#2B2928" />
+              <Ionicons name="close" size={20} color={Colors.textPrimary} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
-            {/* Danh sách biến thể màu sắc */}
-            {product.colorVariants && product.colorVariants.length > 0 && (
-              <View style={styles.modalSection}>
-                <Text style={styles.modalSectionTitle}>{t('colorLabel').replace(':', '')}</Text>
-                <View style={styles.modalVariantsGrid}>
-                  {product.colorVariants.map((v, i) => {
-                    const isSelected = activeModalVariant?.name === v.name;
-                    const isVOutOfStock = checkOutOfStock(product, v);
-                    return (
-                      <TouchableOpacity
-                        key={i}
-                        style={[
-                          styles.modalVariantCard,
-                          isSelected && styles.modalVariantCardSelected,
-                          isVOutOfStock && styles.modalVariantCardDisabled,
-                        ]}
-                        onPress={() => setModalVariant({ ...v, type: 'color' })}
-                      >
-                        {Boolean(v.imageUrl || v.thumbUrl) ? (
-                          <Image
-                            source={{ uri: v.imageUrl || v.thumbUrl }}
-                            style={styles.modalVariantImg}
-                            contentFit="cover"
-                          />
-                        ) : (
-                          <View style={[styles.modalColorDot, { backgroundColor: v.hex || '#E8CCB2' }]} />
-                        )}
-                        <Text
-                          style={[
-                            styles.modalVariantName,
-                            isSelected && styles.modalVariantNameSelected,
-                            isVOutOfStock && { color: '#9E968D' },
-                          ]}
-                          numberOfLines={1}
+          <ScrollView style={{ maxHeight: modalScrollMaxHeight }} showsVerticalScrollIndicator={false}>
+            {variantGroups.map((group, groupIdx) => {
+              const splitTwoRows = group.items.length >= 4;
+              const halfCount = Math.ceil(group.items.length / 2);
+              const topRowItems = splitTwoRows ? group.items.slice(0, halfCount) : group.items;
+              const bottomRowItems = splitTwoRows ? group.items.slice(halfCount) : [];
+
+              const renderLargeVariantCard = (v: ProductVariant, cardKey: string) => {
+                const isSelected = activeModalVariant?.name === v.name && activeModalVariant?.type === v.type;
+                const isVOutOfStock = checkOutOfStock(product, v);
+                const vImg = v.imageUrl || v.thumbUrl;
+                const vFsInfo = getProductFlashSaleInfo(
+                  product,
+                  flashSaleSettings,
+                  flashSaleStatus,
+                  { type: v.type, name: v.name }
+                );
+                const isVFsActive = Boolean(vFsInfo && vFsInfo.isRunning && !vFsInfo.isSoldOut);
+                const vBase = v.price && v.price > 0 ? v.price : product.price;
+                const vPrice =
+                  isVFsActive && vFsInfo!.salePrice > 0
+                    ? vFsInfo!.salePrice
+                    : getVariantEffectivePrice(v, product);
+                let vSaleTag = '';
+                if (isVFsActive) {
+                  if (vFsInfo!.isB2G1) vSaleTag = '2+1';
+                  else if (vFsInfo!.isBogo) vSaleTag = '1+1';
+                  else if (vFsInfo!.salePrice > 0 && vBase > vFsInfo!.salePrice) {
+                    vSaleTag = `-${Math.max(1, Math.round(((vBase - vFsInfo!.salePrice) / vBase) * 100))}%`;
+                  } else {
+                    vSaleTag = 'Sale';
+                  }
+                } else if (v.salePrice && v.salePrice > 0 && vBase > v.salePrice) {
+                  vSaleTag = `-${Math.max(1, Math.round(((vBase - v.salePrice) / vBase) * 100))}%`;
+                } else if (v.sale && v.sale > 0) {
+                  vSaleTag = `-${v.sale}%`;
+                }
+                const showPriceBadge = vPrice !== product.price && vPrice > 0;
+                return (
+                  <TouchableOpacity
+                    key={cardKey}
+                    style={[
+                      styles.modalLargeCard,
+                      { width: largeVariantCardWidth },
+                      isSelected && styles.modalLargeCardSelected,
+                      isVOutOfStock && styles.modalVariantCardDisabled,
+                    ]}
+                    activeOpacity={0.88}
+                    onPress={() => handleSelectModalVariant(v)}
+                  >
+                    <View
+                      style={[
+                        styles.modalLargeImgWrap,
+                        { width: largeVariantCardWidth, height: largeVariantCardWidth },
+                      ]}
+                    >
+                      {vImg ? (
+                        <Image
+                          source={{ uri: vImg }}
+                          style={styles.modalLargeImg}
+                          contentFit="cover"
+                        />
+                      ) : (
+                        <View style={styles.modalLargeFallback}>
+                          {group.key === 'color' ? (
+                            <View
+                              style={[
+                                styles.modalLargeColorDot,
+                                { backgroundColor: v.hex || '#E8CCB2' },
+                              ]}
+                            />
+                          ) : (
+                            <Ionicons
+                              name={group.key === 'combo' ? 'gift-outline' : 'color-palette-outline'}
+                              size={30}
+                              color="#9C7156"
+                            />
+                          )}
+                        </View>
+                      )}
+
+                      {/* Tag ưu đãi Sale / 1+1 / 2+1 góc trên trái */}
+                      {vSaleTag ? (
+                        <View
+                          style={{
+                            position: 'absolute',
+                            top: 5,
+                            left: 5,
+                            backgroundColor: '#9C7156',
+                            paddingHorizontal: 6,
+                            paddingVertical: 2,
+                            borderRadius: 999,
+                            zIndex: 5,
+                          }}
                         >
-                          {v.name}
-                        </Text>
-                        {isVOutOfStock ? (
+                          <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800', letterSpacing: 0.2 }}>
+                            {vSaleTag}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {/* Nút phóng to ảnh biến thể */}
+                      {vImg ? (
+                        <TouchableOpacity
+                          style={styles.modalCardZoomBtn}
+                          activeOpacity={0.8}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          onPress={() =>
+                            setPreviewVariantImage({
+                              uri: vImg,
+                              name: v.name,
+                              price: vPrice,
+                            })
+                          }
+                        >
+                          <Ionicons name="resize-outline" size={12} color="#FFFFFF" />
+                        </TouchableOpacity>
+                      ) : null}
+
+                      {/* Badge đang chọn */}
+                      {isSelected && !isVOutOfStock ? (
+                        <View style={styles.modalCardCheckBadge}>
+                          <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                        </View>
+                      ) : null}
+
+                      {/* Badge giá riêng nếu biến thể khác giá gốc */}
+                      {showPriceBadge && !isVOutOfStock ? (
+                        <View style={styles.modalCardPricePill}>
+                          <Text style={styles.modalCardPricePillText} numberOfLines={1}>
+                            {formatCurrency(vPrice)}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {/* Lớp phủ hết hàng */}
+                      {isVOutOfStock ? (
+                        <View style={styles.modalLargeOosOverlay}>
                           <View style={styles.modalOutOfStockTag}>
                             <Text style={styles.modalOutOfStockTagText}>{t('outOfStock')}</Text>
                           </View>
-                        ) : null}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
+                        </View>
+                      ) : null}
+                    </View>
 
-            {/* Danh sách biến thể họa tiết */}
-            {product.patternVariants && product.patternVariants.length > 0 && (
-              <View style={styles.modalSection}>
-                <Text style={styles.modalSectionTitle}>{t('patternLabel').replace(':', '')}</Text>
-                <View style={styles.modalVariantsGrid}>
-                  {product.patternVariants.map((v, i) => {
-                    const isSelected = activeModalVariant?.name === v.name;
-                    const isVOutOfStock = checkOutOfStock(product, v);
-                    return (
-                      <TouchableOpacity
-                        key={i}
+                    {/* Thanh tên biến thể phía dưới (nổi bật màu nâu gốm khi được chọn) */}
+                    <View
+                      style={[
+                        styles.modalLargeLabelBar,
+                        isSelected && styles.modalLargeLabelBarSelected,
+                      ]}
+                    >
+                      <Text
                         style={[
-                          styles.modalVariantCard,
-                          isSelected && styles.modalVariantCardSelected,
-                          isVOutOfStock && styles.modalVariantCardDisabled,
+                          styles.modalLargeLabelText,
+                          isSelected && styles.modalLargeLabelTextSelected,
+                          isVOutOfStock && !isSelected && { color: Colors.textMuted },
                         ]}
-                        onPress={() => setModalVariant({ ...v, type: 'pattern' })}
+                        numberOfLines={1}
                       >
-                        {Boolean(v.imageUrl || v.thumbUrl) ? (
-                          <Image
-                            source={{ uri: v.imageUrl || v.thumbUrl }}
-                            style={styles.modalVariantImg}
-                            contentFit="cover"
-                          />
-                        ) : (
-                          <Ionicons name="color-palette-outline" size={24} color="#9C7156" />
-                        )}
-                        <Text
+                        {v.name}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              };
+
+              return (
+              <View key={group.key} style={styles.modalSection}>
+                {/* Hàng tiêu đề nhóm biến thể + nút chuyển đổi Hình ảnh lớn / Danh sách */}
+                <View style={styles.modalSectionHeaderRow}>
+                  <View style={styles.modalSectionTitleWrap}>
+                    <Text style={styles.modalSectionTitle} numberOfLines={1}>
+                      {group.title}
+                    </Text>
+                    <Text style={styles.modalSectionCount}>({group.items.length})</Text>
+                  </View>
+
+                  {groupIdx === 0 && (
+                    <TouchableOpacity
+                      style={styles.viewModeToggleBtn}
+                      activeOpacity={0.78}
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        setVariantViewMode((prev) => (prev === 'large' ? 'list' : 'large'));
+                      }}
+                    >
+                      <Ionicons
+                        name={variantViewMode === 'large' ? 'list-outline' : 'grid-outline'}
+                        size={14}
+                        color={Colors.textPrimary}
+                      />
+                      <Text style={styles.viewModeToggleText}>
+                        {variantViewMode === 'large' ? t('variantViewList') : t('variantViewLarge')}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {variantViewMode === 'large' ? (
+                  /* ── CHẾ ĐỘ ẢNH LỚN LƯỚT NGANG 2 HÀNG (MẶC ĐỊNH) ── */
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    decelerationRate="fast"
+                    contentContainerStyle={styles.modalLargeCarouselContent}
+                  >
+                    <View style={styles.modalLargeTwoRowsWrap}>
+                      <View style={styles.modalLargeRow}>
+                        {topRowItems.map((v, i) => renderLargeVariantCard(v, `${group.key}-r1-${i}`))}
+                      </View>
+                      {bottomRowItems.length > 0 ? (
+                        <View style={styles.modalLargeRow}>
+                          {bottomRowItems.map((v, i) => renderLargeVariantCard(v, `${group.key}-r2-${i}`))}
+                        </View>
+                      ) : null}
+                    </View>
+                  </ScrollView>
+                ) : (
+                  /* ── CHẾ ĐỘ DANH SÁCH DỌC (KÈM TỒN KHO & BỘ ĐẾM SỐ LƯỢNG TRỰC TIẾP) ── */
+                  <View style={styles.modalListWrap}>
+                    {group.items.map((v, i) => {
+                      const isSelected = activeModalVariant?.name === v.name && activeModalVariant?.type === v.type;
+                      const isVOutOfStock = checkOutOfStock(product, v);
+                      const vImg = v.imageUrl || v.thumbUrl;
+                      const vStock =
+                        v.stock !== undefined && v.stock !== null ? Number(v.stock) : Number(product.stock) || 0;
+                      const vPrice = getVariantEffectivePrice(v, product);
+                      const rowQty = isSelected && !isVOutOfStock ? modalQuantity : 0;
+
+                      return (
+                        <TouchableOpacity
+                          key={`${group.key}-list-${i}`}
                           style={[
-                            styles.modalVariantName,
-                            isSelected && styles.modalVariantNameSelected,
-                            isVOutOfStock && { color: '#9E968D' },
+                            styles.modalListRow,
+                            isSelected && styles.modalListRowSelected,
+                            isVOutOfStock && styles.modalVariantCardDisabled,
                           ]}
-                          numberOfLines={1}
+                          activeOpacity={0.85}
+                          onPress={() => handleSelectModalVariant(v, isSelected ? modalQuantity : 1)}
                         >
-                          {v.name}
-                        </Text>
-                        {isVOutOfStock ? (
-                          <View style={styles.modalOutOfStockTag}>
-                            <Text style={styles.modalOutOfStockTagText}>{t('outOfStock')}</Text>
+                          {/* Ảnh thumbnail nhỏ có thể phóng to */}
+                          <TouchableOpacity
+                            activeOpacity={0.85}
+                            disabled={!vImg}
+                            style={styles.modalListThumbWrap}
+                            onPress={() => {
+                              if (vImg) {
+                                setPreviewVariantImage({ uri: vImg, name: v.name, price: vPrice });
+                              }
+                            }}
+                          >
+                            {vImg ? (
+                              <>
+                                <Image
+                                  source={{ uri: vImg }}
+                                  style={styles.modalListThumb}
+                                  contentFit="cover"
+                                />
+                                <View style={styles.modalListZoomBadge}>
+                                  <Ionicons name="resize-outline" size={10} color="#FFFFFF" />
+                                </View>
+                              </>
+                            ) : group.key === 'color' ? (
+                              <View style={[styles.modalColorDot, { backgroundColor: v.hex || '#E8CCB2' }]} />
+                            ) : (
+                              <Ionicons
+                                name={group.key === 'combo' ? 'gift-outline' : 'color-palette-outline'}
+                                size={22}
+                                color="#9C7156"
+                              />
+                            )}
+                          </TouchableOpacity>
+
+                          {/* Tên biến thể + tồn kho + giá */}
+                          <View style={styles.modalListInfo}>
+                            <Text
+                              style={[
+                                styles.modalListName,
+                                isSelected && styles.modalVariantNameSelected,
+                                isVOutOfStock && { color: Colors.textMuted },
+                              ]}
+                              numberOfLines={2}
+                            >
+                              {v.name}
+                            </Text>
+                            <View style={styles.modalListMetaRow}>
+                              <Text
+                                style={[
+                                  styles.modalListStockText,
+                                  isVOutOfStock && { color: '#DC2626', fontWeight: '600' },
+                                ]}
+                              >
+                                {isVOutOfStock ? t('outOfStock') : `${t('modalInventoryLabel')} ${vStock}`}
+                              </Text>
+                              <Text style={styles.modalListDot}>·</Text>
+                              <Text style={styles.modalListPriceText}>{formatCurrency(vPrice)}</Text>
+                            </View>
                           </View>
-                        ) : null}
-                      </TouchableOpacity>
-                    );
-                  })}
+
+                          {/* Bộ tăng giảm số lượng trực tiếp trên từng dòng */}
+                          {isVOutOfStock ? (
+                            <View style={styles.modalOutOfStockTag}>
+                              <Text style={styles.modalOutOfStockTagText}>{t('outOfStock')}</Text>
+                            </View>
+                          ) : (
+                            <View style={styles.modalListStepper}>
+                              <TouchableOpacity
+                                style={[
+                                  styles.modalListStepBtn,
+                                  (!isSelected || modalQuantity <= 1) && styles.modalListStepBtnDisabled,
+                                ]}
+                                onPress={() => {
+                                  if (isSelected && modalQuantity > 1) {
+                                    Haptics.selectionAsync().catch(() => {});
+                                    setModalQuantity((q) => Math.max(1, q - 1));
+                                  }
+                                }}
+                                disabled={!isSelected || modalQuantity <= 1}
+                              >
+                                <Ionicons
+                                  name="remove"
+                                  size={14}
+                                  color={!isSelected || modalQuantity <= 1 ? Colors.textMuted : Colors.textPrimary}
+                                />
+                              </TouchableOpacity>
+
+                              <Text
+                                style={[
+                                  styles.modalListQtyText,
+                                  rowQty > 0 && { color: '#9C7156', fontWeight: '700' },
+                                ]}
+                              >
+                                {rowQty}
+                              </Text>
+
+                              <TouchableOpacity
+                                style={[
+                                  styles.modalListStepBtn,
+                                  isSelected && modalQuantity >= vStock && styles.modalListStepBtnDisabled,
+                                ]}
+                                onPress={() => {
+                                  if (!isSelected) {
+                                    handleSelectModalVariant(v, 1);
+                                  } else if (modalQuantity < vStock) {
+                                    Haptics.selectionAsync().catch(() => {});
+                                    setModalQuantity((q) => Math.min(vStock, q + 1));
+                                  }
+                                }}
+                                disabled={isSelected && modalQuantity >= vStock}
+                              >
+                                <Ionicons
+                                  name="add"
+                                  size={14}
+                                  color={isSelected && modalQuantity >= vStock ? Colors.textMuted : Colors.textPrimary}
+                                />
+                              </TouchableOpacity>
+                            </View>
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+              );
+            })}
+
+            {/* Chọn số lượng (chỉ hiện riêng ở chế độ Ảnh lớn vì chế độ Danh sách đã có stepper ngay trên từng dòng) */}
+            {variantViewMode === 'large' && (
+              <View style={styles.modalQuantityRow}>
+                <Text style={styles.modalSectionTitle}>{t('quantityLabel').replace(':', '')}</Text>
+                <View style={styles.stepper}>
+                  <TouchableOpacity
+                    style={styles.stepBtn}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setModalQuantity((q) => Math.max(1, q - 1));
+                    }}
+                    disabled={isModalOutOfStock || modalQuantity <= 1}
+                  >
+                    <Ionicons
+                      name="remove"
+                      size={16}
+                      color={isModalOutOfStock || modalQuantity <= 1 ? Colors.textMuted : Colors.textPrimary}
+                    />
+                  </TouchableOpacity>
+                  <Text style={[styles.qtyNumber, isModalOutOfStock && { color: Colors.textMuted }]}>
+                    {isModalOutOfStock ? 0 : modalQuantity}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.stepBtn}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setModalQuantity((q) => Math.min(modalStock, q + 1));
+                    }}
+                    disabled={isModalOutOfStock || modalQuantity >= modalStock}
+                  >
+                    <Ionicons
+                      name="add"
+                      size={16}
+                      color={isModalOutOfStock || modalQuantity >= modalStock ? Colors.textMuted : Colors.textPrimary}
+                    />
+                  </TouchableOpacity>
                 </View>
               </View>
             )}
-
-            {/* Danh sách biến thể Combo */}
-            {product.comboVariants && product.comboVariants.length > 0 && (
-              <View style={styles.modalSection}>
-                <Text style={styles.modalSectionTitle}>{t('comboLabel') || 'Combo'}</Text>
-                <View style={styles.modalVariantsGrid}>
-                  {product.comboVariants.map((v, i) => {
-                    const isSelected = activeModalVariant?.name === v.name;
-                    const isVOutOfStock = checkOutOfStock(product, v);
-                    return (
-                      <TouchableOpacity
-                        key={i}
-                        style={[
-                          styles.modalVariantCard,
-                          isSelected && styles.modalVariantCardSelected,
-                          isVOutOfStock && styles.modalVariantCardDisabled,
-                        ]}
-                        onPress={() => setModalVariant({ ...v, type: 'combo' })}
-                      >
-                        {Boolean(v.imageUrl || v.thumbUrl) ? (
-                          <Image
-                            source={{ uri: v.imageUrl || v.thumbUrl }}
-                            style={styles.modalVariantImg}
-                            contentFit="cover"
-                          />
-                        ) : (
-                          <Ionicons name="gift-outline" size={24} color="#9C7156" />
-                        )}
-                        <Text
-                          style={[
-                            styles.modalVariantName,
-                            isSelected && styles.modalVariantNameSelected,
-                            isVOutOfStock && { color: '#9E968D' },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {v.name}
-                        </Text>
-                        {isVOutOfStock ? (
-                          <View style={styles.modalOutOfStockTag}>
-                            <Text style={styles.modalOutOfStockTagText}>{t('outOfStock')}</Text>
-                          </View>
-                        ) : null}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-
-            {/* Chọn số lượng trong modal */}
-            <View style={styles.modalQuantityRow}>
-              <Text style={styles.modalSectionTitle}>{t('quantityLabel').replace(':', '')}</Text>
-              <View style={styles.stepper}>
-                <TouchableOpacity
-                  style={styles.stepBtn}
-                  onPress={() => setModalQuantity((q) => Math.max(1, q - 1))}
-                  disabled={isModalOutOfStock || modalQuantity <= 1}
-                >
-                  <Ionicons name="remove" size={16} color={(isModalOutOfStock || modalQuantity <= 1) ? Colors.textMuted : Colors.textPrimary} />
-                </TouchableOpacity>
-                <Text style={[styles.qtyNumber, isModalOutOfStock && { color: Colors.textMuted }]}>
-                  {isModalOutOfStock ? 0 : modalQuantity}
-                </Text>
-                <TouchableOpacity
-                  style={styles.stepBtn}
-                  onPress={() => setModalQuantity((q) => Math.min(modalStock, q + 1))}
-                  disabled={isModalOutOfStock || modalQuantity >= modalStock}
-                >
-                  <Ionicons name="add" size={16} color={(isModalOutOfStock || modalQuantity >= modalStock) ? Colors.textMuted : Colors.textPrimary} />
-                </TouchableOpacity>
-              </View>
-            </View>
           </ScrollView>
 
-          {/* Nút hành động xác nhận */}
-          <TouchableOpacity
-            style={[
-              styles.modalConfirmBtn,
-              isModalOutOfStock && styles.btnDisabled,
-              modalActionType === 'buy' ? { backgroundColor: '#9C7156' } : { backgroundColor: '#2B2928' },
-            ]}
-            onPress={handleConfirmModalAction}
-            disabled={isModalOutOfStock}
-            activeOpacity={0.88}
-          >
-            <Text style={styles.modalConfirmBtnText}>
-              {isModalOutOfStock
-                ? t('outOfStock')
-                : modalActionType === 'buy'
-                ? t('confirmBuyNow')
-                : t('confirmAddToCart')}
-            </Text>
-          </TouchableOpacity>
+          {/* Thanh tổng kết Đã chọn + Nút hành động chính */}
+          <View style={styles.modalFooterBar}>
+            <View style={styles.modalSummaryRow}>
+              <View style={styles.modalSummaryLeft}>
+                <Ionicons name="bag-check-outline" size={16} color="#9C7156" />
+                <Text style={styles.modalSummaryLabel} numberOfLines={1}>
+                  {t('modalSelectedSummary')}:{' '}
+                  <Text style={styles.modalSummaryVariant}>
+                    {activeModalVariant?.name || t('modalDefaultVariant')}
+                  </Text>
+                  {!isModalOutOfStock ? ` × ${modalQuantity}` : ''}
+                </Text>
+              </View>
+              <Text style={styles.modalSummaryTotal}>{formatCurrency(modalTotalPrice)}</Text>
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.modalConfirmBtn,
+                isModalOutOfStock && styles.btnDisabled,
+                modalActionType === 'buy'
+                  ? { backgroundColor: '#9C7156' }
+                  : { backgroundColor: isDark ? '#9C7156' : '#2B2928' },
+              ]}
+              onPress={handleConfirmModalAction}
+              disabled={isModalOutOfStock}
+              activeOpacity={0.88}
+            >
+              <Text style={styles.modalConfirmBtnText}>
+                {isModalOutOfStock
+                  ? t('outOfStock')
+                  : modalActionType === 'buy'
+                  ? t('confirmBuyNow')
+                  : t('confirmAddToCart')}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </AnimatedBottomSheetModal>
+
+      {/* ── MODAL TRUY CẬP NHANH CÁC CHỨC NĂNG (NÚT 3 CHẤM HEADER) ── */}
+      <AnimatedBottomSheetModal
+        visible={quickMenuVisible}
+        onClose={() => setQuickMenuVisible(false)}
+        showHandle={true}
+        contentStyle={styles.modalSheet}
+      >
+        <View style={{ paddingBottom: 14 }}>
+          <View style={styles.quickMenuHeaderRow}>
+            <Text style={styles.quickMenuTitle}>{t('quickAccessTitle')}</Text>
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setQuickMenuVisible(false)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="close" size={20} color={Colors.textPrimary} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.quickMenuGrid}>
+            {[
+              {
+                key: 'home',
+                label: t('quickMenuHome'),
+                icon: 'home' as const,
+                bg: isDark ? '#33281D' : '#F2E2D5',
+                color: isDark ? '#E8CCB2' : '#8B5E3C',
+                onPress: () => router.push('/(tabs)/(home)'),
+              },
+              {
+                key: 'cart',
+                label: t('quickMenuCart'),
+                icon: 'cart' as const,
+                bg: isDark ? '#352B1E' : '#F5E4C4',
+                color: isDark ? '#F0D095' : '#96681B',
+                badge: cartCount > 0 ? (cartCount > 99 ? '99+' : String(cartCount)) : undefined,
+                onPress: () => router.push('/cart'),
+              },
+              {
+                key: 'search',
+                label: t('quickMenuSearch'),
+                icon: 'search' as const,
+                bg: isDark ? '#2E2824' : '#EFE7DF',
+                color: isDark ? '#E0D4C8' : '#5C4A3D',
+                onPress: () => router.push('/search'),
+              },
+              {
+                key: 'favorites',
+                label: t('quickMenuFavorites'),
+                icon: 'heart' as const,
+                bg: isDark ? '#362722' : '#F3DFD6',
+                color: isDark ? '#E8B8A2' : '#A64430',
+                onPress: () => router.push('/favorites'),
+              },
+              {
+                key: 'orders',
+                label: t('quickMenuOrders'),
+                icon: 'bag-handle' as const,
+                bg: isDark ? '#33281D' : '#F4E4CE',
+                color: isDark ? '#E8CCB2' : '#7C5332',
+                onPress: () => router.push('/orders'),
+              },
+              {
+                key: 'qr',
+                label: t('quickMenuQrShare'),
+                icon: 'qr-code' as const,
+                bg: isDark ? '#2D2722' : '#EDE4DA',
+                color: isDark ? '#DFCBB8' : '#6B4F3B',
+                onPress: () => {
+                  setTimeout(() => setShareModalVisible(true), 220);
+                },
+              },
+              {
+                key: 'feedback',
+                label: t('quickMenuFeedback'),
+                icon: 'create' as const,
+                bg: isDark ? '#352820' : '#F4E2D4',
+                color: isDark ? '#EAC2A2' : '#9C5D34',
+                onPress: () => router.push('/feedback'),
+              },
+              {
+                key: 'support',
+                label: t('quickMenuSupport'),
+                icon: 'chatbubbles' as const,
+                bg: isDark ? '#382520' : '#F5DCD5',
+                color: isDark ? '#EEA898' : '#B5482B',
+                onPress: () => router.push('/contact'),
+              },
+            ].map((item) => (
+              <TouchableOpacity
+                key={item.key}
+                style={styles.quickMenuItem}
+                activeOpacity={0.78}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setQuickMenuVisible(false);
+                  item.onPress();
+                }}
+              >
+                <View style={[styles.quickMenuIconBox, { backgroundColor: item.bg }]}>
+                  <Ionicons name={item.icon} size={23} color={item.color} />
+                  {item.badge ? (
+                    <View style={styles.quickMenuBadge}>
+                      <Text style={styles.quickMenuBadgeText}>{item.badge}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={styles.quickMenuItemLabel} numberOfLines={2}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </AnimatedBottomSheetModal>
+
+      {/* ── LIGHTBOX XEM ẢNH BIẾN THỂ PHÓNG TO ── */}
+      <Modal
+        visible={Boolean(previewVariantImage)}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setPreviewVariantImage(null)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          style={styles.previewOverlay}
+          onPress={() => setPreviewVariantImage(null)}
+        >
+          <View style={[styles.previewTopBar, { top: insets.top + 12 }]}>
+            <TouchableOpacity
+              style={styles.previewCloseBtn}
+              onPress={() => setPreviewVariantImage(null)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons name="close" size={22} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
+          {previewVariantImage ? (
+            <View style={styles.previewCard}>
+              <Image
+                source={{ uri: previewVariantImage.uri }}
+                style={styles.previewImage}
+                contentFit="contain"
+              />
+              <View style={styles.previewCaptionWrap}>
+                <Text style={styles.previewCaptionName} numberOfLines={2}>
+                  {previewVariantImage.name}
+                </Text>
+                <Text style={styles.previewCaptionPrice}>
+                  {formatCurrency(previewVariantImage.price)}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      </Modal>
 
       {/* ── MODAL THẺ CHIA SẺ TÁC PHẨM GỐM (CERAMIC SHARE CARD PREVIEW) ── */}
       <AnimatedBottomSheetModal
@@ -1578,7 +2179,7 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
   headerRightGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   cartBadge: {
     position: 'absolute',
@@ -2172,7 +2773,26 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 8,
+  },
+  favoriteBottomBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: isDark ? '#3A3A3A' : '#E8CCB2',
+    backgroundColor: isDark ? '#1C1C1C' : '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: isDark ? 0.35 : 0.08,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  favoriteBottomBtnActive: {
+    borderColor: isDark ? '#5C232A' : '#F3C6CB',
+    backgroundColor: isDark ? '#241416' : '#FFF5F6',
   },
   addToCartBtn: {
     flex: 1,
@@ -2240,20 +2860,45 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
     gap: 12,
     flex: 1,
   },
+  modalThumbWrap: {
+    position: 'relative',
+    width: windowHeight < 720 ? 64 : 74,
+    height: windowHeight < 720 ? 64 : 74,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
   modalThumbnail: {
-    width: 76,
-    height: 76,
-    borderRadius: 16,
+    width: windowHeight < 720 ? 64 : 74,
+    height: windowHeight < 720 ? 64 : 74,
+    borderRadius: 14,
     backgroundColor: isDark ? '#2C2C2C' : '#FAF8F5',
     borderWidth: isDark ? 0 : 1,
     borderColor: isDark ? 'transparent' : '#E8E1D8',
   },
+  modalThumbZoomBadge: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modalMetaWrap: {
     flex: 1,
     justifyContent: 'center',
+    minHeight: windowHeight < 720 ? 64 : 74,
+  },
+  modalPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    height: 26,
   },
   modalPriceText: {
-    fontSize: 19,
+    fontSize: 20,
     fontWeight: '800',
     color: '#9C7156',
   },
@@ -2274,61 +2919,274 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: isDark ? '#2C2C2C' : '#F6F4EC',
+    backgroundColor: isDark ? '#242424' : '#F6F4EC',
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalSection: {
     marginTop: 14,
   },
-  modalSectionTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    marginBottom: 8,
-  },
-  modalVariantsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  modalVariantCard: {
+  modalSectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: isDark ? '#2C2C2C' : '#FAF8F5',
-    borderWidth: isDark ? 0 : 1.2,
-    borderColor: isDark ? 'transparent' : '#E8E1D8',
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    justifyContent: 'space-between',
+    marginBottom: 10,
     gap: 8,
   },
-  modalVariantCardSelected: {
-    borderWidth: 1.2,
+  modalSectionTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flex: 1,
+  },
+  modalSectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  modalSectionCount: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: Colors.textMuted,
+  },
+  viewModeToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+    backgroundColor: isDark ? '#202020' : '#F6F4EC',
+    borderWidth: isDark ? 0 : 1,
+    borderColor: '#E8E1D8',
+  },
+  viewModeToggleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  /* Chế độ ảnh lớn lướt ngang 2 hàng */
+  modalLargeCarouselContent: {
+    paddingRight: 8,
+    paddingVertical: 2,
+  },
+  modalLargeTwoRowsWrap: {
+    flexDirection: 'column',
+    gap: 10,
+  },
+  modalLargeRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  modalLargeCard: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: isDark ? '#1A1A1A' : '#FAF8F5',
+    borderWidth: 1.5,
+    borderColor: isDark ? 'transparent' : '#EAE4DC',
+  },
+  modalLargeCardSelected: {
     borderColor: '#9C7156',
-    backgroundColor: isDark ? '#2C2C2C' : '#FAF4EF',
   },
-  modalVariantCardDisabled: {
-    opacity: 0.5,
-    borderColor: isDark ? 'transparent' : '#E5E0DA',
+  modalLargeImgWrap: {
+    position: 'relative',
+    backgroundColor: isDark ? '#1F1F1F' : '#F5F2EC',
+    overflow: 'hidden',
   },
-  modalVariantImg: {
-    width: 28,
-    height: 28,
-    borderRadius: 6,
-    backgroundColor: '#FFFFFF',
+  modalLargeImg: {
+    width: '100%',
+    height: '100%',
   },
-  modalColorDot: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1,
+  modalLargeFallback: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalLargeColorDot: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1.5,
     borderColor: 'rgba(0,0,0,0.1)',
   },
-  modalVariantName: {
+  modalCardZoomBtn: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.42)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCardCheckBadge: {
+    position: 'absolute',
+    top: 7,
+    left: 7,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#9C7156',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCardPricePill: {
+    position: 'absolute',
+    bottom: 6,
+    left: 6,
+    backgroundColor: 'rgba(20, 18, 16, 0.72)',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 8,
+    maxWidth: '88%',
+  },
+  modalCardPricePillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  modalLargeOosOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.38)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalLargeLabelBar: {
+    height: windowHeight < 720 ? 30 : 34,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: isDark ? '#1E1E1E' : '#F6F4EC',
+  },
+  modalLargeLabelBarSelected: {
+    backgroundColor: '#9C7156',
+  },
+  modalLargeLabelText: {
     fontSize: 12.5,
-    color: Colors.textPrimary,
     fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  modalLargeLabelTextSelected: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  /* Chế độ danh sách dọc */
+  modalListWrap: {
+    gap: 8,
+  },
+  modalListRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 9,
+    borderRadius: 14,
+    backgroundColor: isDark ? '#181818' : '#FAF8F5',
+    borderWidth: 1.5,
+    borderColor: isDark ? 'transparent' : '#EFEAE3',
+  },
+  modalListRowSelected: {
+    borderColor: '#9C7156',
+    backgroundColor: isDark ? '#211B17' : '#FAF4EF',
+  },
+  modalListThumbWrap: {
+    position: 'relative',
+    width: 54,
+    height: 54,
+    borderRadius: 12,
+    backgroundColor: isDark ? '#262626' : '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  modalListThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  modalListZoomBadge: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalListInfo: {
+    flex: 1,
+    marginHorizontal: 10,
+    justifyContent: 'center',
+  },
+  modalListName: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+    lineHeight: 18,
+  },
+  modalListMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 3,
+    flexWrap: 'wrap',
+  },
+  modalListStockText: {
+    fontSize: 11.5,
+    color: Colors.textMuted,
+  },
+  modalListDot: {
+    fontSize: 11.5,
+    color: Colors.textMuted,
+  },
+  modalListPriceText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#9C7156',
+  },
+  modalListStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: isDark ? '#262626' : '#FFFFFF',
+    borderRadius: 18,
+    paddingHorizontal: 4,
+    paddingVertical: 3,
+    borderWidth: isDark ? 0 : 1,
+    borderColor: '#E8E1D8',
+  },
+  modalListStepBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: isDark ? '#323232' : '#F6F4EC',
+  },
+  modalListStepBtnDisabled: {
+    opacity: 0.45,
+  },
+  modalListQtyText: {
+    minWidth: 24,
+    textAlign: 'center',
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  modalVariantCardDisabled: {
+    opacity: 0.52,
+    borderColor: isDark ? 'transparent' : '#E5E0DA',
+  },
+  modalColorDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.1)',
   },
   modalVariantNameSelected: {
     color: '#9C7156',
@@ -2336,30 +3194,63 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
   },
   modalOutOfStockTag: {
     backgroundColor: '#FEE2E2',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
   modalOutOfStockTagText: {
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: '700',
     color: '#DC2626',
-    },
+  },
   modalQuantityRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: isDark ? '#242424' : '#F0ECE6',
+  },
+  modalFooterBar: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: isDark ? '#2A2A2A' : '#F0ECE6',
+    borderTopColor: isDark ? '#242424' : '#F0ECE6',
+  },
+  modalSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 24,
+    marginBottom: 10,
+    gap: 10,
+  },
+  modalSummaryLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  modalSummaryLabel: {
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    flexShrink: 1,
+  },
+  modalSummaryVariant: {
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  modalSummaryTotal: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: '#9C7156',
   },
   modalConfirmBtn: {
-    height: 48,
-    borderRadius: 24,
+    height: 50,
+    borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 12,
     marginBottom: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
@@ -2371,6 +3262,110 @@ const getStyles = (Colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  /* Modal Truy cập nhanh (nút 3 chấm header) */
+  quickMenuHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 18,
+  },
+  quickMenuTitle: {
+    fontSize: 16.5,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  quickMenuGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 18,
+  },
+  quickMenuItem: {
+    width: '25%',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  quickMenuIconBox: {
+    position: 'relative',
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 7,
+  },
+  quickMenuBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: '#DC2626',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: Colors.cardBackground,
+  },
+  quickMenuBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  quickMenuItemLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 16,
+  },
+  /* Lightbox phóng to ảnh biến thể */
+  previewOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  previewTopBar: {
+    position: 'absolute',
+    right: 20,
+    zIndex: 10,
+  },
+  previewCloseBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewCard: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  previewImage: {
+    width: width - 40,
+    height: width - 40,
+    borderRadius: 20,
+    backgroundColor: '#161616',
+  },
+  previewCaptionWrap: {
+    marginTop: 16,
+    alignItems: 'center',
+    gap: 4,
+  },
+  previewCaptionName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    textAlign: 'center',
+  },
+  previewCaptionPrice: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#E8CCB2',
   },
   bundleCard: {
     marginTop: 18,

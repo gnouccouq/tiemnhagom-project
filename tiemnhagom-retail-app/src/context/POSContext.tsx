@@ -134,15 +134,34 @@ export const POSProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return sum + price * item.quantity;
   }, 0);
 
-  // Chiết khấu hội viên theo hạng:
-  // Gốm Nung: 3%, Gốm Men: 5%, Gốm Độc Bản: 10%
-  let memberDiscountPercent = 0;
-  if (customer) {
-    if (customer.tier === 'Gốm Nung') memberDiscountPercent = 0.03;
-    else if (customer.tier === 'Gốm Men') memberDiscountPercent = 0.05;
-    else if (customer.tier === 'Gốm Độc Bản') memberDiscountPercent = 0.10;
+  // Chiết khấu hội viên theo Danh mục cha (0.5% -> 5%, đồng bộ Web & App):
+  // - Value Packs & Kitchenware: Gốm Nung 0.5%, Gốm Men 1%, Gốm Độc Bản 2%
+  // - Dining Decor & Teatime & Drinks: Gốm Nung 1%, Gốm Men 2%, Gốm Độc Bản 3%
+  // - Home Decor & Lifestyle: Gốm Nung 2%, Gốm Men 3%, Gốm Độc Bản 5%
+  const getPosItemDiscountPct = (tier: string, category?: string): number => {
+    const norm = (category || '').trim().toLowerCase();
+    let group: 'low' | 'mid' | 'high' = 'mid';
+    if (norm.includes('value pack') || norm.includes('combo') || norm.includes('set ') || norm.includes('kitchen') || norm.includes('nồi') || norm.includes('chảo') || norm.includes('dao') || norm.includes('thớt')) {
+      group = 'low';
+    } else if (norm.includes('home decor') || norm.includes('homedecor') || norm.includes('lọ hoa') || norm.includes('bình hoa') || norm.includes('tượng') || norm.includes('lifestyle') || norm.includes('túi') || norm.includes('móc khoá') || norm.includes('móc khóa')) {
+      group = 'high';
+    }
+    if (tier === 'Gốm Nung') return group === 'low' ? 0.5 : group === 'high' ? 2 : 1;
+    if (tier === 'Gốm Men') return group === 'low' ? 1 : group === 'high' ? 3 : 2;
+    if (tier === 'Gốm Độc Bản') return group === 'low' ? 2 : group === 'high' ? 5 : 3;
+    return 0;
+  };
+
+  let memberDiscountAmount = 0;
+  if (customer && customer.tier && customer.tier !== 'Gốm Mộc') {
+    memberDiscountAmount = Math.round(
+      cart.reduce((sum, item) => {
+        const price = item.customPrice ?? (item.selectedVariant?.salePrice || item.selectedVariant?.price || item.product.salePrice || item.product.price);
+        const pct = getPosItemDiscountPct(customer.tier, (item.product as any).parentCategory || item.product.category);
+        return sum + (price * item.quantity * pct) / 100;
+      }, 0)
+    );
   }
-  const memberDiscountAmount = Math.round(subtotal * memberDiscountPercent);
 
   // Chiết khấu Voucher
   let couponDiscountAmount = 0;

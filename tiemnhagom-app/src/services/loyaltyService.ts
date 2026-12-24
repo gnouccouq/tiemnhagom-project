@@ -87,7 +87,7 @@ export async function generateAutomaticVouchers(
   try {
     const userPrefix = userId.substring(0, 5).toUpperCase();
 
-    // 1. Voucher thăng hạng (Tier-up Voucher) cho tất cả các mốc hạng đã đạt được (1 triệu, 5 triệu, 10 triệu)
+    // 1. Voucher thăng hạng (Tier-up Voucher) cho tất cả các mốc hạng đã đạt được (3 triệu, 10 triệu, 25 triệu)
     for (const tier of APP_MEMBERSHIP_TIERS) {
       if (tier.tierUpVoucher > 0 && totalSpent >= tier.min) {
         const tierCode = `UP${tier.id.toUpperCase()}${userPrefix}`;
@@ -304,7 +304,7 @@ export async function syncUserLoyaltyAndVouchers(
       }
     });
 
-    const currentTier = getMemberTier(effectiveSpent, resolvedProfile?.membershipTier || resolvedProfile?.tier);
+    const currentTier = getMemberTier(effectiveSpent, (resolvedProfile as any)?.manualTierOverride);
 
     // Tự động sinh voucher thăng hạng tương ứng
     const userBday = resolvedProfile?.dob || resolvedProfile?.birthday;
@@ -348,7 +348,7 @@ export async function syncUserLoyaltyAndVouchers(
   } catch (error) {
     console.error('Lỗi syncUserLoyaltyAndVouchers:', error);
     const fallbackSpent = Number(userProfile?.totalSpent || (userProfile as any)?.spentTotal || 0);
-    const fallbackTier = getMemberTier(fallbackSpent, userProfile?.tier || userProfile?.membershipTier);
+    const fallbackTier = getMemberTier(fallbackSpent, (userProfile as any)?.manualTierOverride);
     return {
       totalSpent: fallbackSpent,
       tier: fallbackTier,

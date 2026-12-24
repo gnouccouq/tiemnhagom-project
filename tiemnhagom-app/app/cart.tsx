@@ -9,7 +9,13 @@ import {
   TouchableOpacity,
   StatusBar,
   Platform,
+  Modal,
+  TextInput,
+  ActivityIndicator,
 } from 'react-native';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../src/config/firebase';
+import { isVariantEligibleForFlashSale } from '../src/services/flashSaleService';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,7 +34,7 @@ import { usePageAnimation } from '../src/hooks/usePageAnimation';
 import { formatCurrency } from '../src/utils/format';
 import { getRecentlyViewed, RecentlyViewedItem } from '../src/utils/recentViews';
 import { getBestSellingProducts } from '../src/services/productService';
-import { Product } from '../src/types';
+import { CartItem, GiftSelectionItem, Product } from '../src/types';
 
 export default function CartScreen() {
   const Colors = useThemeColor();
@@ -41,6 +47,7 @@ export default function CartScreen() {
     cart,
     updateQuantity,
     removeFromCart,
+    updateGiftSelections,
     clearCart,
     cartCount,
     subtotal,
@@ -58,6 +65,96 @@ export default function CartScreen() {
 
   const [scrollY, setScrollY] = useState(0);
   const { pageStyle } = usePageAnimation({ itemCount: 10, delay: 40 });
+
+  // Modal chọn nhiều mẫu quà tặng (vd: mua 4 tặng 2 -> chọn 2 mẫu bất kỳ)
+  const [giftPickerItem, setGiftPickerItem] = useState<CartItem | null>(null);
+  const [giftPickerVariants, setGiftPickerVariants] = useState<
+    { key: string; type: 'color' | 'pattern' | 'combo'; typeLabel: string; name: string; imageUrl: string; stock: number }[]
+  >([]);
+  const [giftPickerLoading, setGiftPickerLoading] = useState(false);
+  const [giftPickerSearch, setGiftPickerSearch] = useState('');
+  const [giftQtyMap, setGiftQtyMap] = useState<Record<string, number>>({});
+
+  const openGiftPickerModal = async (item: CartItem) => {
+    setGiftPickerItem(item);
+    setGiftPickerSearch('');
+    setGiftPickerLoading(true);
+
+    const initMap: Record<string, number> = {};
+    if (Array.isArray(item.giftSelections) && item.giftSelections.length > 0) {
+      item.giftSelections.forEach((s) => {
+        if (s && s.key && s.qty > 0) initMap[s.key] = (initMap[s.key] || 0) + s.qty;
+      });
+    } else if (item.giftVariantKey) {
+      initMap[item.giftVariantKey] = Math.max(1, item.quantity || 1);
+    }
+    setGiftQtyMap(initMap);
+
+    try {
+      const realPid = item.realProductId || item.productId || item.id;
+      const snap = await getDoc(doc(db, 'products', realPid));
+      if (snap.exists()) {
+        const pData: any = snap.data();
+        const allVars: { key: string; type: 'color' | 'pattern' | 'combo'; typeLabel: string; name: string; imageUrl: string; stock: number }[] = [];
+        const pushList = (arr: any, type: 'color' | 'pattern' | 'combo', typeLabel: string) => {
+          if (!Array.isArray(arr)) return;
+          arr.forEach((v: any, idx: number) => {
+            if (!v) return;
+            const name = (typeof v === 'string' ? v : (v.name || v.color || v.pattern || v.label || `Mẫu ${idx + 1}`)).trim();
+            if (!name) return;
+            const key = `${type}:${name}`;
+            if (!allVars.some((x) => x.key === key)) {
+              allVars.push({
+                key,
+                type,
+                typeLabel,
+                name,
+                imageUrl: (typeof v === 'object' && (v.imageUrl || v.thumbUrl)) ? (v.imageUrl || v.thumbUrl) : (pData.thumbUrl || pData.imageUrl || ''),
+                stock: (typeof v === 'object' && v.stock !== undefined && v.stock !== null && v.stock !== '') ? Number(v.stock) : (Number(pData.stock) || 0),
+              });
+            }
+          });
+        };
+        pushList(pData.colorVariants, 'color', 'Màu');
+        pushList(pData.patternVariants || pData.patterns, 'pattern', 'Họa tiết');
+        pushList(pData.comboVariants, 'combo', 'Combo');
+
+        const allowed = Array.isArray(item.allowedGiftVariants) ? item.allowedGiftVariants.filter(Boolean) : [];
+        const eligible =
+          allowed.length > 0
+            ? allVars.filter((v) => isVariantEligibleForFlashSale(allowed, { type: v.type, name: v.name }))
+            : allVars;
+        setGiftPickerVariants(eligible);
+      } else {
+        setGiftPickerVariants([]);
+      }
+    } catch {
+      setGiftPickerVariants([]);
+    } finally {
+      setGiftPickerLoading(false);
+    }
+  };
+
+  const giftTotalSelected = Object.values(giftQtyMap).reduce((s, n) => s + (Number(n) || 0), 0);
+  const giftMaxQty = Math.max(1, giftPickerItem?.quantity || 1);
+
+  const handleConfirmGiftPicker = () => {
+    if (!giftPickerItem || giftTotalSelected !== giftMaxQty) return;
+    const selections: GiftSelectionItem[] = Object.entries(giftQtyMap)
+      .filter(([, q]) => Number(q) > 0)
+      .map(([k, q]) => {
+        const v = giftPickerVariants.find((x) => x.key === k);
+        return {
+          key: k,
+          type: (v?.type || 'pattern') as 'color' | 'pattern' | 'combo',
+          name: v?.name || k,
+          imageUrl: v?.imageUrl || giftPickerItem.imageUrl || '',
+          qty: Number(q),
+        };
+      });
+    updateGiftSelections(giftPickerItem.id, selections);
+    setGiftPickerItem(null);
+  };
 
   const [suggestedProducts, setSuggestedProducts] = useState<Product[]>([]);
   const [recentProducts, setRecentProducts] = useState<RecentlyViewedItem[]>([]);
@@ -183,9 +280,6 @@ export default function CartScreen() {
     );
   }
 
-  const freeShippingThreshold = 500000;
-  const remainingForFreeShip = Math.max(0, freeShippingThreshold - subtotal);
-
   // Vị trí thanh thanh toán dính đáy: dock sát mép đáy màn hình (không có bottom bar)
   const bottomBarOffset = Math.max(insets.bottom, 14);
 
@@ -252,19 +346,15 @@ export default function CartScreen() {
         onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
       >
-        {/* Banner tiến độ Freeship */}
-        <View style={styles.freeShipNoticeCard}>
-          <Ionicons
-            name={remainingForFreeShip === 0 ? 'checkmark-circle' : 'gift-outline'}
-            size={20}
-            color="#9C7156"
-          />
-          <Text style={styles.freeShipNoticeText}>
-            {remainingForFreeShip === 0
-              ? t('freeShipQualifiedNotice')
-              : t('freeShipRemainingNotice').replace('{amount}', formatCurrency(remainingForFreeShip))}
-          </Text>
-        </View>
+        {/* Banner đặc quyền Freeship cho hội viên Gốm Men & Gốm Độc Bản */}
+        {memberTier.freeShipping && (
+          <View style={styles.freeShipNoticeCard}>
+            <Ionicons name="checkmark-circle" size={20} color="#9C7156" />
+            <Text style={styles.freeShipNoticeText}>
+              {`${t('memberTierDiscountLabel') || 'Đặc quyền hạng'} ${memberTier.name}: ${t('freeShipQualifiedNotice') || 'Miễn phí vận chuyển toàn quốc!'}`}
+            </Text>
+          </View>
+        )}
 
         {/* Danh sách các sản phẩm trong giỏ để khách kiểm tra */}
         <View style={styles.sectionCard}>
@@ -283,6 +373,122 @@ export default function CartScreen() {
 
           <View style={styles.itemList}>
             {cart.map((item) => {
+              if (item.isGift) {
+                const giftQty = Math.max(1, Number(item.quantity) || 1);
+                const sels =
+                  Array.isArray(item.giftSelections) && item.giftSelections.length > 0
+                    ? item.giftSelections.filter((s) => s && s.qty > 0)
+                    : item.variant?.name
+                    ? [{ key: item.giftVariantKey || '', type: item.variant.type || '', name: item.variant.name, imageUrl: item.imageUrl, qty: giftQty }]
+                    : [];
+
+                return (
+                  <View
+                    key={item.id}
+                    style={{
+                      backgroundColor: isDark ? '#1A1816' : '#FAF8F5',
+                      borderRadius: 16,
+                      padding: 12,
+                      marginBottom: 10,
+                      borderWidth: isDark ? 0 : 1,
+                      borderColor: '#E8CCB2',
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                      <Image
+                        source={item.imageUrl ? { uri: item.imageUrl } : require('../assets/images/tiemnhagom.png')}
+                        style={{ width: 58, height: 58, borderRadius: 12, backgroundColor: isDark ? '#1E1E1E' : '#F6F4EC' }}
+                        contentFit="cover"
+                      />
+                      <View style={{ flex: 1, marginRight: 8 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                          <View style={{ backgroundColor: '#9C7156', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}>
+                            <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>
+                              {(item.dealLabel || 'QUÀ TẶNG').toUpperCase()}
+                            </Text>
+                          </View>
+                          <View style={{ backgroundColor: isDark ? '#2B2622' : '#FFFFFF', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: isDark ? 0 : 1, borderColor: '#E8CCB2' }}>
+                            <Text style={{ color: isDark ? '#E8CCB2' : '#9C7156', fontSize: 10.5, fontWeight: '700' }}>
+                              Tặng {giftQty} món
+                            </Text>
+                          </View>
+                        </View>
+
+                        <Text style={[styles.itemName, { fontSize: 14 }]} numberOfLines={2} ellipsizeMode="tail">
+                          {item.name}
+                        </Text>
+
+                        {sels.length > 0 ? (
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                            {sels.map((s, idx) => (
+                              <View
+                                key={`${s.key}_${idx}`}
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  backgroundColor: isDark ? '#121212' : '#FFFFFF',
+                                  borderRadius: 999,
+                                  paddingVertical: 3,
+                                  paddingLeft: 4,
+                                  paddingRight: 8,
+                                  borderWidth: isDark ? 0 : 1,
+                                  borderColor: '#E8E1D8',
+                                }}
+                              >
+                                <Image
+                                  source={s.imageUrl ? { uri: s.imageUrl } : require('../assets/images/tiemnhagom.png')}
+                                  style={{ width: 22, height: 22, borderRadius: 11 }}
+                                  contentFit="cover"
+                                />
+                                <Text
+                                  style={{ color: Colors.textPrimary, fontSize: 12, fontWeight: '600', maxWidth: 130 }}
+                                  numberOfLines={1}
+                                  ellipsizeMode="tail"
+                                >
+                                  {s.name}
+                                </Text>
+                                <View style={{ backgroundColor: '#9C7156', borderRadius: 999, paddingHorizontal: 5, paddingVertical: 1 }}>
+                                  <Text style={{ color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' }}>×{s.qty}</Text>
+                                </View>
+                              </View>
+                            ))}
+                          </View>
+                        ) : null}
+
+                        {item.allowGiftVariantChoice !== false ? (
+                          <TouchableOpacity
+                            style={{
+                              marginTop: 10,
+                              alignSelf: 'flex-start',
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 5,
+                              backgroundColor: '#9C7156',
+                              paddingHorizontal: 12,
+                              paddingVertical: 6,
+                              borderRadius: 999,
+                            }}
+                            onPress={() => openGiftPickerModal(item)}
+                            activeOpacity={0.85}
+                          >
+                            <Ionicons name="gift-outline" size={13} color="#FFFFFF" />
+                            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                              {giftQty > 1 ? `Chọn ${giftQty} mẫu quà tùy ý` : 'Đổi mẫu quà'}
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+
+                      <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
+                        <Text style={{ color: '#9C7156', fontSize: 15, fontWeight: '800' }}>0đ</Text>
+                        <Text style={{ color: Colors.textSecondary, fontSize: 11, marginTop: 2 }}>Miễn phí</Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              }
+
               const itemTotal = item.price * item.quantity;
               const variantName = item.variant?.name || (typeof item.variant === 'string' ? item.variant : '');
 
@@ -470,7 +676,7 @@ export default function CartScreen() {
           {memberTier.discount > 0 && (
             <View style={styles.summaryRow}>
               <Text style={[styles.summaryLabel, { color: '#9C7156' }]} numberOfLines={1} ellipsizeMode="tail">
-                {t('memberTierDiscountLabel') || 'Ưu đãi hạng'} {memberTier.name} (-{memberTier.discount}%)
+                {t('memberTierDiscountLabel') || 'Ưu đãi hạng'} {memberTier.name}
               </Text>
               <Text style={[styles.summaryValue, { color: '#9C7156', fontWeight: '700' }]}>
                 {t('appliedAtCheckoutNotice')}
@@ -554,6 +760,249 @@ export default function CartScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Modal chọn nhiều mẫu quà tặng trực quan (vd: mua 4 tặng 2 -> chọn 2 mẫu tùy ý) */}
+      <Modal
+        visible={giftPickerItem !== null}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setGiftPickerItem(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: Colors.background }}>
+          <View
+            style={{
+              paddingTop: Math.max(insets.top, 14) + 6,
+              paddingHorizontal: 16,
+              paddingBottom: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <TouchableOpacity onPress={() => setGiftPickerItem(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <Text style={{ color: Colors.textSecondary, fontSize: 15, fontWeight: '600' }}>Đóng</Text>
+            </TouchableOpacity>
+            <Text style={{ color: Colors.textPrimary, fontSize: 16.5, fontWeight: '700', flex: 1, textAlign: 'center', marginHorizontal: 8 }} numberOfLines={1}>
+              Chọn {giftMaxQty} mẫu quà (0đ)
+            </Text>
+            <TouchableOpacity onPress={() => setGiftQtyMap({})}>
+              <Text style={{ color: '#9C7156', fontSize: 13.5, fontWeight: '700' }}>Chọn lại</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ paddingHorizontal: 16, paddingBottom: 10, gap: 10 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5',
+                borderRadius: 26,
+                height: 44,
+                paddingHorizontal: 14,
+                borderWidth: isDark ? 0 : 1,
+                borderColor: '#E8E1D8',
+                gap: 8,
+              }}
+            >
+              <Ionicons name="search-outline" size={18} color={Colors.textSecondary} />
+              <TextInput
+                style={{ flex: 1, color: Colors.textPrimary, fontSize: 14 }}
+                placeholder="Tìm nhanh mẫu quà tặng..."
+                placeholderTextColor={Colors.textSecondary}
+                value={giftPickerSearch}
+                onChangeText={setGiftPickerSearch}
+              />
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ color: Colors.textSecondary, fontSize: 12.5, flex: 1, marginRight: 8 }} numberOfLines={2}>
+                {giftMaxQty > 1
+                  ? `Bạn được tặng ${giftMaxQty} món 0đ — chọn mẫu giống hoặc khác nhau tùy ý.`
+                  : 'Chạm vào mẫu bạn muốn nhận làm quà tặng 0đ.'}
+              </Text>
+              <View
+                style={{
+                  backgroundColor: giftTotalSelected === giftMaxQty ? '#9C7156' : isDark ? '#1E1E1E' : '#F6F4EC',
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 999,
+                }}
+              >
+                <Text
+                  style={{
+                    color: giftTotalSelected === giftMaxQty ? '#FFFFFF' : Colors.textPrimary,
+                    fontSize: 12,
+                    fontWeight: '800',
+                  }}
+                >
+                  {giftTotalSelected}/{giftMaxQty} món
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {giftPickerLoading ? (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIndicator size="large" color="#9C7156" />
+            </View>
+          ) : (
+            <ScrollView
+              contentContainerStyle={{
+                paddingHorizontal: 14,
+                paddingBottom: Math.max(insets.bottom, 20) + 96,
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                rowGap: 12,
+              }}
+            >
+              {giftPickerVariants
+                .filter((v) => !giftPickerSearch.trim() || v.name.toLowerCase().includes(giftPickerSearch.trim().toLowerCase()))
+                .map((v) => {
+                  const cur = Number(giftQtyMap[v.key]) || 0;
+                  const isOos = v.stock <= 0 && cur === 0;
+                  const canInc = !isOos && giftTotalSelected < giftMaxQty && cur < Math.max(v.stock, 1);
+
+                  return (
+                    <TouchableOpacity
+                      key={v.key}
+                      activeOpacity={0.85}
+                      disabled={isOos}
+                      onPress={() => {
+                        if (isOos) return;
+                        if (giftMaxQty === 1) {
+                          setGiftQtyMap({ [v.key]: 1 });
+                        } else if (canInc) {
+                          setGiftQtyMap((prev) => ({ ...prev, [v.key]: (prev[v.key] || 0) + 1 }));
+                        }
+                      }}
+                      style={{
+                        width: '48.2%',
+                        backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
+                        borderRadius: 16,
+                        overflow: 'hidden',
+                        borderWidth: cur > 0 ? 1.5 : isDark ? 0 : 1,
+                        borderColor: cur > 0 ? '#9C7156' : '#E8E1D8',
+                        opacity: isOos ? 0.45 : 1,
+                      }}
+                    >
+                      <View style={{ width: '100%', aspectRatio: 1, backgroundColor: isDark ? '#1E1E1E' : '#F6F4EC' }}>
+                        <Image
+                          source={v.imageUrl ? { uri: v.imageUrl } : require('../assets/images/tiemnhagom.png')}
+                          style={{ width: '100%', height: '100%' }}
+                          contentFit="cover"
+                        />
+                        {cur > 0 ? (
+                          <View
+                            style={{
+                              position: 'absolute',
+                              top: 8,
+                              right: 8,
+                              backgroundColor: '#9C7156',
+                              borderRadius: 999,
+                              paddingHorizontal: 8,
+                              paddingVertical: 2,
+                            }}
+                          >
+                            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>×{cur}</Text>
+                          </View>
+                        ) : null}
+                      </View>
+
+                      <View style={{ padding: 10, gap: 8 }}>
+                        <Text style={{ color: Colors.textPrimary, fontSize: 13, fontWeight: '700', lineHeight: 17 }} numberOfLines={2}>
+                          {v.name}
+                        </Text>
+
+                        {giftMaxQty > 1 ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <TouchableOpacity
+                              disabled={cur <= 0}
+                              onPress={() =>
+                                setGiftQtyMap((prev) => {
+                                  const next = { ...prev };
+                                  if ((next[v.key] || 0) > 1) next[v.key] -= 1;
+                                  else delete next[v.key];
+                                  return next;
+                                })
+                              }
+                              style={{
+                                width: 30,
+                                height: 30,
+                                borderRadius: 15,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                backgroundColor: isDark ? '#1E1E1E' : '#F6F4EC',
+                                opacity: cur > 0 ? 1 : 0.35,
+                              }}
+                            >
+                              <Ionicons name="remove" size={16} color={Colors.textPrimary} />
+                            </TouchableOpacity>
+                            <Text style={{ color: Colors.textPrimary, fontSize: 14, fontWeight: '800' }}>{cur}</Text>
+                            <TouchableOpacity
+                              disabled={!canInc}
+                              onPress={() =>
+                                setGiftQtyMap((prev) => ({ ...prev, [v.key]: (prev[v.key] || 0) + 1 }))
+                              }
+                              style={{
+                                width: 30,
+                                height: 30,
+                                borderRadius: 15,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                backgroundColor: canInc ? '#9C7156' : isDark ? '#1E1E1E' : '#EAE4DC',
+                              }}
+                            >
+                              <Ionicons name="add" size={16} color={canInc ? '#FFFFFF' : Colors.textSecondary} />
+                            </TouchableOpacity>
+                          </View>
+                        ) : (
+                          <Text style={{ color: cur > 0 ? '#9C7156' : Colors.textSecondary, fontSize: 11.5, fontWeight: '700' }}>
+                            {cur > 0 ? '✓ Đang chọn' : isOos ? 'Hết hàng' : 'Chạm để chọn'}
+                          </Text>
+                        )}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+            </ScrollView>
+          )}
+
+          <View
+            style={{
+              position: 'absolute',
+              left: 16,
+              right: 16,
+              bottom: Math.max(insets.bottom, 16),
+            }}
+          >
+            <TouchableOpacity
+              disabled={giftTotalSelected !== giftMaxQty}
+              onPress={handleConfirmGiftPicker}
+              activeOpacity={0.85}
+              style={{
+                height: 52,
+                borderRadius: 26,
+                backgroundColor: giftTotalSelected === giftMaxQty ? '#9C7156' : isDark ? '#2B2928' : '#E4E4E7',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  color: giftTotalSelected === giftMaxQty ? '#FFFFFF' : Colors.textSecondary,
+                  fontSize: 15.5,
+                  fontWeight: '700',
+                }}
+              >
+                {giftTotalSelected === giftMaxQty
+                  ? `Xác nhận ${giftMaxQty} mẫu quà tặng`
+                  : `Còn chọn thêm ${giftMaxQty - giftTotalSelected} món`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

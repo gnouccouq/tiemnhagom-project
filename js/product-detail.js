@@ -2,7 +2,7 @@ import {
     db, auth, storage, initHeader, showToast, updateCartCount, updateFavoriteCount,
     renderProductCard, renderProductCardWithVariants, addToCart, addToHistory, initAutocomplete, updateSEO, escapeHTML,
     fetchFlashSaleSettings, getProductCurrentPrice, getProductEffectiveSale, getProductFlashSaleInfo, COLOR_MAP, getColorHex,
-    isUserInHCM, updateExpressDeliveryBadges, getExpressDeliveryStatus, toCategorySlug
+    isUserInHCM, updateExpressDeliveryBadges, getExpressDeliveryStatus, toCategorySlug, getCategoryDiscountPercent
 } from "./utils.js";
 import { doc, getDoc, collection, query, where, getDocs, setDoc, addDoc, updateDoc, serverTimestamp, orderBy, limit, increment } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 import { ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-storage.js";
@@ -591,12 +591,20 @@ async function fetchProductDetail() {
                 } else {
                     const percentSold = fsInfo.limit > 0 ? Math.min(100, Math.round((fsInfo.sold / fsInfo.limit) * 100)) : 0;
                     const statusText = percentSold >= 80 ? `<i class="ti ti-bolt-filled"></i> SẮP CHÁY HÀNG ${fsInfo.sold}/${fsInfo.limit}` : `<i class="ti ti-flame-filled"></i> ĐÃ BÁN ${fsInfo.sold}/${fsInfo.limit}`;
-                    const badgeText = fsInfo.isBogo ? '<i class="ti ti-gift"></i> MUA 1 TẶNG 1 — 20/10' : (fsSettings?.title ? `<i class="ti ti-bolt-filled"></i> ${fsSettings.title.toUpperCase()}` : '<i class="ti ti-bolt-filled"></i> FLASH SALE 20/10');
+                    const badgeText = fsInfo.isB2G1
+                        ? '<i class="ti ti-gift"></i> MUA 2 TẶNG 1'
+                        : (fsInfo.isBogo
+                            ? '<i class="ti ti-gift"></i> MUA 1 TẶNG 1'
+                            : (fsSettings?.title ? `<i class="ti ti-bolt-filled"></i> ${fsSettings.title.toUpperCase()}` : '<i class="ti ti-bolt-filled"></i> FLASH SALE'));
+                    const rightHintText = fsInfo.isB2G1
+                        ? 'Mua 2 tặng 1 sản phẩm kèm theo'
+                        : (fsInfo.isBogo ? 'Tặng 1 sản phẩm kèm theo' : 'Ưu đãi có hạn');
+                    const partialNote = fsInfo.isPartialVariants ? ` (${fsInfo.appliedVariants.length} phân loại)` : '';
                     detailFlashSaleBarHtml = `
                         <div class="flashsale-progress-wrapper" style="margin-top: 12px; margin-bottom: 8px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 6px; flex-wrap: wrap;">
                                 <span class="flashsale-badge-pill" style="background: linear-gradient(135deg, #9C7156, #2B2928); color: #fff;">${badgeText}</span>
-                                <span style="font-size: 0.75rem; color: #9C7156; font-weight: 700;">${fsInfo.isBogo ? 'Tặng 1 sản phẩm kèm theo' : 'Ưu đãi có hạn'}</span>
+                                <span style="font-size: 0.75rem; color: #9C7156; font-weight: 700;">${rightHintText}${partialNote}</span>
                             </div>
                             <div class="flashsale-progress-bar" style="height: 22px; background: #E8CCB2;">
                                 <div class="flashsale-progress-fill" style="width: ${percentSold}%; background: linear-gradient(90deg, #9C7156, #2B2928);"></div>
@@ -668,14 +676,15 @@ async function fetchProductDetail() {
                         const tierStr = sessionStorage.getItem('tng_current_tier');
                         if (tierStr) {
                             const tier = JSON.parse(tierStr);
-                            if (tier && tier.discount > 0) {
-                                const memPrice = Math.round(currentPrice * (1 - tier.discount / 100));
+                            const discPct = getCategoryDiscountPercent(tier, product);
+                            if (tier && discPct > 0) {
+                                const memPrice = Math.round(currentPrice * (1 - discPct / 100));
                                 return `
-                                            <div class="dynamic-membership-price" data-price="${currentPrice}">
+                                            <div class="dynamic-membership-price" data-price="${currentPrice}" data-category="${escapeHTML(product.parentCategory || product.category || '')}">
                                                 <div style="font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-radius: 8px; border: 1px solid #f0f0f0; background: #fafafa; margin-top: 12px; margin-bottom: 5px;">
                                                     <span style="color: ${tier.color}; font-weight: 600; display: flex; align-items: center; gap: 5px;">
                                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
-                                                        Giá ${tier.name}
+                                                        Giá ${tier.name} (-${discPct}%)
                                                     </span> 
                                                     <strong style="color: #e74c3c; font-size: 1.1rem;">${new Intl.NumberFormat('vi-VN').format(memPrice)}đ</strong>
                                                 </div>
@@ -924,15 +933,17 @@ async function fetchProductDetail() {
                             }
                         }
                     }
-                },
-                "aggregateRating": {
-                    "@type": "AggregateRating",
-                    "ratingValue": displayRating,
-                    "bestRating": "5",
-                    "worstRating": "1",
-                    "ratingCount": p.reviewCount ? p.reviewCount.toString() : "1"
                 }
             };
+            if (Number(p.reviewCount || 0) > 0 && Number(p.rating || 0) > 0) {
+                productSchema.aggregateRating = {
+                    "@type": "AggregateRating",
+                    "ratingValue": Number(p.rating).toFixed(1),
+                    "bestRating": "5",
+                    "worstRating": "1",
+                    "reviewCount": String(Number(p.reviewCount))
+                };
+            }
 
             // Tối ưu SEO: Breadcrumb Schema
             const baseUrl = window.location.origin;

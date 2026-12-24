@@ -58,6 +58,14 @@ export interface Product {
   usage?: { isDishwasherSafe?: boolean; isMicrowaveSafe?: boolean; isOvenSafe?: boolean; isFoodSafe?: boolean };
 }
 
+export interface GiftSelectionItem {
+  key: string;
+  type: 'color' | 'pattern' | 'combo' | '';
+  name: string;
+  imageUrl?: string;
+  qty: number;
+}
+
 export interface CartItem {
   id: string; // unique item key: productId + variantKey
   productId: string;
@@ -66,12 +74,25 @@ export interface CartItem {
   originalPrice?: number;
   quantity: number;
   imageUrl?: string;
+  category?: string;
+  parentCategory?: string;
   variant?: {
     type?: 'color' | 'pattern' | 'combo';
     name?: string;
     imageUrl?: string;
   };
   maxStock: number;
+  isGift?: boolean;
+  realProductId?: string;
+  parentProductId?: string;
+  dealType?: string;
+  dealLabel?: string;
+  buyQty?: number;
+  getQty?: number;
+  giftVariantKey?: string;
+  giftSelections?: GiftSelectionItem[];
+  allowedGiftVariants?: string[];
+  allowGiftVariantChoice?: boolean;
 }
 
 export interface ShippingAddress {
