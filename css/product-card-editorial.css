@@ -62,7 +62,7 @@ body:not(.admin-dashboard-layout) .product-card:not(.skeleton):hover .product-ca
     transform: scale(1.06) !important;
 }
 
-/* ---------- Editorial Single-Line Glass Pill Badges ---------- */
+/* ---------- Editorial Circular Ceramic Stamp Badges ---------- */
 body:not(.admin-dashboard-layout) .product-card .sale-badge,
 body:not(.admin-dashboard-layout) .product-card .out-of-stock-badge,
 body:not(.admin-dashboard-layout) .product-card .product-badge-circle,
@@ -71,52 +71,67 @@ body:not(.admin-dashboard-layout) .product-card .new-badge,
 body:not(.admin-dashboard-layout) .product-card .badge-new,
 body:not(.admin-dashboard-layout) .product-card .badge-hot,
 body:not(.admin-dashboard-layout) .product-card .badge-noel {
-    width: auto !important;
-    height: 24px !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    padding: 0 10px !important;
-    border-radius: 999px !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    padding: 4px !important;
+    border-radius: 50% !important;
     display: inline-flex !important;
-    flex-direction: row !important;
+    flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 4px !important;
+    gap: 1px !important;
     transform: none !important;
-    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
-    font-size: 9.5px !important;
-    font-weight: 500 !important;
-    line-height: 1 !important;
-    letter-spacing: 0.1em !important;
+    text-align: center !important;
+    font-family: 'Inter Tight', 'Inter', sans-serif !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    line-height: 1.08 !important;
+    letter-spacing: 0.03em !important;
     text-transform: uppercase !important;
-    white-space: nowrap !important;
+    white-space: normal !important;
+    word-break: break-word !important;
     backdrop-filter: blur(8px) !important;
     -webkit-backdrop-filter: blur(8px) !important;
-    box-shadow: 0 4px 12px -2px rgba(28, 18, 12, 0.16) !important;
+    box-shadow: 0 6px 16px -3px rgba(28, 18, 12, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
 }
 
 body:not(.admin-dashboard-layout) .product-card .product-badge-circle span {
     font-family: inherit !important;
     font-size: inherit !important;
     font-weight: inherit !important;
-    line-height: 1 !important;
+    line-height: 1.08 !important;
     letter-spacing: inherit !important;
     opacity: 1 !important;
     color: inherit !important;
+    display: block !important;
 }
 
 body:not(.admin-dashboard-layout) .product-card .sale-badge {
-    background: rgba(28, 18, 12, 0.9) !important;
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    min-height: 46px !important;
+    background: rgba(28, 18, 12, 0.92) !important;
     color: #E8CCB2 !important;
-    border: 1px solid rgba(232, 204, 178, 0.25) !important;
+    border: 1px solid rgba(232, 204, 178, 0.32) !important;
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0 !important;
     top: 10px !important;
     left: 10px !important;
 }
 
 body:not(.admin-dashboard-layout) .product-card .out-of-stock-badge {
-    background: rgba(28, 18, 12, 0.78) !important;
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    min-height: 46px !important;
+    background: rgba(28, 18, 12, 0.84) !important;
     color: #FAF4EB !important;
-    border: 1px solid rgba(250, 244, 235, 0.22) !important;
+    border: 1px solid rgba(250, 244, 235, 0.26) !important;
     top: 10px !important;
     left: 10px !important;
     right: auto !important;
@@ -125,31 +140,52 @@ body:not(.admin-dashboard-layout) .product-card .out-of-stock-badge {
 
 body:not(.admin-dashboard-layout) .product-card .badge-hot,
 body:not(.admin-dashboard-layout) .product-card .bestseller-badge {
-    background: rgba(250, 244, 235, 0.92) !important;
+    background: rgba(250, 244, 235, 0.94) !important;
     color: #4A2D1B !important;
-    border: 1px solid rgba(74, 45, 27, 0.18) !important;
+    border: 1px solid rgba(74, 45, 27, 0.24) !important;
 }
 
 body:not(.admin-dashboard-layout) .product-card .badge-new,
 body:not(.admin-dashboard-layout) .product-card .new-badge {
-    background: rgba(232, 204, 178, 0.94) !important;
+    background: rgba(232, 204, 178, 0.95) !important;
     color: #1C120C !important;
-    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    border: 1px solid rgba(43, 26, 16, 0.18) !important;
 }
 
 body:not(.admin-dashboard-layout) .product-card .badge-noel {
-    background: rgba(124, 45, 18, 0.9) !important;
+    background: rgba(124, 45, 18, 0.92) !important;
     color: #FAF4EB !important;
-    border: 1px solid rgba(250, 244, 235, 0.22) !important;
+    border: 1px solid rgba(250, 244, 235, 0.26) !important;
 }
 
 body:not(.admin-dashboard-layout) .product-card .product-badges-corner {
     top: 10px !important;
     right: 10px !important;
-    gap: 5px !important;
+    gap: 6px !important;
     display: flex !important;
     flex-direction: column !important;
-    align-items: flex-end !important;
+    align-items: center !important;
+}
+
+@media (max-width: 640px) {
+    body:not(.admin-dashboard-layout) .product-card .sale-badge,
+    body:not(.admin-dashboard-layout) .product-card .out-of-stock-badge,
+    body:not(.admin-dashboard-layout) .product-card .product-badge-circle,
+    body:not(.admin-dashboard-layout) .product-card .bestseller-badge,
+    body:not(.admin-dashboard-layout) .product-card .new-badge,
+    body:not(.admin-dashboard-layout) .product-card .badge-new,
+    body:not(.admin-dashboard-layout) .product-card .badge-hot,
+    body:not(.admin-dashboard-layout) .product-card .badge-noel {
+        width: 38px !important;
+        height: 38px !important;
+        min-width: 38px !important;
+        min-height: 38px !important;
+        font-size: 8px !important;
+        padding: 3px !important;
+    }
+    body:not(.admin-dashboard-layout) .product-card .sale-badge {
+        font-size: 9px !important;
+    }
 }
 
 /* ---------- Editorial Info Block ---------- */

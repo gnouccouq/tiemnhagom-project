@@ -1570,12 +1570,196 @@ async function initGoogleMapsReviews() {
     render(0, false);
 }
 
+function initDownloadMotionSystem() {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+    /* 1. Top Scroll Progress Hairline */
+    let progEl = document.querySelector('.tng-scroll-progress');
+    if (!progEl) {
+        progEl = document.createElement('div');
+        progEl.className = 'tng-scroll-progress';
+        progEl.setAttribute('aria-hidden', 'true');
+        document.body.prepend(progEl);
+    }
+
+    /* 2. Monumental Character Slide-Up on .tng-hello-section */
+    const helloSec = document.querySelector('.tng-hello-section');
+    if (helloSec && !helloSec.dataset.charsReady) {
+        helloSec.dataset.charsReady = '1';
+        let charIdx = 0;
+        helloSec.querySelectorAll('.tng-hello-l1, .tng-hello-l2').forEach((line) => {
+            const text = line.textContent || '';
+            line.innerHTML = Array.from(text).map((ch) => {
+                if (ch === ' ') return ' ';
+                return `<span class="ch" style="--i:${charIdx++}">${ch}</span>`;
+            }).join('');
+        });
+        if (reduce) {
+            helloSec.classList.add('is-in', 'is-done');
+        } else {
+            const helloIO = new IntersectionObserver((entries, io) => {
+                if (!entries[0].isIntersecting) return;
+                helloSec.classList.add('is-in');
+                setTimeout(() => helloSec.classList.add('is-done'), 1400);
+                io.disconnect();
+            }, { threshold: 0.22 });
+            helloIO.observe(helloSec);
+        }
+    }
+
+    /* 3. Smooth Spring Stagger Reveal for Sections & Dynamic Grids */
+    const revealIO = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+            if (!en.isIntersecting) return;
+            en.target.classList.add('is-in');
+            revealIO.unobserve(en.target);
+        });
+    }, { threshold: 0.08, rootMargin: '0px 0px -5% 0px' });
+
+    const bindRevealTargets = (root = document) => {
+        // Section headers & key editorial blocks
+        root.querySelectorAll('.tng-home-sec-header, .tng-story-table-row, .tng-faq-item, .flower-intro-section, .event-intro-section, .lookbook-intro-section').forEach((el) => {
+            if (el.dataset.tngRevealBound) return;
+            el.dataset.tngRevealBound = '1';
+            el.classList.add('tng-reveal');
+            if (reduce) el.classList.add('is-in');
+            else revealIO.observe(el);
+        });
+
+        // Staggered grids (categories, collections, products, blog cards)
+        const gridSelectors = [
+            '#home-category-grid > .tng-home-cat-card',
+            '#collection-grid > a, #collection-grid > .collection-card',
+            '.product-grid > .product-card',
+            '#home-blog-grid > .home-blog-card'
+        ];
+        gridSelectors.forEach((sel) => {
+            root.querySelectorAll(sel).forEach((card, idx) => {
+                if (card.dataset.tngRevealBound) return;
+                card.dataset.tngRevealBound = '1';
+                card.classList.add('tng-reveal');
+                card.style.setProperty('--rd', `${(idx % 4) * 0.07}s`);
+                if (reduce) card.classList.add('is-in');
+                else revealIO.observe(card);
+            });
+        });
+    };
+
+    bindRevealTargets(document);
+    const mo = new MutationObserver((muts) => {
+        if (muts.some((m) => m.addedNodes && m.addedNodes.length > 0)) {
+            bindRevealTargets(document);
+        }
+    });
+    const mainEl = document.querySelector('main');
+    if (mainEl) mo.observe(mainEl, { childList: true, subtree: true });
+
+    /* 4. Subtle Scroll Parallax on Showcase Images */
+    const parallaxImgs = Array.from(document.querySelectorAll('.tng-story-portrait img, .flower-intro-image img, .event-intro-image img'));
+    parallaxImgs.forEach((img) => img.classList.add('tng-parallax-img'));
+
+    /* 5. Floating Glaze Dock (Desktop/Tablet) */
+    let dock = document.querySelector('.tng-home-dock');
+    const dockItems = [
+        { id: 'home-categories-section', label: 'Danh mục' },
+        { id: 'home-collections-section', label: 'Bộ sưu tập' },
+        { id: 'home-bestseller-section', label: 'Sản phẩm' },
+        { id: 'home-story-section', label: 'Về Tiệm' },
+        { id: 'home-blog-section', label: 'Tạp chí' }
+    ];
+    if (!dock) {
+        dock = document.createElement('nav');
+        dock.className = 'tng-home-dock';
+        dock.setAttribute('aria-label', 'Điều hướng nhanh trang chủ');
+        dock.innerHTML = `<span class="tng-home-dock__pill" aria-hidden="true"></span>` +
+            dockItems.map((it) => `<a href="#${it.id}" data-dock="${it.id}">${it.label}</a>`).join('');
+        document.body.appendChild(dock);
+    }
+    const dockLinks = Array.from(dock.querySelectorAll('a[data-dock]'));
+    const dockTargets = dockLinks.map((a) => document.getElementById(a.dataset.dock));
+    let dockActive = null;
+
+    const placePill = (a) => {
+        if (!a) { dock.style.setProperty('--po', '0'); return; }
+        dock.style.setProperty('--px', a.offsetLeft + 'px');
+        dock.style.setProperty('--pw', a.offsetWidth + 'px');
+        dock.style.setProperty('--po', '1');
+    };
+
+    /* 6. Unified Scroll Loop (Progress Bar, Dynamic Curved Arch, Parallax, Dock) */
+    const darkZone = document.querySelector('section.story-section.tng-story-scaleup');
+    const heroEl = document.querySelector('.hero-carousel');
+    let ticking = false;
+
+    const onScroll = () => {
+        ticking = false;
+        const vh = window.innerHeight || 800;
+        const docH = Math.max(1, document.documentElement.scrollHeight - vh);
+
+        // Top scroll progress bar
+        progEl.style.setProperty('--p', clamp(window.scrollY / docH).toFixed(4));
+
+        // Dynamic curved top arch on Dark Glaze Zone (120px -> 30px)
+        if (darkZone && window.innerWidth > 900) {
+            const r = darkZone.getBoundingClientRect();
+            const p = clamp(1 - r.top / vh);
+            darkZone.style.setProperty('--curve', (120 - p * 90).toFixed(0) + 'px');
+        }
+
+        // Subtle image parallax
+        if (!reduce) {
+            parallaxImgs.forEach((img) => {
+                const parent = img.parentElement;
+                if (!parent) return;
+                const r = parent.getBoundingClientRect();
+                if (r.bottom < -100 || r.top > vh + 100) return;
+                const t = (r.top + r.height / 2 - vh / 2) / vh;
+                img.style.setProperty('--py', (-t * 28).toFixed(1) + 'px');
+            });
+        }
+
+        // Floating Glaze Dock visibility + sliding active pill
+        if (dock && window.innerWidth > 900) {
+            const pastHero = heroEl ? heroEl.getBoundingClientRect().bottom < vh * 0.55 : window.scrollY > 360;
+            const nearBottom = window.scrollY + vh >= document.documentElement.scrollHeight - 160;
+            dock.classList.toggle('is-visible', pastHero && !nearBottom);
+
+            let active = null;
+            dockTargets.forEach((t, i) => {
+                if (!t) return;
+                const r = t.getBoundingClientRect();
+                if (r.top < vh * 0.5 && r.bottom > vh * 0.35) active = dockLinks[i];
+            });
+            if (active !== dockActive) {
+                dockActive = active;
+                dockLinks.forEach((a) => {
+                    if (a === active) a.setAttribute('aria-current', 'true');
+                    else a.removeAttribute('aria-current');
+                });
+                placePill(active);
+            }
+        }
+    };
+
+    const requestTick = () => {
+        if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(onScroll);
+        }
+    };
+    window.addEventListener('scroll', requestTick, { passive: true });
+    window.addEventListener('resize', () => { placePill(dockActive); requestTick(); }, { passive: true });
+    onScroll();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initHeader('./');
     initStoryWordReveal();
     initEcoWaveStage();
     initDraggableStickers();
     initGoogleMapsReviews();
+    initDownloadMotionSystem();
     
     // Kích hoạt ngay lập tức mà không cần chờ Auth để tăng tốc độ load
     initHeroCarousel();
