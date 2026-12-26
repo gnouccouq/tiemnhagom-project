@@ -1424,3 +1424,224 @@ body.flash-sale-page {
         opacity: 0.86;
     }
 }
+
+/* ==========================================================================
+   MEN GỐM 2-COLOR EDITORIAL OVERRIDE — FLASH SALE (#FAF4EB & #633F28)
+   Đồng bộ tuyệt đối 2 màu thương hiệu, chữ Be Vietnam Pro 900 in hoa line-height 1.18
+   ========================================================================== */
+body.flash-sale-page {
+    background: #FAF4EB !important;
+    background-image: none !important;
+    color: #633F28 !important;
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+}
+
+body.flash-sale-page .fs-fullscreen-hero {
+    background-color: #633F28 !important;
+    color: #FAF4EB !important;
+}
+
+body.flash-sale-page .fs-hero-backdrop {
+    filter: brightness(0.42) sepia(0.35) saturate(0.85) !important;
+}
+
+body.flash-sale-page .fs-hero-vignette {
+    background:
+        radial-gradient(circle at 50% 35%, rgba(99, 63, 40, 0.58) 0%, rgba(74, 45, 27, 0.86) 62%, rgba(56, 33, 19, 0.96) 100%) !important;
+}
+
+body.flash-sale-page .fs-live-pill {
+    color: #FAF4EB !important;
+    opacity: 0.9;
+}
+
+body.flash-sale-page .fs-live-dot {
+    background: #FAF4EB !important;
+    box-shadow: 0 0 0 0 rgba(250, 244, 235, 0.7) !important;
+}
+
+body.flash-sale-page .fs-date-emblem {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 900 !important;
+    line-height: 1.12 !important;
+    letter-spacing: -0.02em !important;
+    background: none !important;
+    -webkit-background-clip: initial !important;
+    background-clip: initial !important;
+    color: #FAF4EB !important;
+    text-shadow: none !important;
+}
+
+body.flash-sale-page .fs-hero-title {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 900 !important;
+    text-transform: uppercase !important;
+    line-height: 1.18 !important;
+    letter-spacing: -0.02em !important;
+    color: #FAF4EB !important;
+}
+
+body.flash-sale-page .fs-hero-subtitle,
+body.flash-sale-page .fs-countdown-caption,
+body.flash-sale-page .fs-perk-chip,
+body.flash-sale-page .fs-scroll-cue {
+    color: rgba(250, 244, 235, 0.88) !important;
+}
+
+body.flash-sale-page .fs-cd-tile {
+    background: #FAF4EB !important;
+    border: 1.5px solid rgba(250, 244, 235, 0.65) !important;
+    color: #633F28 !important;
+    box-shadow: 0 14px 32px rgba(40, 22, 11, 0.32) !important;
+}
+
+body.flash-sale-page .fs-cd-num {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 900 !important;
+    color: #633F28 !important;
+}
+
+body.flash-sale-page .fs-cd-label {
+    color: rgba(99, 63, 40, 0.72) !important;
+}
+
+body.flash-sale-page .fs-cd-sep {
+    color: #FAF4EB !important;
+}
+
+body.flash-sale-page .fs-hero-btn--primary {
+    background: #FAF4EB !important;
+    color: #633F28 !important;
+    border: 1.5px solid #FAF4EB !important;
+    box-shadow: none !important;
+}
+
+body.flash-sale-page .fs-hero-btn--primary:hover {
+    background: #F3E9DC !important;
+    border-color: #F3E9DC !important;
+}
+
+body.flash-sale-page .fs-hero-btn--ghost {
+    background: transparent !important;
+    color: #FAF4EB !important;
+    border: 1.5px solid rgba(250, 244, 235, 0.65) !important;
+}
+
+body.flash-sale-page .fs-hero-btn--ghost:hover {
+    background: #FAF4EB !important;
+    color: #633F28 !important;
+    border-color: #FAF4EB !important;
+}
+
+/* Sticky bar & filter pills on #FAF4EB */
+body.flash-sale-page .fs-sticky-bar {
+    background: rgba(250, 244, 235, 0.96) !important;
+    border-bottom: 1px solid rgba(99, 63, 40, 0.16) !important;
+    backdrop-filter: blur(10px);
+}
+
+body.flash-sale-page .fs-quick-jump-btn,
+body.flash-sale-page .fs-price-pill {
+    background: #FFFDF9 !important;
+    color: #633F28 !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.22) !important;
+    border-radius: 999px !important;
+}
+
+body.flash-sale-page .fs-quick-jump-btn.active,
+body.flash-sale-page .fs-quick-jump-btn:hover,
+body.flash-sale-page .fs-price-pill.active,
+body.flash-sale-page .fs-price-pill:hover {
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+    border-color: #633F28 !important;
+}
+
+body.flash-sale-page .fs-mini-countdown {
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+    border: 1px solid #633F28 !important;
+    border-radius: 999px !important;
+}
+
+body.flash-sale-page .fs-mini-countdown strong {
+    color: #FAF4EB !important;
+}
+
+body.flash-sale-page .fs-sort-pill {
+    background: #FFFDF9 !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.22) !important;
+    color: #633F28 !important;
+    border-radius: 999px !important;
+}
+
+body.flash-sale-page .fs-sort-pill label,
+body.flash-sale-page .fs-sort-pill select {
+    color: #633F28 !important;
+}
+
+/* Stage shelves & deal cards */
+body.flash-sale-page .fs-stage-card,
+body.flash-sale-page .fs-stage-block {
+    background: #F3E9DC !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.16) !important;
+    color: #633F28 !important;
+    box-shadow: none !important;
+}
+
+body.flash-sale-page .fs-stage-title,
+body.flash-sale-page .fs-empty-state h3 {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 900 !important;
+    text-transform: uppercase !important;
+    line-height: 1.18 !important;
+    color: #633F28 !important;
+}
+
+body.flash-sale-page .fs-stage-subtitle,
+body.flash-sale-page .fs-stage-note,
+body.flash-sale-page .fs-empty-state p {
+    color: rgba(99, 63, 40, 0.78) !important;
+}
+
+body.flash-sale-page .fs-deal-card {
+    background: #FFFDF9 !important;
+    border: 1px solid rgba(99, 63, 40, 0.14) !important;
+    color: #633F28 !important;
+}
+
+body.flash-sale-page .fs-deal-title,
+body.flash-sale-page .fs-deal-sale-price {
+    color: #633F28 !important;
+}
+
+body.flash-sale-page .fs-deal-old-price {
+    color: rgba(99, 63, 40, 0.5) !important;
+}
+
+body.flash-sale-page .fs-deal-discount-tag {
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+    border-radius: 999px !important;
+}
+
+body.flash-sale-page .fs-quota-bar {
+    background: rgba(99, 63, 40, 0.14) !important;
+    border: 1px solid rgba(99, 63, 40, 0.2) !important;
+}
+
+body.flash-sale-page .fs-quota-fill {
+    background: #633F28 !important;
+}
+
+body.flash-sale-page .fs-quota-text {
+    color: #633F28 !important;
+    text-shadow: none !important;
+}
+
+body.flash-sale-page .fs-empty-state {
+    background: #FFFDF9 !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.16) !important;
+    border-radius: 24px !important;
+    color: #633F28 !important;
+}

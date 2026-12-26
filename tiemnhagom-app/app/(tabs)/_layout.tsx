@@ -47,6 +47,13 @@ export default function TabLayout() {
     null;
 
   const [circularAvatarUri, setCircularAvatarUri] = useState<string | null>(null);
+  const [canRunAvatarProcessor, setCanRunAvatarProcessor] = useState(false);
+
+  // Hoãn khởi chạy WebView cắt avatar 1.5s để tránh tranh chấp luồng JS/WKWebView lúc mới mở app
+  useEffect(() => {
+    const tId = setTimeout(() => setCanRunAvatarProcessor(true), 1500);
+    return () => clearTimeout(tId);
+  }, []);
 
   // Đọc file avatar hình tròn đã cache sẵn trong bộ nhớ đệm
   useEffect(() => {
@@ -77,7 +84,7 @@ export default function TabLayout() {
   }, [activeAvatar]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: Colors.background }}>
+    <>
       <NativeTabs
         tintColor="#9C7156"
         backgroundColor={Colors.background}
@@ -185,7 +192,9 @@ export default function TabLayout() {
       </NativeTabs>
 
       {/* Headless processor cắt ảnh tròn và viền men gốm #E8CCB2 trong suốt anti-aliased */}
-      <CircularAvatarProcessor avatarUrl={avatarUrl} onProcessed={setCircularAvatarUri} />
-    </View>
+      {canRunAvatarProcessor && (
+        <CircularAvatarProcessor avatarUrl={avatarUrl} onProcessed={setCircularAvatarUri} />
+      )}
+    </>
   );
 }

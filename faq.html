@@ -20,11 +20,10 @@
     <meta property="og:image" content="https://tiemnhagom.vn/Asset/images/hero-bg.jpg">
     <meta property="og:locale" content="vi_VN">
 
-    <link rel="stylesheet" href="./css/style.css?v=16">
+    <link rel="stylesheet" href="./css/style.css?v=58">
+    <link rel="stylesheet" href="./css/support-editorial.css?v=1">
     <link rel="icon" type="image/png" href="./Asset/icons/favicon.png">
     <link rel="apple-touch-icon" href="./Asset/icons/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap"
-        rel="stylesheet">
 
     <!-- Schema FAQPage -->
     <script type="application/ld+json">
@@ -69,15 +68,30 @@
     </script>
 
     <style>
+        body.faq-page-mg {
+            background-color: #FAF4EB;
+            color: #633F28;
+        }
         #col-hero {
             background-attachment: scroll;
             background-position: center;
             background-size: cover;
             width: 100%;
-            height: 30vh;
-            min-height: 260px;
+            height: 34vh;
+            min-height: 290px;
             margin-top: -80px;
             margin-bottom: 3rem;
+            background-color: #633F28;
+        }
+        .faq-hero-title {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            color: #FAF4EB !important;
+            font-size: clamp(1.9rem, 4.2vw, 3.1rem) !important;
+            font-weight: 900 !important;
+            letter-spacing: -0.02em !important;
+            line-height: 1.18 !important;
+            text-transform: uppercase !important;
+            margin: 0 0 10px 0 !important;
         }
 
         .faq-wrapper {
@@ -93,16 +107,18 @@
             overflow-x: auto;
             padding-bottom: 8px;
             scrollbar-width: none;
+            justify-content: center;
+            flex-wrap: wrap;
         }
 
         .faq-tab-btn {
-            padding: 8px 18px;
-            border-radius: 30px;
-            border: 1px solid #e2e8f0;
-            background: #fff;
-            color: #4a5568;
+            padding: 9px 20px;
+            border-radius: 999px;
+            border: 1.5px solid rgba(99, 63, 40, 0.22);
+            background: #FFFDF9;
+            color: #633F28;
             font-size: 0.88rem;
-            font-weight: 500;
+            font-weight: 600;
             cursor: pointer;
             white-space: nowrap;
             transition: all 0.2s ease;
@@ -110,88 +126,89 @@
 
         .faq-tab-btn.active,
         .faq-tab-btn:hover {
-            background: #2c3e50;
-            color: #fff;
-            border-color: #2c3e50;
+            background: #633F28;
+            color: #FAF4EB;
+            border-color: #633F28;
         }
 
         .faq-item {
-            background: #fff;
-            border-radius: 10px;
-            border: 1px solid #edf2f7;
+            background: #FFFDF9;
+            border-radius: 18px;
+            border: 1.5px solid rgba(99, 63, 40, 0.16);
             margin-bottom: 12px;
             overflow: hidden;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.02);
-            transition: box-shadow 0.2s ease;
+            box-shadow: 0 6px 18px rgba(99, 63, 40, 0.04);
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
         }
 
         .faq-item:hover {
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+            box-shadow: 0 10px 24px rgba(99, 63, 40, 0.08);
+            border-color: rgba(99, 63, 40, 0.3);
         }
 
         .faq-question {
-            padding: 18px 22px;
+            padding: 20px 24px;
             cursor: pointer;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-weight: 600;
+            font-weight: 700;
             font-size: 0.98rem;
-            color: #2d3748;
+            color: #633F28;
             user-select: none;
         }
 
         .faq-question svg {
-            transition: transform 0.3s ease;
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
             flex-shrink: 0;
             margin-left: 15px;
-            color: #718096;
+            color: rgba(99, 63, 40, 0.65);
         }
 
         .faq-item.open .faq-question svg {
             transform: rotate(180deg);
-            color: #2c3e50;
+            color: #633F28;
         }
 
         .faq-answer {
             max-height: 0;
             overflow: hidden;
-            transition: max-height 0.35s ease, padding 0.35s ease;
-            padding: 0 22px;
-            color: #4a5568;
+            transition: max-height 0.38s cubic-bezier(0.22, 1, 0.36, 1), padding 0.32s ease;
+            padding: 0 24px;
+            color: rgba(99, 63, 40, 0.84);
             font-size: 0.92rem;
-            line-height: 1.6;
-            background: #fafafa;
+            line-height: 1.68;
+            background: #FAF4EB;
             border-top: 1px solid transparent;
         }
 
         .faq-item.open .faq-answer {
-            max-height: 400px;
-            padding: 16px 22px 20px;
-            border-top-color: #edf2f7;
+            max-height: 440px;
+            padding: 16px 24px 22px;
+            border-top-color: rgba(99, 63, 40, 0.14);
         }
 
         .faq-support-box {
             margin-top: 3.5rem;
-            background: #f7f6f2;
-            border-radius: 12px;
-            padding: 2rem;
+            background: #F3E9DC;
+            border-radius: 22px;
+            padding: 2.4rem 2rem;
             text-align: center;
-            border: 1px dashed #cbd5e1;
+            border: 1.5px solid rgba(99, 63, 40, 0.18);
+            color: #633F28;
         }
     </style>
 </head>
 
-<body class="home-page">
+<body class="home-page faq-page-mg">
     <div id="header-placeholder"></div>
 
     <main>
         <section id="col-hero"
-            style="background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.4)), url('https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?q=80&w=1600'); display: flex; align-items: center; justify-content: center; position: relative;">
-            <div style="text-align: center; z-index: 10;">
-                <h1 style="color: #fff; font-size: 1.8rem; font-weight: 600; letter-spacing: 1px; margin-bottom: 6px;">
-                    Câu hỏi thường gặp (FAQ)</h1>
-                <p style="color: rgba(255,255,255,0.9); font-size: 0.95rem; margin: 0;">Giải đáp các thắc mắc phổ biến
+            style="background-image: linear-gradient(rgba(99, 63, 40, 0.74), rgba(74, 45, 27, 0.84)), url('https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?q=80&w=1600'); display: flex; align-items: center; justify-content: center; position: relative;">
+            <div style="text-align: center; z-index: 10; padding: 0 20px;">
+                <h1 class="faq-hero-title">CÂU HỎI THƯỜNG GẶP</h1>
+                <p style="color: rgba(250, 244, 235, 0.9); font-size: 0.96rem; margin: 0;">Giải đáp các thắc mắc phổ biến
                     về gốm sứ và dịch vụ tại Tiệm Nhà Gốm</p>
             </div>
         </section>

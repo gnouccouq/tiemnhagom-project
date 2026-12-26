@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap');
 @import url('noel.css?v=3');
 @import url('notifications.css?v=3');
 @import url('search-modal.css?v=1');
@@ -16,19 +17,19 @@
 }
 
 html {
-    font-size: 110%;
-    /* TÄƒng toÃ n bá»™ cá»¡ chá»¯ trÃªn trang web lÃªn khoáº£ng 10% */
+    font-size: 95%;
+    /* Tinh chỉnh tỷ lệ gốc phù hợp x-height của Be Vietnam Pro (giảm từ 110% cũ của Elle Gabor) */
     scroll-behavior: smooth;
 }
 
 :root {
-    --bg-cream: #F7F6F2;
-    --text-black: #000000;
+    --bg-cream: #FAF4EB;
+    --text-black: #633F28;
     --card-bg: #ffffff;
-    --border-color: #f0f0f0;
-    --nav-bg: rgba(247, 246, 242, 0.25);
-    --font-serif: 'Elle Gabor Std Light', serif;
-    --font-sans: 'Montserrat', sans-serif;
+    --border-color: rgba(99, 63, 40, 0.16);
+    --nav-bg: rgba(250, 244, 235, 0.85);
+    --font-serif: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 @keyframes pulse {
@@ -18055,8 +18056,8 @@ i.ti {
 
     .profile-layout-container .profile-sidebar .profile-nav.tng-sliding-ready .tng-sliding-pill {
         z-index: 0;
-        background: #fff7ed;
-        border-radius: 10px;
+        background: #633F28;
+        border-radius: 999px;
     }
 
     .profile-layout-container .profile-sidebar .profile-nav.tng-sliding-ready .profile-nav-btn.active {
@@ -18869,3 +18870,118 @@ body.dark-mode .btn-notifications .notif-count-badge {
     color: #ffffff;
     border-color: #000000;
 }
+
+/* ==========================================================================
+   MEN GỐM 2-COLOR EDITORIAL PILL BUTTONS (#633F28 & #FAF4EB) — WEB STOREFRONT
+   Áp dụng đồng bộ cho toàn bộ nút hành động Web (bảo vệ riêng Admin Dashboard)
+   ========================================================================== */
+body:not(.admin-dashboard-layout) .btn-dark,
+body:not(.admin-dashboard-layout) .btn-primary,
+body:not(.admin-dashboard-layout) .btn-place-order,
+body:not(.admin-dashboard-layout) .v2-btn-buy-now,
+body:not(.admin-dashboard-layout) .v2-sticky-btn-buy,
+body:not(.admin-dashboard-layout) .drawer-cart-footer .btn-primary,
+body:not(.admin-dashboard-layout) .profile-save-btn:not(:disabled),
+body:not(.admin-dashboard-layout) .tracking-btn,
+body:not(.admin-dashboard-layout) .tng-loc-btn-allow {
+    background-color: #633F28 !important;
+    color: #FAF4EB !important;
+    border: 1.5px solid #633F28 !important;
+    border-radius: 999px !important;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.25s ease,
+                color 0.25s ease,
+                border-color 0.25s ease !important;
+}
+
+body:not(.admin-dashboard-layout) .btn-dark:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .btn-primary:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .btn-place-order:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .v2-btn-buy-now:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .v2-sticky-btn-buy:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .drawer-cart-footer .btn-primary:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .profile-save-btn:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .tracking-btn:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .tng-loc-btn-allow:hover:not(:disabled) {
+    transform: translateY(-2px);
+    background-color: transparent !important;
+    color: #633F28 !important;
+    opacity: 1 !important;
+}
+
+body:not(.admin-dashboard-layout) .btn-outline,
+body:not(.admin-dashboard-layout) .btn-minimal,
+body:not(.admin-dashboard-layout) .btn-minimal-add,
+body:not(.admin-dashboard-layout) .v2-btn-add-cart,
+body:not(.admin-dashboard-layout) .v2-sticky-btn-cart,
+body:not(.admin-dashboard-layout) .tng-loc-btn-later {
+    background-color: transparent !important;
+    color: #633F28 !important;
+    border: 1.5px solid #633F28 !important;
+    border-radius: 999px !important;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.25s ease,
+                color 0.25s ease,
+                border-color 0.25s ease !important;
+}
+
+body:not(.admin-dashboard-layout) .btn-outline:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .btn-minimal:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .btn-minimal-add:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .v2-btn-add-cart:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .v2-sticky-btn-cart:hover:not(:disabled),
+body:not(.admin-dashboard-layout) .tng-loc-btn-later:hover:not(:disabled) {
+    transform: translateY(-2px);
+    background-color: #633F28 !important;
+    color: #FAF4EB !important;
+    opacity: 1 !important;
+}
+
+body.dark-mode:not(.admin-dashboard-layout) .btn-dark,
+body.dark-mode:not(.admin-dashboard-layout) .btn-primary,
+body.dark-mode:not(.admin-dashboard-layout) .btn-place-order,
+body.dark-mode:not(.admin-dashboard-layout) .v2-btn-buy-now,
+body.dark-mode:not(.admin-dashboard-layout) .v2-sticky-btn-buy {
+    background-color: #FAF4EB !important;
+    color: #633F28 !important;
+    border-color: #FAF4EB !important;
+}
+
+body.dark-mode:not(.admin-dashboard-layout) .btn-dark:hover:not(:disabled),
+body.dark-mode:not(.admin-dashboard-layout) .btn-primary:hover:not(:disabled),
+body.dark-mode:not(.admin-dashboard-layout) .btn-place-order:hover:not(:disabled),
+body.dark-mode:not(.admin-dashboard-layout) .v2-btn-buy-now:hover:not(:disabled),
+body.dark-mode:not(.admin-dashboard-layout) .v2-sticky-btn-buy:hover:not(:disabled) {
+    background-color: transparent !important;
+    color: #FAF4EB !important;
+}
+
+body.dark-mode:not(.admin-dashboard-layout) .btn-outline,
+body.dark-mode:not(.admin-dashboard-layout) .btn-minimal,
+body.dark-mode:not(.admin-dashboard-layout) .btn-minimal-add,
+body.dark-mode:not(.admin-dashboard-layout) .v2-btn-add-cart,
+body.dark-mode:not(.admin-dashboard-layout) .v2-sticky-btn-cart {
+    color: #FAF4EB !important;
+    border-color: #FAF4EB !important;
+}
+
+body.dark-mode:not(.admin-dashboard-layout) .btn-outline:hover:not(:disabled),
+body.dark-mode:not(.admin-dashboard-layout) .btn-minimal:hover:not(:disabled),
+body.dark-mode:not(.admin-dashboard-layout) .btn-minimal-add:hover:not(:disabled),
+body.dark-mode:not(.admin-dashboard-layout) .v2-btn-add-cart:hover:not(:disabled),
+body.dark-mode:not(.admin-dashboard-layout) .v2-sticky-btn-cart:hover:not(:disabled) {
+    background-color: #FAF4EB !important;
+    color: #633F28 !important;
+}
+
+/* ==========================================================================
+   MEN GỐM 2-COLOR EDITORIAL FOOTER & GLOBAL BUTTON SWEEP (#633F28 & #FAF4EB)
+   Đồng bộ toàn bộ Footer & các nút màu đen còn sót (bảo vệ riêng Admin Dashboard)
+... [truncated for diff preview]
+
+
+... [truncated for diff preview]

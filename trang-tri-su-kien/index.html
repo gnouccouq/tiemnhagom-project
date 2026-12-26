@@ -26,7 +26,11 @@
         content="Khám phá cuốn album các dự án trang trí bàn tiệc, backdrop sự kiện và không gian nghệ thuật thực hiện bởi Tiệm Nhà Gốm.">
     <meta name="twitter:image" content="https://tiemnhagom.vn/Asset/images/banner_decor.jpg">
 
-    <link rel="stylesheet" href="../css/style.css?v=18">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css?v=58">
+    <link rel="stylesheet" href="../css/showcase-editorial.css?v=1">
     <link rel="icon" type="image/png" href="../Asset/icons/favicon.png">
 
     <!-- Google tag (gtag.js) -->
@@ -44,23 +48,34 @@
             background-position: center;
             background-size: cover;
             width: 100%;
-            height: 30vh;
-            min-height: 300px;
+            height: 36vh;
+            min-height: 320px;
             margin-top: -80px;
             margin-bottom: 0;
+            background-color: #633F28;
+        }
+
+        #col-hero #hero-banner-title {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            color: #FAF4EB !important;
+            font-size: clamp(2rem, 4.4vw, 3.3rem) !important;
+            font-weight: 900 !important;
+            letter-spacing: -0.02em !important;
+            line-height: 1.18 !important;
+            text-transform: uppercase !important;
         }
 
         :root {
-            --alb-terracotta: #9C7156;
-            --alb-terracotta-deep: #7D563D;
-            --alb-terracotta-soft: #F4EAE0;
-            --alb-cream: #FAF8F5;
-            --alb-paper: #FDFBF7;
-            --alb-linen: #F2EBE1;
-            --alb-ink: #2B2928;
-            --alb-stone: #6E665D;
-            --alb-muted: #968C81;
-            --alb-border: #E6DDD1;
+            --alb-terracotta: #633F28;
+            --alb-terracotta-deep: #4A2D1B;
+            --alb-terracotta-soft: #F3E9DC;
+            --alb-cream: #FAF4EB;
+            --alb-paper: #FFFDF9;
+            --alb-linen: #F3E9DC;
+            --alb-ink: #633F28;
+            --alb-stone: rgba(99, 63, 40, 0.78);
+            --alb-muted: rgba(99, 63, 40, 0.56);
+            --alb-border: rgba(99, 63, 40, 0.16);
             --alb-ease: cubic-bezier(0.22, 1, 0.36, 1);
         }
 
@@ -106,12 +121,14 @@
         }
 
         .album-heading {
-            font-family: var(--font-serif);
-            font-size: clamp(1.95rem, 3.4vw, 2.75rem);
-            font-weight: 600;
+            font-family: 'Be Vietnam Pro', sans-serif;
+            font-size: clamp(1.85rem, 3.4vw, 2.75rem);
+            font-weight: 900;
+            text-transform: uppercase;
             color: var(--alb-ink);
             margin: 0 0 14px;
-            line-height: 1.25;
+            line-height: 1.18;
+            letter-spacing: -0.02em;
         }
 
         .album-heading::after {

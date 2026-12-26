@@ -227,9 +227,24 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const lastLocalWriteAtRef = useRef<number>(0);
   const pendingWritesRef = useRef<number>(0);
   const lastAddTapRef = useRef<Record<string, number>>({});
+  const prevUidRef = useRef<string | null>(currentUid);
+
+  // Xóa sạch địa chỉ giao hàng, mã giảm giá & ghi chú trong bộ nhớ khi đăng xuất hoặc đổi tài khoản
+  useEffect(() => {
+    if (prevUidRef.current !== currentUid) {
+      prevUidRef.current = currentUid;
+      setSelectedAddress(null);
+      setAppliedCoupon(null);
+      setAppliedCouponItem(null);
+      setOrderNote('');
+      setGiftCardMessage('');
+      setPackagingOptionState('none');
+    }
+  }, [currentUid]);
 
   // Tự động khởi tạo địa chỉ mặc định từ hồ sơ người dùng nếu chưa chọn
   useEffect(() => {
+    if (!currentUid || !userProfile) return;
     if (selectedAddress) return;
 
     if (userProfile?.addresses && userProfile.addresses.length > 0) {
@@ -245,7 +260,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isDefault: true,
       });
     }
-  }, [userProfile, selectedAddress]);
+  }, [currentUid, userProfile, selectedAddress]);
 
   // Kiểm tra địa chỉ đã chọn có thuộc TP. Hồ Chí Minh hay không
   const isHCM = useMemo(() => {

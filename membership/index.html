@@ -5,23 +5,42 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chương trình Thành viên Gốm-Membership - Tiệm Nhà Gốm</title>
     <meta name="description" content="Khám phá đặc quyền dành riêng cho thành viên Tiệm Nhà Gốm. Tích lũy chi tiêu để thăng hạng và nhận ưu đãi giảm giá lên đến 5% vĩnh viễn.">
-    <link rel="stylesheet" href="../css/style.css?v=18">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css?v=58">
+    <link rel="stylesheet" href="../css/account-editorial.css?v=1">
     <link rel="icon" type="image/png" href="../Asset/icons/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
     <style>
+        body.membership-page-mg {
+            background-color: #FAF4EB;
+            color: #633F28;
+        }
         #col-hero {
             background-attachment: scroll;
             background-position: center;
             background-size: cover;
             width: 100%;
-            height: 32vh;
-            min-height: 260px;
+            height: 36vh;
+            min-height: 310px;
             margin-top: -80px;
             display: flex;
             align-items: center;
             justify-content: center;
             text-align: center;
             position: relative;
+            background-color: #633F28;
+        }
+
+        #hero-banner-title {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            color: #FAF4EB !important;
+            font-size: clamp(2rem, 4.4vw, 3.3rem) !important;
+            font-weight: 900 !important;
+            letter-spacing: -0.02em !important;
+            line-height: 1.18 !important;
+            text-transform: uppercase !important;
+            margin: 0 0 10px 0 !important;
         }
 
         .membership-page-intro {
@@ -29,17 +48,21 @@
             padding: 3.5rem 1.5rem 1.5rem 1.5rem;
         }
         .membership-page-intro h2 {
-            font-family: var(--font-serif);
-            font-size: 2.3rem;
-            color: #1e293b;
-            margin-bottom: 8px;
+            font-family: 'Be Vietnam Pro', sans-serif;
+            font-size: clamp(1.6rem, 3vw, 2.3rem);
+            font-weight: 900;
+            text-transform: uppercase;
+            line-height: 1.18;
+            letter-spacing: -0.02em;
+            color: #633F28;
+            margin-bottom: 10px;
         }
         .membership-page-intro p {
-            color: #64748b;
+            color: rgba(99, 63, 40, 0.78);
             max-width: 620px;
             margin: 0 auto;
             font-size: 0.95rem;
-            line-height: 1.6;
+            line-height: 1.65;
         }
 
         /* Progress Card */
@@ -50,17 +73,20 @@
             margin: 0 auto;
         }
         .personal-progress-card {
-            background: #ffffff;
-            border-radius: 20px;
+            background: #FFFDF9;
+            border-radius: 22px;
             padding: 2rem 2.5rem;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
-            border: 1px solid #e2e8f0;
+            box-shadow: 0 12px 30px rgba(99, 63, 40, 0.06);
+            border: 1.5px solid rgba(99, 63, 40, 0.16);
         }
         .personal-progress-card h3 {
             text-align: center;
-            font-family: var(--font-serif);
-            font-size: 1.4rem;
-            color: #0f172a;
+            font-family: 'Be Vietnam Pro', sans-serif;
+            font-weight: 900;
+            text-transform: uppercase;
+            line-height: 1.18;
+            font-size: 1.35rem;
+            color: #633F28;
             margin-bottom: 1.5rem;
         }
 
@@ -69,7 +95,7 @@
             position: relative;
             max-width: 100vw;
             overflow: hidden;
-            padding-bottom: 2rem;
+            padding-bottom: 2.5rem;
         }
         .tier-showcase {
             display: flex;
@@ -106,11 +132,11 @@
         }
 
         .tier-info-box {
-            background: #ffffff;
-            border-radius: 18px;
-            padding: 24px 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.06);
-            border: 1px solid #f1f5f9;
+            background: #FFFDF9;
+            border-radius: 20px;
+            padding: 24px 22px;
+            box-shadow: 0 10px 28px rgba(99, 63, 40, 0.06);
+            border: 1.5px solid rgba(99, 63, 40, 0.16);
             flex: 1;
             display: flex;
             flex-direction: column;
@@ -119,13 +145,13 @@
 
         .tier-spend-badge {
             display: inline-block;
-            background: #fff7ed;
-            color: #c2410c;
+            background: #F3E9DC;
+            color: #633F28;
             font-weight: 700;
-            font-size: 0.85rem;
-            padding: 8px 14px;
-            border-radius: 20px;
-            border: 1px solid #fed7aa;
+            font-size: 0.84rem;
+            padding: 8px 16px;
+            border-radius: 999px;
+            border: 1px solid rgba(99, 63, 40, 0.22);
             margin-bottom: 16px;
             text-align: center;
         }
@@ -141,18 +167,18 @@
         }
         .tier-benefits-list li {
             font-size: 0.88rem;
-            color: #334155;
-            line-height: 1.5;
+            color: rgba(99, 63, 40, 0.88);
+            line-height: 1.55;
             position: relative;
             padding-left: 22px;
         }
         .tier-benefits-list li::before {
-            content: "<i class="ti ti-check"></i>";
+            content: "✓";
             position: absolute;
             left: 0;
             top: 0;
-            color: #16a34a;
-            font-weight: 700;
+            color: #633F28;
+            font-weight: 800;
         }
 
         /* Nav Arrows */
@@ -161,24 +187,24 @@
             top: 50%;
             transform: translateY(-50%);
             z-index: 20;
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
+            background: #FFFDF9;
+            border: 1.5px solid rgba(99, 63, 40, 0.25);
             border-radius: 50%;
             width: 46px;
             height: 46px;
             cursor: pointer;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            box-shadow: 0 4px 15px rgba(99, 63, 40, 0.1);
             font-size: 1.3rem;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #334155;
+            color: #633F28;
             transition: all 0.2s ease;
         }
         .slider-nav-btn:hover {
-            background: #0f172a;
-            color: #ffffff;
-            border-color: #0f172a;
+            background: #633F28;
+            color: #FAF4EB;
+            border-color: #633F28;
         }
         .slider-nav-btn.prev { left: 25px; }
         .slider-nav-btn.next { right: 25px; }
@@ -197,64 +223,69 @@
         }
 
         .how-it-works {
-            background: #ffffff;
+            background: #F3E9DC;
             padding: 5rem 5%;
             text-align: center;
+            border-top: 1px solid rgba(99, 63, 40, 0.12);
         }
         .how-it-works h2 {
-            font-family: var(--font-serif);
-            font-size: 2rem;
-            color: #0f172a;
+            font-family: 'Be Vietnam Pro', sans-serif;
+            font-weight: 900;
+            text-transform: uppercase;
+            line-height: 1.18;
+            letter-spacing: -0.02em;
+            font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+            color: #633F28;
         }
         .steps-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 30px;
+            gap: 24px;
             max-width: 1000px;
-            margin: 3.5rem auto 0;
+            margin: 3rem auto 0;
         }
         .step-item {
-            background: #f8fafc;
-            padding: 30px 20px;
-            border-radius: 16px;
-            border: 1px solid #e2e8f0;
+            background: #FFFDF9;
+            padding: 30px 22px;
+            border-radius: 20px;
+            border: 1.5px solid rgba(99, 63, 40, 0.16);
         }
         .step-item h3 {
-            margin: 15px 0 8px;
-            font-size: 1.15rem;
-            color: #0f172a;
+            margin: 16px 0 8px;
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: #633F28;
         }
         .step-item p {
             font-size: 0.88rem;
-            color: #64748b;
-            line-height: 1.5;
+            color: rgba(99, 63, 40, 0.78);
+            line-height: 1.6;
             margin: 0;
         }
         .step-num {
             width: 44px;
             height: 44px;
-            background: linear-gradient(135deg, #c2410c, #ea580c);
-            color: #ffffff;
+            background: #633F28;
+            color: #FAF4EB;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
             margin: 0 auto;
-            font-weight: 700;
-            font-size: 1.1rem;
-            box-shadow: 0 4px 10px rgba(194, 65, 12, 0.3);
+            font-weight: 800;
+            font-size: 1.05rem;
         }
     </style>
 </head>
-<body>
+<body class="membership-page-mg">
     <div id="header-placeholder"></div>
 
     <main>
-        <!-- Banner đầu trang full chiều ngang -->
-        <section id="col-hero" style="background-image: linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)), url('https://images.unsplash.com/photo-1520408222757-6f9f95d87d5d?q=80&w=1600');">
-            <div class="reveal-on-scroll" style="z-index: 10;">
-                <h1 id="hero-banner-title" style="color: #fff; font-size: 1.6rem; font-weight: 600; letter-spacing: 1px; text-transform: lowercase; margin-bottom: 6px;">gốm-membership</h1>
-                <p style="color: #fff; font-size: 0.95rem; letter-spacing: 0.5px; opacity: 0.95;">Gắn kết đam mê - Nhận ngàn đặc quyền</p>
+        <!-- Banner đầu trang full chiều ngang chuẩn Men Gốm -->
+        <section id="col-hero" style="background-image: linear-gradient(rgba(99, 63, 40, 0.74), rgba(74, 45, 27, 0.84)), url('https://images.unsplash.com/photo-1520408222757-6f9f95d87d5d?q=80&w=1600');">
+            <div class="reveal-on-scroll is-visible" style="z-index: 10; padding: 0 20px;">
+                <h1 id="hero-banner-title">GỐM-MEMBERSHIP</h1>
+                <p style="color: rgba(250, 244, 235, 0.9); font-size: 0.98rem; letter-spacing: 0.3px; margin: 0;">Gắn kết đam mê — Nhận ngàn đặc quyền</p>
             </div>
         </section>
 

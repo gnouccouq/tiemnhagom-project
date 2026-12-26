@@ -1,7 +1,7 @@
 // app/_layout.tsx
 import '../src/utils/textScaler';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { View, StyleSheet, ActivityIndicator, AppState, Text, TouchableOpacity, Image, LogBox, Platform, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, AppState, Text, TouchableOpacity, Image, LogBox, Platform, useWindowDimensions, Keyboard } from 'react-native';
 
 LogBox.ignoreLogs([
   'expo-notifications: Android Push notifications',
@@ -358,17 +358,42 @@ function AuthGate() {
       return;
     }
 
+    let cancelled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let rafId: number | null = null;
+
+    const safeReplace = (target: any) => {
+      if (cancelled) return;
+      Keyboard.dismiss();
+      // Hoãn replace 1 frame sau khi UIKit hoàn tất mount để tránh kẹt responder chain trên iOS NativeTabs
+      rafId = requestAnimationFrame(() => {
+        if (cancelled) return;
+        timerId = setTimeout(() => {
+          if (!cancelled) {
+            router.replace(target);
+          }
+        }, 50);
+      });
+    };
+
     AsyncStorage.getItem('has_seen_onboarding').then((value) => {
+      if (cancelled) return;
       const seenOnboarding = value === 'true' || isAuth;
 
       if (!seenOnboarding && !inOnboarding) {
-        router.replace('/onboarding');
+        safeReplace('/onboarding');
       } else if (seenOnboarding && !isAuth && !inAuthGroup && !inOnboarding) {
-        router.replace('/auth/login');
+        safeReplace('/auth/login');
       } else if (isAuth && (inAuthGroup || inOnboarding)) {
-        router.replace('/(tabs)');
+        safeReplace('/(tabs)');
       }
     });
+
+    return () => {
+      cancelled = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
   }, [isAuth, loading, pathname]);
 
   return null;
@@ -433,7 +458,7 @@ function NavigationRoot() {
           options={{
             headerShown: false,
             gestureEnabled: false,
-            animation: 'fade',
+            animation: Platform.OS === 'ios' ? 'none' : 'fade',
           }}
         />
         <Stack.Screen
@@ -458,7 +483,7 @@ function NavigationRoot() {
           options={{
             headerShown: false,
             gestureEnabled: false,
-            animation: 'fade',
+            animation: Platform.OS === 'ios' ? 'none' : 'fade',
           }}
         />
         <Stack.Screen name="(tabs)" options={{ headerShown: false, gestureEnabled: false }} />

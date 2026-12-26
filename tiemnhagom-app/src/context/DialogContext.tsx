@@ -239,17 +239,18 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     <DialogContext.Provider value={{ showDialog, hideDialog, alert, confirm }}>
       {children}
 
-      <Modal
-        visible={modalVisible}
-        transparent
-        animationType="none"
-        statusBarTranslucent
-        onRequestClose={() => {
-          if (config.cancelable !== false) {
-            hideDialog();
-          }
-        }}
-      >
+      {modalVisible && (
+        <Modal
+          visible={modalVisible}
+          transparent
+          animationType="none"
+          statusBarTranslucent
+          onRequestClose={() => {
+            if (config.cancelable !== false) {
+              hideDialog();
+            }
+          }}
+        >
         {/* fullScreen: flex:1 + căn giữa card */}
         <Animated.View style={[styles.fullScreen, { opacity: backdropAnim }]}>
           {/* Lớp blur phía sau */}
@@ -330,6 +331,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
           </Animated.View>
         </Animated.View>
       </Modal>
+      )}
     </DialogContext.Provider>
   );
 }

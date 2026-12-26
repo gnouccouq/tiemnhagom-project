@@ -1,0 +1,424 @@
+/* ==========================================================================
+   TIỆM NHÀ GỐM — EDITORIAL SHOWCASE PAGES
+   (Collections · Hoa Nhà Gốm · Decor & Trang Trí Sự Kiện)
+   Canvas: Pure White (#FFFFFF) + Deep Fired Glaze (#1C120C) + Cream (#FAF4EB)
+   Typography: Anton + Inter Tight + Inter + JetBrains Mono
+   ========================================================================== */
+
+:root {
+    --sh-white: #FFFFFF;
+    --sh-cream: #FAF4EB;
+    --sh-sand: #E8CCB2;
+    --sh-terracotta: #9C7156;
+    --sh-clay: #4A2D1B;
+    --sh-ink: #2B1A10;
+    --sh-glaze: #1C120C;
+    --sh-line: rgba(43, 26, 16, 0.11);
+    --sh-display: 'Anton', sans-serif;
+    --sh-tight: 'Inter Tight', 'Inter', sans-serif;
+    --sh-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --sh-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+body.collections-page,
+body.floral-lookbook-page,
+body.decor-album-page {
+    background-color: var(--sh-white) !important;
+    color: var(--sh-ink) !important;
+    font-family: var(--sh-sans) !important;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+}
+
+/* ---------- Shared Editorial Rounded Dark Glaze Hero Banner ---------- */
+body.collections-page #col-hero,
+body.floral-lookbook-page #col-hero,
+body.decor-album-page #col-hero {
+    position: relative !important;
+    width: auto !important;
+    max-width: 1480px !important;
+    height: clamp(210px, 25vw, 310px) !important;
+    min-height: 210px !important;
+    margin: 12px clamp(16px, 3vw, 44px) 32px !important;
+    padding: 28px 24px !important;
+    border-radius: 32px !important;
+    overflow: hidden !important;
+    background-color: var(--sh-glaze) !important;
+    background-size: cover !important;
+    background-position: center !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    border: 1px solid rgba(232, 204, 178, 0.16) !important;
+    box-shadow: 0 28px 64px -28px rgba(28, 18, 12, 0.4) !important;
+}
+
+@media (min-width: 1568px) {
+    body.collections-page #col-hero,
+    body.floral-lookbook-page #col-hero,
+    body.decor-album-page #col-hero {
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+}
+
+body.collections-page #col-hero::before,
+body.floral-lookbook-page #col-hero::before,
+body.decor-album-page #col-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, rgba(28, 18, 12, 0.56) 0%, rgba(28, 18, 12, 0.84) 100%);
+    pointer-events: none;
+    z-index: 1;
+}
+
+body.collections-page #col-hero > *,
+body.floral-lookbook-page #col-hero > *,
+body.decor-album-page #col-hero > * {
+    position: relative;
+    z-index: 2;
+}
+
+body.collections-page .tng-sh-kicker,
+body.floral-lookbook-page .flw-hero-kicker,
+body.decor-album-page .tng-sh-kicker {
+    font-family: var(--sh-mono) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.22em !important;
+    text-transform: uppercase !important;
+    color: var(--sh-sand) !important;
+    margin: 0 !important;
+}
+
+body.collections-page #hero-banner-title,
+body.floral-lookbook-page .flw-hero-title,
+body.decor-album-page #col-hero #hero-banner-title {
+    font-family: var(--sh-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(38px, 5vw, 74px) !important;
+    line-height: 1.08 !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--sh-cream) !important;
+    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.36) !important;
+    margin: 0 !important;
+    padding: 2px 16px 4px !important;
+    text-align: center !important;
+}
+
+body.floral-lookbook-page .flw-hero-sub {
+    font-family: var(--sh-tight) !important;
+    font-size: clamp(14.5px, 1.2vw, 17px) !important;
+    color: rgba(250, 244, 235, 0.84) !important;
+    max-width: 620px;
+    margin: 2px auto 0 !important;
+    line-height: 1.55 !important;
+}
+
+/* ==========================================================================
+   1. COLLECTIONS PAGE (SCALEUP #PROJECTS EDITORIAL CARDS)
+   ========================================================================== */
+body.collections-page .collections-section {
+    max-width: 1480px;
+    margin: 0 auto 64px !important;
+    padding: 12px clamp(16px, 3vw, 44px) 24px !important;
+    background: transparent !important;
+}
+
+body.collections-page #all-collections-grid.collection-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 24px !important;
+}
+
+body.collections-page .collection-banner {
+    position: relative !important;
+    border-radius: 26px !important;
+    overflow: hidden !important;
+    aspect-ratio: 16 / 10 !important;
+    height: auto !important;
+    min-height: 280px !important;
+    border: none !important;
+    background: var(--sh-glaze) !important;
+    box-shadow: 0 22px 48px -26px rgba(28, 18, 12, 0.24) !important;
+    transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease !important;
+}
+
+body.collections-page .collection-banner:hover {
+    transform: translateY(-5px) !important;
+    box-shadow: 0 32px 64px -26px rgba(28, 18, 12, 0.42) !important;
+}
+
+body.collections-page .collection-banner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+body.collections-page .collection-banner:hover img {
+    transform: scale(1.06) !important;
+}
+
+body.collections-page .tng-col-num {
+    position: absolute;
+    top: 18px;
+    left: 20px;
+    z-index: 3;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(28, 18, 12, 0.68);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(232, 204, 178, 0.28);
+    font-family: var(--sh-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    color: var(--sh-sand);
+}
+
+body.collections-page .collection-overlay {
+    background: linear-gradient(180deg, rgba(28, 18, 12, 0.05) 35%, rgba(28, 18, 12, 0.86) 100%) !important;
+    padding: 28px 28px 26px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important;
+    align-items: flex-start !important;
+    text-align: left !important;
+}
+
+body.collections-page .collection-overlay h3 {
+    font-family: var(--sh-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(26px, 2.5vw, 38px) !important;
+    line-height: 1.1 !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--sh-cream) !important;
+    margin: 0 0 14px 0 !important;
+}
+
+body.collections-page .collection-overlay .btn-minimal {
+    border-radius: 999px !important;
+    background: var(--sh-sand) !important;
+    color: var(--sh-glaze) !important;
+    border: 1px solid var(--sh-sand) !important;
+    padding: 9px 20px !important;
+    font-family: var(--sh-sans) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    transition: background-color 0.22s ease, transform 0.22s ease !important;
+}
+
+body.collections-page .collection-banner:hover .collection-overlay .btn-minimal {
+    background: var(--sh-cream) !important;
+    border-color: var(--sh-cream) !important;
+}
+
+/* ==========================================================================
+   2. HOA NHÀ GỐM (EDITORIAL FLORAL LOOKBOOK)
+   ========================================================================== */
+body.floral-lookbook-page .flw-shell {
+    padding: 16px 0 72px !important;
+}
+
+body.floral-lookbook-page .flw-intro-bar {
+    background: var(--sh-cream) !important;
+    border: 1px solid var(--sh-line) !important;
+    border-radius: 24px !important;
+    box-shadow: none !important;
+}
+
+body.floral-lookbook-page .flw-intro-text h2 {
+    font-family: var(--sh-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(22px, 2.2vw, 30px) !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.015em !important;
+    color: var(--sh-glaze) !important;
+}
+
+body.floral-lookbook-page .flw-privilege-pill {
+    background: var(--sh-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.16) !important;
+    color: var(--sh-ink) !important;
+    font-family: var(--sh-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.06em !important;
+}
+
+body.floral-lookbook-page .flw-cat-btn {
+    background: var(--sh-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.16) !important;
+    color: var(--sh-ink) !important;
+    font-family: var(--sh-sans) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+}
+
+body.floral-lookbook-page .flw-cat-btn:hover:not(.active) {
+    background: var(--sh-cream) !important;
+    border-color: var(--sh-clay) !important;
+}
+
+body.floral-lookbook-page .flw-cat-btn.active {
+    background: var(--sh-glaze) !important;
+    border-color: var(--sh-glaze) !important;
+    color: var(--sh-cream) !important;
+}
+
+body.floral-lookbook-page .flw-price-select,
+body.floral-lookbook-page .flw-search-input {
+    background: var(--sh-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    font-family: var(--sh-sans) !important;
+    color: var(--sh-ink) !important;
+}
+
+body.floral-lookbook-page .flw-card {
+    background: var(--sh-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.11) !important;
+    border-radius: 22px !important;
+    box-shadow: none !important;
+}
+
+body.floral-lookbook-page .flw-card:hover {
+    border-color: var(--sh-clay) !important;
+    box-shadow: 0 24px 48px -22px rgba(28, 18, 12, 0.22) !important;
+}
+
+body.floral-lookbook-page .flw-card-cat {
+    font-family: var(--sh-mono) !important;
+    font-size: 10px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.1em !important;
+    text-transform: uppercase !important;
+    background: rgba(28, 18, 12, 0.84) !important;
+    color: var(--sh-sand) !important;
+}
+
+body.floral-lookbook-page .flw-card-body h3,
+body.floral-lookbook-page .flw-card-title {
+    font-family: var(--sh-tight) !important;
+    font-weight: 700 !important;
+    color: var(--sh-glaze) !important;
+}
+
+/* ==========================================================================
+   3. DECOR & TRANG TRÍ SỰ KIỆN (EDITORIAL ALBUM)
+   ========================================================================== */
+body.decor-album-page .album-container {
+    padding: 20px 0 80px !important;
+}
+
+body.decor-album-page .album-eyebrow {
+    font-family: var(--sh-mono) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.22em !important;
+    color: var(--sh-terracotta) !important;
+}
+
+body.decor-album-page .album-eyebrow::before,
+body.decor-album-page .album-eyebrow::after {
+    background: var(--sh-terracotta) !important;
+    height: 1px !important;
+}
+
+body.decor-album-page .album-heading {
+    font-family: var(--sh-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(32px, 3.8vw, 54px) !important;
+    line-height: 1.12 !important;
+    letter-spacing: 0.01em !important;
+    color: var(--sh-glaze) !important;
+}
+
+body.decor-album-page .album-lead {
+    font-family: var(--sh-tight) !important;
+    color: rgba(43, 26, 16, 0.68) !important;
+}
+
+body.decor-album-page .book-stage {
+    background: var(--sh-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.12) !important;
+    border-radius: 30px !important;
+    box-shadow: 0 28px 64px -32px rgba(28, 18, 12, 0.16) !important;
+}
+
+body.decor-album-page .book-edition-label {
+    font-family: var(--sh-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.18em !important;
+    color: var(--sh-terracotta) !important;
+}
+
+body.decor-album-page .book-media-tab.active {
+    background: var(--sh-glaze) !important;
+    border-color: var(--sh-glaze) !important;
+    color: var(--sh-cream) !important;
+}
+
+body.decor-album-page .book-share-btn {
+    background: var(--sh-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.16) !important;
+    color: var(--sh-ink) !important;
+    font-family: var(--sh-sans) !important;
+}
+
+body.decor-album-page .book-share-btn:hover {
+    background: var(--sh-glaze) !important;
+    border-color: var(--sh-glaze) !important;
+    color: var(--sh-cream) !important;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 768px) {
+    body.collections-page #col-hero,
+    body.floral-lookbook-page #col-hero,
+    body.decor-album-page #col-hero {
+        margin: 8px 14px 22px !important;
+        border-radius: 24px !important;
+        height: 175px !important;
+        min-height: 175px !important;
+    }
+    body.collections-page #all-collections-grid.collection-grid {
+        grid-template-columns: 1fr !important;
+        gap: 16px !important;
+    }
+    body.collections-page .collection-banner {
+        min-height: 220px !important;
+        border-radius: 20px !important;
+    }
+}
+
+/* ==========================================================================
+   4. COLLECTION DETAIL PAGE
+   ========================================================================== */
+body.collection-detail-body {
+    background-color: var(--sh-white) !important;
+    color: var(--sh-ink) !important;
+    font-family: var(--sh-sans) !important;
+}
+
+body.collection-detail-body .left-album img {
+    border-radius: 24px !important;
+    border: 1px solid rgba(43, 26, 16, 0.1) !important;
+}
+
+body.collection-detail-body .right-products h1,
+body.collection-detail-body .right-products h2 {
+    font-family: var(--sh-display) !important;
+    font-weight: 400 !important;
+    text-transform: uppercase !important;
+    color: var(--sh-glaze) !important;
+}
+
+body.collection-detail-body .right-products p.story-text {
+    font-family: var(--sh-tight) !important;
+    color: rgba(43, 26, 16, 0.72) !important;
+}

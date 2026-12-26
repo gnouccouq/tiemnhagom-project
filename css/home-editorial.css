@@ -1,0 +1,1753 @@
+/* ==========================================================================
+   TIỆM NHÀ GỐM — EDITORIAL HOMEPAGE (SCALEUP ARCHITECTURE + CERAMIC GLAZE)
+   Canvas: Pure White (#FFFFFF) + Deep Fired Glaze (#1C120C) + Sand (#E8CCB2)
+   Typography: Anton + Inter Tight + Inter + JetBrains Mono
+   ========================================================================== */
+
+:root {
+    --hm-white: #FFFFFF;
+    --hm-cream: #FAF4EB;
+    --hm-sand: #E8CCB2;
+    --hm-terracotta: #9C7156;
+    --hm-clay: #4A2D1B;
+    --hm-ink: #2B1A10;
+    --hm-glaze: #1C120C;
+    --hm-line: rgba(43, 26, 16, 0.1);
+    --hm-display: 'Anton', sans-serif;
+    --hm-tight: 'Inter Tight', 'Inter', sans-serif;
+    --hm-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --hm-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+body.home-page {
+    background-color: var(--hm-white) !important;
+    color: var(--hm-ink) !important;
+    font-family: var(--hm-sans) !important;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+}
+
+/* ---------- Editorial Marquee Strip (Right under Hero) ---------- */
+.tng-home-marquee {
+    width: 100%;
+    overflow: hidden;
+    background: var(--hm-white);
+    border-bottom: 1px solid var(--hm-line);
+    padding: 18px 0;
+    user-select: none;
+}
+
+.tng-home-marquee__track {
+    display: flex;
+    width: max-content;
+    gap: 38px;
+    animation: tngHomeMarquee 32s linear infinite;
+}
+
+.tng-home-marquee:hover .tng-home-marquee__track {
+    animation-play-state: paused;
+}
+
+.tng-home-marquee__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 38px;
+    font-family: var(--hm-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(43, 26, 16, 0.65);
+    white-space: nowrap;
+}
+
+.tng-home-marquee__item::after {
+    content: "◆";
+    font-size: 8px;
+    color: var(--hm-terracotta);
+}
+
+@keyframes tngHomeMarquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+}
+
+/* ---------- Hero Carousel Polish ---------- */
+body.home-page .hero-carousel .carousel-dots {
+    gap: 8px;
+    bottom: 24px;
+}
+
+body.home-page .hero-carousel .carousel-dot {
+    background: rgba(250, 244, 235, 0.45) !important;
+    border: none !important;
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease !important;
+}
+
+body.home-page .hero-carousel .carousel-dot.active {
+    background: var(--hm-sand) !important;
+    width: 28px !important;
+    border-radius: 999px !important;
+}
+
+/* ---------- Pure White Section Surfaces & Hairline Cadence ---------- */
+body.home-page .home-categories-section,
+body.home-page .collections-section,
+body.home-page .special-offers,
+body.home-page .best-selling-products,
+body.home-page .featured-products,
+body.home-page .combo-products,
+body.home-page .lookbook-intro-section,
+body.home-page .home-blog-section,
+body.home-page #recommendation-section {
+    background: var(--hm-white) !important;
+    padding-top: clamp(44px, 5vw, 72px) !important;
+    padding-bottom: clamp(44px, 5vw, 72px) !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    border-top: 1px solid var(--hm-line);
+}
+
+body.home-page .home-categories-section {
+    border-top: none !important;
+}
+
+body.home-page .tng-home-sec-header,
+body.home-page .tng-home-sec-header.theme-warm {
+    background: transparent !important;
+    margin-bottom: clamp(24px, 3vw, 38px) !important;
+    align-items: flex-end !important;
+}
+
+/* ---------- Editorial Typography (Anton + JetBrains Mono + Inter Tight) ---------- */
+body.home-page .tng-sec-watermark {
+    display: none !important;
+}
+
+body.home-page .tng-sec-tag {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 0 10px 0 !important;
+    font-family: var(--hm-mono) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.22em !important;
+    text-transform: uppercase !important;
+    color: var(--hm-terracotta) !important;
+}
+
+body.home-page .tng-sec-tag::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--hm-clay);
+    display: inline-block;
+}
+
+body.home-page .tng-sec-title {
+    font-family: var(--hm-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(32px, 3.6vw, 52px) !important;
+    line-height: 1.12 !important;
+    letter-spacing: 0.01em !important;
+    text-transform: uppercase !important;
+    color: var(--hm-ink) !important;
+    margin: 0 0 8px 0 !important;
+    padding: 2px 0 4px !important;
+    background: none !important;
+    -webkit-text-fill-color: var(--hm-ink) !important;
+}
+
+body.home-page .section-subtitle {
+    font-family: var(--hm-tight) !important;
+    font-size: clamp(14.5px, 1.15vw, 16.5px) !important;
+    font-weight: 400 !important;
+    line-height: 1.55 !important;
+    color: rgba(43, 26, 16, 0.65) !important;
+    margin: 0 !important;
+}
+
+/* Editorial Pill CTA ("Xem tất cả ↗") */
+body.home-page .tng-sec-cta {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 11px 22px !important;
+    background: var(--hm-white) !important;
+    color: var(--hm-ink) !important;
+    border: 1px solid rgba(43, 26, 16, 0.2) !important;
+    border-radius: 999px !important;
+    font-family: var(--hm-sans) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.01em !important;
+    transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease !important;
+}
+
+body.home-page .tng-sec-cta svg {
+    width: 15px !important;
+    height: 15px !important;
+    transition: transform 0.25s ease;
+}
+
+body.home-page .tng-sec-cta:hover {
+    background: var(--hm-glaze) !important;
+    color: var(--hm-cream) !important;
+    border-color: var(--hm-glaze) !important;
+    box-shadow: 0 12px 26px -12px rgba(28, 18, 12, 0.42);
+}
+
+body.home-page .tng-sec-cta:hover svg {
+    transform: translate(2px, -2px);
+}
+
+/* ---------- Category Grid (Scaleup Editorial Invert Cards) ---------- */
+body.home-page #home-category-grid.tng-home-cat-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 18px !important;
+}
+
+body.home-page #home-category-grid .tng-home-cat-card {
+    position: relative;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    align-items: stretch !important;
+    gap: 18px !important;
+    padding: 24px 24px 20px !important;
+    background: var(--hm-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.13) !important;
+    border-radius: 24px !important;
+    text-decoration: none !important;
+    box-shadow: none !important;
+    overflow: hidden;
+    transition: background-color 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.35s ease,
+                transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 0.35s ease !important;
+}
+
+body.home-page #home-category-grid .tng-home-cat-card:hover {
+    background: var(--hm-glaze) !important;
+    border-color: var(--hm-glaze) !important;
+    transform: translateY(-4px) !important;
+    box-shadow: 0 24px 48px -22px rgba(28, 18, 12, 0.38) !important;
+}
+
+body.home-page #home-category-grid .tng-home-cat-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+body.home-page #home-category-grid .tng-home-cat-num {
+    font-family: var(--hm-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    color: var(--hm-terracotta);
+    transition: color 0.3s ease;
+}
+
+body.home-page #home-category-grid .tng-home-cat-card:hover .tng-home-cat-num {
+    color: var(--hm-sand);
+}
+
+body.home-page #home-category-grid .tng-home-cat-icon {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 50% !important;
+    background: var(--hm-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.1) !important;
+    color: var(--hm-clay) !important;
+    box-shadow: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 19px !important;
+    flex-shrink: 0;
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+
+body.home-page #home-category-grid .tng-home-cat-card:hover .tng-home-cat-icon {
+    background: var(--hm-sand) !important;
+    border-color: var(--hm-sand) !important;
+    color: var(--hm-glaze) !important;
+    transform: rotate(-8deg) scale(1.06);
+}
+
+body.home-page #home-category-grid .tng-home-cat-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+body.home-page #home-category-grid .tng-home-cat-name {
+    font-family: var(--hm-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(22px, 2vw, 28px) !important;
+    line-height: 1.12 !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--hm-ink) !important;
+    margin: 0 !important;
+    padding: 2px 0 !important;
+    transition: color 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+body.home-page #home-category-grid .tng-home-cat-card:hover .tng-home-cat-name {
+    color: var(--hm-cream) !important;
+    transform: translateX(4px);
+}
+
+body.home-page #home-category-grid .tng-home-cat-subs {
+    font-family: var(--hm-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    color: rgba(43, 26, 16, 0.58);
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.3s ease;
+}
+
+body.home-page #home-category-grid .tng-home-cat-card:hover .tng-home-cat-subs {
+    color: rgba(250, 244, 235, 0.68);
+}
+
+body.home-page #home-category-grid .tng-home-cat-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 14px;
+    border-top: 1px solid rgba(43, 26, 16, 0.09);
+    transition: border-color 0.3s ease;
+}
+
+body.home-page #home-category-grid .tng-home-cat-card:hover .tng-home-cat-foot {
+    border-top-color: rgba(232, 204, 178, 0.16);
+}
+
+body.home-page #home-category-grid .tng-home-cat-count {
+    font-family: var(--hm-mono) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.14em !important;
+    text-transform: uppercase !important;
+    color: rgba(43, 26, 16, 0.62) !important;
+    transition: color 0.3s ease;
+}
+
+body.home-page #home-category-grid .tng-home-cat-card:hover .tng-home-cat-count {
+    color: var(--hm-sand) !important;
+}
+
+body.home-page #home-category-grid .tng-home-cat-arrow {
+    font-size: 16px;
+    line-height: 1;
+    color: var(--hm-clay);
+    transition: color 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.home-page #home-category-grid .tng-home-cat-card:hover .tng-home-cat-arrow {
+    color: var(--hm-sand);
+    transform: translate(3px, -3px);
+}
+
+@media (max-width: 960px) {
+    body.home-page #home-category-grid.tng-home-cat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 14px !important;
+    }
+}
+
+@media (max-width: 560px) {
+    body.home-page #home-category-grid.tng-home-cat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+    body.home-page #home-category-grid .tng-home-cat-card {
+        padding: 16px 14px 14px !important;
+        gap: 12px !important;
+        border-radius: 18px !important;
+    }
+    body.home-page #home-category-grid .tng-home-cat-icon {
+        width: 34px !important;
+        height: 34px !important;
+        font-size: 16px !important;
+    }
+    body.home-page #home-category-grid .tng-home-cat-name {
+        font-size: 18px !important;
+    }
+    body.home-page #home-category-grid .tng-home-cat-subs {
+        display: none;
+    }
+}
+
+/* ---------- Collections 4-Column Gallery Grid ---------- */
+body.home-page #collection-grid.collection-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 18px !important;
+}
+
+body.home-page #collection-grid .collection-card,
+body.home-page #collection-grid > a,
+body.home-page #collection-grid > div {
+    height: 270px !important;
+    min-height: 0 !important;
+    aspect-ratio: auto !important;
+    border-radius: 24px !important;
+    border: 1px solid rgba(43, 26, 16, 0.12) !important;
+    overflow: hidden !important;
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease !important;
+}
+
+body.home-page #collection-grid .collection-card:hover,
+body.home-page #collection-grid > a:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 24px 48px -20px rgba(28, 18, 12, 0.28) !important;
+}
+
+body.home-page #collection-grid .collection-card h3,
+body.home-page #collection-grid .collection-title {
+    font-family: var(--hm-display) !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.02em !important;
+    text-transform: uppercase !important;
+}
+
+/* ---------- Flash Sale Countdown (Deep Fired Glaze) ---------- */
+body.home-page #flash-sale-countdown {
+    gap: 8px !important;
+}
+
+body.home-page #flash-sale-countdown .countdown-item {
+    background: var(--hm-glaze) !important;
+    color: var(--hm-cream) !important;
+    border: 1px solid rgba(232, 204, 178, 0.22) !important;
+    border-radius: 14px !important;
+    min-width: 56px;
+    padding: 8px 10px !important;
+}
+
+body.home-page #flash-sale-countdown .countdown-num {
+    font-family: var(--hm-display) !important;
+    font-weight: 400 !important;
+    font-size: 20px !important;
+    color: var(--hm-sand) !important;
+    line-height: 1.1;
+}
+
+body.home-page #flash-sale-countdown .countdown-label {
+    font-family: var(--hm-mono) !important;
+    font-size: 9.5px !important;
+    letter-spacing: 0.1em !important;
+    text-transform: uppercase !important;
+    color: rgba(250, 244, 235, 0.72) !important;
+}
+
+/* ---------- Product Cards (Gallery Minimal on Pure White + Magnetic Hover) ---------- */
+body.home-page .product-card {
+    background: var(--hm-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.1) !important;
+    border-radius: 22px !important;
+    overflow: hidden;
+    will-change: transform;
+    transition: border-color 0.25s ease, transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease !important;
+}
+
+body.home-page .product-card:hover {
+    border-color: var(--hm-clay) !important;
+    box-shadow: 0 26px 52px -22px rgba(28, 18, 12, 0.24) !important;
+}
+
+body.home-page .product-card img {
+    transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+body.home-page .product-card:hover img {
+    transform: scale(1.06) !important;
+}
+
+body.home-page .product-card h3 {
+    font-family: var(--hm-tight) !important;
+    font-weight: 600 !important;
+    color: var(--hm-ink) !important;
+    transition: color 0.22s ease;
+}
+
+body.home-page .product-card:hover h3 {
+    color: var(--hm-clay) !important;
+}
+
+body.home-page .product-card .price {
+    font-family: var(--hm-tight) !important;
+    font-weight: 700 !important;
+    color: var(--hm-clay) !important;
+}
+
+/* Đồng bộ badge "Hàng mới" sang tông cát gốm thay cho màu xanh lá cũ */
+body.home-page .product-card .new-badge,
+body.home-page .product-card .badge-new {
+    background: var(--hm-sand) !important;
+    color: var(--hm-glaze) !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+}
+
+/* ---------- Editorial Showcase: HOA NHÀ GỐM (Deep Fired Glaze #1C120C) ---------- */
+body.home-page .flower-intro-section {
+    background: var(--hm-glaze) !important;
+    color: var(--hm-cream) !important;
+    border-radius: 40px !important;
+    margin: clamp(20px, 3vw, 40px) clamp(14px, 3vw, 40px) !important;
+    padding: clamp(44px, 5vw, 76px) clamp(24px, 4.5vw, 68px) !important;
+    border: 1px solid rgba(232, 204, 178, 0.14) !important;
+    box-shadow: 0 30px 70px -30px rgba(28, 18, 12, 0.45);
+    gap: clamp(28px, 4vw, 56px) !important;
+}
+
+body.home-page .flower-intro-content .tng-ed-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--hm-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--hm-sand);
+    margin-bottom: 14px;
+}
+
+body.home-page .flower-intro-content .tng-ed-eyebrow::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--hm-sand);
+}
+
+body.home-page .flower-intro-section h2 {
+    font-family: var(--hm-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(36px, 4vw, 58px) !important;
+    line-height: 1.1 !important;
+    letter-spacing: 0.01em !important;
+    text-transform: uppercase !important;
+    color: var(--hm-cream) !important;
+    margin: 0 0 18px 0 !important;
+    padding: 2px 0 4px !important;
+}
+
+body.home-page .flower-intro-section p {
+    font-family: var(--hm-tight) !important;
+    font-size: clamp(15px, 1.2vw, 17.5px) !important;
+    line-height: 1.7 !important;
+    color: rgba(250, 244, 235, 0.78) !important;
+    margin-bottom: 24px !important;
+}
+
+body.home-page .flower-services-tags span {
+    background: rgba(250, 244, 235, 0.07) !important;
+    border: 1px solid rgba(232, 204, 178, 0.26) !important;
+    color: var(--hm-sand) !important;
+    border-radius: 999px !important;
+    font-family: var(--hm-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.1em !important;
+    text-transform: uppercase !important;
+    padding: 7px 14px !important;
+}
+
+body.home-page .flower-intro-section .btn-dark,
+body.home-page .story-section.tng-story-scaleup .btn-dark {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 26px !important;
+    border-radius: 999px !important;
+    background-color: var(--hm-sand) !important;
+    color: var(--hm-glaze) !important;
+    border: 1px solid var(--hm-sand) !important;
+    font-family: var(--hm-sans) !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.22s ease, color 0.22s ease !important;
+}
+
+body.home-page .flower-intro-section .btn-dark:hover,
+body.home-page .story-section.tng-story-scaleup .btn-dark:hover {
+    background-color: var(--hm-cream) !important;
+    border-color: var(--hm-cream) !important;
+    color: var(--hm-glaze) !important;
+}
+
+body.home-page .flower-intro-image img {
+    border-radius: 24px !important;
+    border: 1px solid rgba(232, 204, 178, 0.2) !important;
+    overflow: hidden;
+}
+
+/* ---------- ĐÁNH GIÁ GOOGLE MAPS (1:1 SCALEUP QUOTE SLIDER + WORD BLUR ANIMATION) ---------- */
+body.home-page .tng-reviews-section {
+    background: var(--hm-white) !important;
+    padding: clamp(88px, 11vw, 160px) clamp(20px, 3vw, 48px) clamp(64px, 8vw, 118px);
+    border-top: none;
+}
+
+body.home-page .tng-reviews-inner {
+    max-width: none;
+    margin: 0;
+    width: 100%;
+}
+
+body.home-page .tng-reviews-grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    gap: clamp(40px, 7vw, 96px);
+    align-items: start;
+}
+
+body.home-page .tng-reviews-aside {
+    border-top: 1px solid rgba(43, 26, 16, 0.16);
+    padding-top: 14px;
+    align-self: start;
+    position: sticky;
+    top: 96px;
+}
+
+body.home-page .tng-reviews-nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: -10px;
+    padding-bottom: 0;
+    margin-bottom: 26px;
+    border-bottom: none;
+}
+
+body.home-page .tng-reviews-arrows {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+body.home-page .tng-rev-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--hm-glaze);
+    font-size: 18px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.28s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.home-page .tng-rev-btn:hover {
+    background: var(--hm-cream);
+}
+
+body.home-page .tng-rev-btn:active {
+    transform: scale(0.92);
+}
+
+body.home-page .tng-rev-counter {
+    margin-left: auto;
+    font-family: var(--hm-mono);
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    color: rgba(43, 26, 16, 0.42);
+}
+
+body.home-page .tng-rev-counter b {
+    color: var(--hm-glaze);
+    font-weight: 500;
+}
+
+body.home-page .tng-rev-score {
+    font-family: var(--hm-tight);
+    font-weight: 600;
+    font-size: clamp(54px, 5.4vw, 78px);
+    line-height: 0.92;
+    letter-spacing: -0.06em;
+    color: var(--hm-glaze);
+    margin-bottom: 12px;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+}
+
+body.home-page .tng-rev-star-unit {
+    font-size: 0.5em;
+    letter-spacing: -0.02em;
+    margin-left: 0.08em;
+    color: var(--hm-terracotta);
+}
+
+body.home-page .tng-rev-kpi-sub {
+    font-family: var(--hm-sans);
+    font-size: 14.5px;
+    line-height: 1.42;
+    color: rgba(43, 26, 16, 0.62);
+    margin: 0 0 14px 0;
+}
+
+body.home-page .tng-rev-maps-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--hm-sans);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--hm-clay) !important;
+    text-decoration: underline !important;
+    text-underline-offset: 4px;
+    text-decoration-color: rgba(74, 45, 27, 0.32);
+    transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+
+body.home-page .tng-rev-maps-link:hover {
+    color: var(--hm-glaze) !important;
+    text-decoration-color: var(--hm-glaze);
+}
+
+body.home-page .tng-reviews-main {
+    min-width: 0;
+}
+
+body.home-page .tng-rev-quote {
+    margin: 0;
+    padding: 0;
+    font-family: var(--hm-tight);
+    font-weight: 600;
+    font-size: clamp(26px, 3.35vw, 52px);
+    line-height: 1.14;
+    letter-spacing: -0.04em;
+    color: var(--hm-glaze);
+    min-height: 4.8em;
+}
+
+/* Word-by-word stagger blur + slide-up animation (exact Scaleup) */
+body.home-page .tng-rev-quote .w {
+    display: inline-block;
+    opacity: 0.08;
+    translate: 0 0.18em;
+    filter: blur(4px);
+    transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+                translate 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+                filter 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: calc(var(--i) * 14ms);
+}
+
+body.home-page .tng-rev-quote.is-on .w {
+    opacity: 1;
+    translate: 0 0;
+    filter: blur(0);
+}
+
+body.home-page .tng-rev-quote.is-out .w {
+    opacity: 0;
+    translate: 0 -0.2em;
+    filter: blur(4px);
+    transition-duration: 0.35s;
+    transition-delay: calc(var(--i) * 4ms);
+}
+
+body.home-page .tng-rev-footer {
+    margin-top: 40px;
+}
+
+body.home-page .tng-rev-author {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transition: opacity 0.4s ease;
+}
+
+body.home-page .tng-rev-author.is-out {
+    opacity: 0;
+}
+
+body.home-page .tng-rev-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--hm-glaze);
+    color: var(--hm-sand);
+    font-family: var(--hm-display);
+    font-size: 19px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid rgba(43, 26, 16, 0.14);
+}
+
+body.home-page .tng-rev-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+body.home-page .tng-rev-author-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+body.home-page .tng-rev-author-meta strong {
+    font-family: var(--hm-tight);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--hm-glaze);
+}
+
+body.home-page .tng-rev-author-meta span {
+    font-family: var(--hm-sans);
+    font-size: 14.5px;
+    color: rgba(43, 26, 16, 0.56);
+}
+
+body.home-page .tng-rev-progress {
+    margin-top: 32px;
+    max-width: 320px;
+    width: 100%;
+    height: 2px;
+    background: rgba(43, 26, 16, 0.14);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+body.home-page .tng-rev-progress-bar {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: var(--hm-glaze);
+    transform-origin: left;
+    transform: scaleX(0);
+}
+
+@media (max-width: 900px) {
+    body.home-page .tng-reviews-section {
+        padding: 64px 20px 56px;
+    }
+    body.home-page .tng-reviews-grid {
+        grid-template-columns: 1fr;
+        gap: 36px;
+    }
+    body.home-page .tng-reviews-aside {
+        position: static;
+    }
+    body.home-page .tng-rev-quote {
+        min-height: 0;
+    }
+}
+
+/* ---------- VỀ TIỆM NHÀ GỐM — SCALEUP CURVED DARK GLAZE EDITORIAL ---------- */
+body.home-page section.story-section.tng-story-scaleup {
+    display: block !important;
+    background: var(--hm-glaze) !important;
+    color: var(--hm-cream) !important;
+    border-radius: 50% 50% 0 0 / 72px 72px 0 0 !important;
+    margin: clamp(32px, 5vw, 64px) 0 0 0 !important;
+    padding: clamp(72px, 8vw, 118px) clamp(20px, 3vw, 48px) clamp(64px, 7vw, 100px) !important;
+    border: none !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+body.home-page .tng-story-inner {
+    max-width: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+}
+
+body.home-page .tng-story-grid {
+    display: grid;
+    grid-template-columns: clamp(200px, 14.5vw, 250px) minmax(0, 1fr);
+    gap: clamp(32px, 6vw, 110px);
+    align-items: start;
+}
+
+body.home-page .tng-story-kicker {
+    display: block;
+    font-family: var(--hm-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(232, 204, 178, 0.72);
+    margin: 0 0 18px 0;
+}
+
+body.home-page .tng-story-portrait {
+    position: relative !important;
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 3 / 4 !important;
+    border-radius: 18px !important;
+    overflow: hidden !important;
+    border: 1px solid rgba(232, 204, 178, 0.18) !important;
+    background: #261912 !important;
+    margin: 0 !important;
+}
+
+body.home-page .tng-story-portrait .story-slide {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+body.home-page .tng-story-statement {
+    font-family: var(--hm-tight) !important;
+    font-weight: 500 !important;
+    font-size: clamp(26px, 3.25vw, 52px) !important;
+    line-height: 1.24 !important;
+    letter-spacing: -0.02em !important;
+    text-transform: none !important;
+    color: var(--hm-cream) !important;
+    margin: 0 0 clamp(32px, 4vw, 52px) 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+}
+
+/* Hiệu ứng sáng dần từng từ khi cuộn (Scaleup Scroll Word-Reveal) */
+body.home-page .tng-story-statement .tng-word {
+    color: rgba(250, 244, 235, 0.2);
+    transition: color 0.35s ease;
+}
+
+body.home-page .tng-story-statement .tng-word.is-lit {
+    color: var(--hm-cream);
+}
+
+body.home-page .tng-story-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px clamp(24px, 4vw, 64px);
+    margin-bottom: clamp(40px, 5vw, 68px);
+    font-family: var(--hm-sans);
+    font-size: 14px;
+    line-height: 1.6;
+    color: rgba(250, 244, 235, 0.56);
+}
+
+body.home-page .tng-story-facts a {
+    color: var(--hm-cream);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: rgba(232, 204, 178, 0.45);
+    transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+
+body.home-page .tng-story-facts a:hover {
+    color: var(--hm-sand);
+    text-decoration-color: var(--hm-sand);
+}
+
+body.home-page .tng-story-table {
+    border-top: 1px solid rgba(232, 204, 178, 0.14);
+}
+
+body.home-page .tng-story-row {
+    display: grid;
+    grid-template-columns: 1.25fr 0.7fr 1.55fr 0.55fr;
+    gap: 16px;
+    align-items: center;
+    padding: 18px 0;
+    border-bottom: 1px solid rgba(232, 204, 178, 0.14);
+    font-family: var(--hm-sans);
+    font-size: 14px;
+    transition: background-color 0.22s ease, padding-left 0.22s ease;
+}
+
+body.home-page .tng-story-row:hover {
+    background-color: rgba(232, 204, 178, 0.04);
+    padding-left: 10px;
+}
+
+body.home-page .tng-sr-name {
+    color: var(--hm-cream);
+    font-weight: 500;
+}
+
+body.home-page .tng-sr-year {
+    font-family: var(--hm-mono);
+    font-size: 12px;
+    color: rgba(232, 204, 178, 0.6);
+}
+
+body.home-page .tng-sr-role {
+    color: rgba(250, 244, 235, 0.86);
+}
+
+body.home-page .tng-sr-loc {
+    text-align: right;
+    color: rgba(250, 244, 235, 0.52);
+    font-size: 13px;
+}
+
+body.home-page .tng-story-cta-row {
+    margin-top: clamp(28px, 3.6vw, 40px);
+}
+
+/* ---------- PHẦN 2: HỆ SINH THÁI 4 THẺ NGHIÊNG NỐI DÂY SÓNG (1:1 SCALEUP) ---------- */
+body.home-page .tng-eco-block {
+    margin-top: clamp(80px, 10vw, 136px);
+    padding-top: clamp(32px, 4vw, 56px);
+    border-top: none;
+}
+
+body.home-page .tng-eco-head {
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+body.home-page .tng-eco-head .tng-story-kicker {
+    margin-bottom: 14px;
+}
+
+body.home-page .tng-eco-title {
+    font-family: var(--hm-tight) !important;
+    font-weight: 600 !important;
+    font-size: clamp(34px, 4.4vw, 66px) !important;
+    line-height: 1.06 !important;
+    letter-spacing: -0.028em !important;
+    color: var(--hm-cream) !important;
+    margin: 0 !important;
+}
+
+body.home-page .tng-eco-stage {
+    position: relative;
+    height: 680px;
+    margin: 18px calc(-1 * clamp(20px, 3vw, 48px)) 0;
+    overflow: visible;
+}
+
+body.home-page .tng-eco-wave {
+    position: absolute;
+    inset: 32px 0 0 0;
+    width: 100%;
+    height: 580px;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 1;
+}
+
+body.home-page .tng-eco-wave path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: var(--draw, 0);
+}
+
+body.home-page .tng-eco-card {
+    position: absolute;
+    top: calc(116px + var(--ty, 0px));
+    width: min(20.5vw, 308px);
+    min-height: 386px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 26px 26px 30px;
+    border-radius: 22px;
+    text-decoration: none !important;
+    box-shadow: 0 32px 64px -28px rgba(0, 0, 0, 0.65);
+    z-index: 2;
+    rotate: calc(var(--r, 0deg) * 4.5);
+    translate: 0 120px;
+    opacity: 0;
+    scale: 0.86;
+    transition: rotate 1.05s cubic-bezier(0.34, 1.56, 0.64, 1),
+                translate 1.05s cubic-bezier(0.34, 1.56, 0.64, 1),
+                opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+                scale 1.05s cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 0.35s ease !important;
+    transition-delay: calc(var(--i, 0) * 0.12s);
+}
+
+body.home-page .tng-eco-card:nth-of-type(1) { left: 2.5%; }
+body.home-page .tng-eco-card:nth-of-type(2) { left: 27%; }
+body.home-page .tng-eco-card:nth-of-type(3) { left: 51.5%; }
+body.home-page .tng-eco-card:nth-of-type(4) { left: 76%; }
+
+body.home-page .tng-eco-stage.is-in .tng-eco-card {
+    rotate: var(--r, 0deg);
+    translate: 0 0;
+    opacity: 1;
+    scale: 1;
+}
+
+body.home-page .tng-eco-card--1 {
+    background: #FAF4EB;
+    color: #1C120C;
+}
+
+body.home-page .tng-eco-card--2 {
+    background: #E8CCB2;
+    color: #1C120C;
+}
+
+body.home-page .tng-eco-card--3 {
+    background: #9C7156;
+    color: #FAF4EB;
+}
+
+body.home-page .tng-eco-card--4 {
+    background: #4A2D1B;
+    color: #FAF4EB;
+    border: 1px solid rgba(232, 204, 178, 0.22);
+}
+
+body.home-page .tng-eco-card:hover {
+    rotate: 0deg !important;
+    scale: 1.04 !important;
+    transition-delay: 0s !important;
+    box-shadow: 0 38px 72px -22px rgba(0, 0, 0, 0.78);
+    z-index: 6;
+}
+
+body.home-page .tng-eco-pill {
+    position: absolute;
+    top: -15px;
+    right: 18px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #4A2D1B;
+    color: #FAF4EB;
+    border: 2px solid #FAF4EB;
+    font-family: var(--hm-sans);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    transform: rotate(var(--sr, 5deg));
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.3);
+    white-space: nowrap;
+}
+
+body.home-page .tng-eco-pill--light {
+    background: #E8CCB2;
+    color: #1C120C;
+    border-color: #FAF4EB;
+}
+
+body.home-page .tng-eco-spark {
+    position: absolute;
+    left: -34px;
+    top: 44%;
+    width: 72px;
+    height: 72px;
+    pointer-events: none;
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
+}
+
+body.home-page .tng-eco-num {
+    font-family: var(--hm-mono);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    opacity: 0.78;
+}
+
+body.home-page .tng-eco-body {
+    margin-top: auto;
+    padding-top: 36px;
+}
+
+body.home-page .tng-eco-body h4 {
+    font-family: var(--hm-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(28px, 2.65vw, 40px) !important;
+    line-height: 1.04 !important;
+    letter-spacing: 0.005em !important;
+    text-transform: uppercase !important;
+    color: inherit !important;
+    margin: 0 0 12px 0 !important;
+    padding-top: 4px;
+}
+
+body.home-page .tng-eco-body p {
+    font-family: var(--hm-sans) !important;
+    font-size: clamp(14px, 1.05vw, 16px) !important;
+    font-weight: 500 !important;
+    line-height: 1.42 !important;
+    color: inherit !important;
+    opacity: 0.86;
+    margin: 0 !important;
+}
+
+/* ---------- PHẦN 3: FAQ ACCORDION (SCALEUP 2-COLUMN) ---------- */
+body.home-page .tng-faq-block {
+    margin-top: clamp(88px, 11vw, 152px);
+    padding-top: clamp(32px, 4vw, 56px);
+    border-top: none;
+}
+
+body.home-page .tng-faq-grid {
+    display: grid;
+    grid-template-columns: 0.82fr 1.18fr;
+    gap: clamp(32px, 6vw, 100px);
+    align-items: start;
+}
+
+body.home-page .tng-faq-title {
+    font-family: var(--hm-tight) !important;
+    font-weight: 500 !important;
+    font-size: clamp(24px, 2.5vw, 38px) !important;
+    line-height: 1.24 !important;
+    letter-spacing: -0.02em !important;
+    color: var(--hm-cream) !important;
+    margin: 0 0 22px 0 !important;
+    max-width: 18ch;
+}
+
+body.home-page .tng-faq-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--hm-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--hm-sand) !important;
+    text-decoration: none;
+    border-bottom: 1px solid rgba(232, 204, 178, 0.35);
+    padding-bottom: 4px;
+    transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+body.home-page .tng-faq-more:hover {
+    color: var(--hm-cream) !important;
+    border-color: var(--hm-cream);
+}
+
+body.home-page .tng-faq-list {
+    border-top: 1px solid rgba(232, 204, 178, 0.14);
+}
+
+body.home-page .tng-faq-item {
+    border-bottom: 1px solid rgba(232, 204, 178, 0.14);
+}
+
+body.home-page .tng-faq-q {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 38px 1fr 24px;
+    align-items: center;
+    gap: 14px;
+    padding: 22px 4px;
+    background: transparent !important;
+    border: none !important;
+    color: var(--hm-cream) !important;
+    text-align: left;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+body.home-page .tng-faq-q:hover {
+    color: var(--hm-sand) !important;
+}
+
+body.home-page .tng-faq-num {
+    font-family: var(--hm-mono);
+    font-size: 11.5px;
+    color: rgba(232, 204, 178, 0.56);
+    letter-spacing: 0.1em;
+}
+
+body.home-page .tng-faq-text {
+    font-family: var(--hm-sans);
+    font-size: clamp(14.5px, 1.15vw, 16.5px);
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+body.home-page .tng-faq-plus {
+    font-family: var(--hm-mono);
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1;
+    text-align: right;
+    color: var(--hm-sand);
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.home-page .tng-faq-item.is-open .tng-faq-plus {
+    transform: rotate(45deg);
+}
+
+body.home-page .tng-faq-a {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.home-page .tng-faq-item.is-open .tng-faq-a {
+    grid-template-rows: 1fr;
+}
+
+body.home-page .tng-faq-a p {
+    overflow: hidden;
+    margin: 0 !important;
+    padding: 0 28px 0 52px;
+    font-family: var(--hm-sans) !important;
+    font-size: 14px !important;
+    line-height: 1.68 !important;
+    color: rgba(250, 244, 235, 0.68) !important;
+    transition: padding-bottom 0.34s ease;
+}
+
+body.home-page .tng-faq-item.is-open .tng-faq-a p {
+    padding-bottom: 22px;
+}
+
+@media (max-width: 1080px) {
+    body.home-page .tng-eco-stage {
+        height: auto;
+        margin: 32px 0 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 32px 20px;
+    }
+    body.home-page .tng-eco-wave {
+        display: none;
+    }
+    body.home-page .tng-eco-card {
+        position: relative;
+        left: auto !important;
+        top: auto !important;
+        width: auto;
+        min-height: 290px;
+        rotate: 0deg !important;
+        translate: 0 0 !important;
+        opacity: 1 !important;
+        scale: 1 !important;
+    }
+    body.home-page .tng-eco-spark {
+        left: auto;
+        right: -12px;
+        top: -26px;
+        width: 58px;
+        height: 58px;
+    }
+    body.home-page .tng-faq-grid {
+        grid-template-columns: 1fr;
+        gap: 32px;
+    }
+    body.home-page .tng-faq-title {
+        max-width: none;
+    }
+}
+
+@media (max-width: 560px) {
+    body.home-page .tng-eco-stage {
+        grid-template-columns: 1fr;
+        gap: 32px;
+    }
+    body.home-page .tng-eco-card {
+        min-height: 240px;
+    }
+    body.home-page .tng-faq-q {
+        grid-template-columns: 28px 1fr 20px;
+        gap: 10px;
+        padding: 18px 0;
+    }
+    body.home-page .tng-faq-a p {
+        padding-left: 38px;
+        padding-right: 8px;
+    }
+}
+
+@media (max-width: 960px) {
+    body.home-page section.story-section.tng-story-scaleup {
+        border-radius: 50% 50% 0 0 / 38px 38px 0 0 !important;
+        padding: 56px 20px 56px !important;
+    }
+    body.home-page .tng-story-grid {
+        grid-template-columns: 1fr;
+        gap: 28px;
+    }
+    body.home-page .tng-story-portrait {
+        max-width: 240px;
+    }
+    body.home-page .tng-story-facts {
+        grid-template-columns: 1fr;
+    }
+    body.home-page .tng-story-row {
+        grid-template-columns: 1fr auto;
+        gap: 6px 12px;
+    }
+    body.home-page .tng-sr-role {
+        grid-column: 1 / -1;
+        font-size: 13px;
+        color: rgba(250, 244, 235, 0.72);
+    }
+    body.home-page .tng-sr-loc {
+        display: none;
+    }
+}
+
+/* ---------- Editorial Showcase: TRANG TRÍ SỰ KIỆN (Pure White Contrast) ---------- */
+body.home-page .event-intro-section {
+    background: var(--hm-white) !important;
+    color: var(--hm-ink) !important;
+    padding: clamp(52px, 6vw, 88px) clamp(20px, 5vw, 72px) !important;
+    gap: clamp(28px, 4vw, 56px) !important;
+}
+
+body.home-page .event-intro-content .tng-ed-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--hm-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--hm-terracotta);
+    margin-bottom: 14px;
+}
+
+body.home-page .event-intro-content .tng-ed-eyebrow::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--hm-clay);
+}
+
+body.home-page .event-intro-content h2 {
+    font-family: var(--hm-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(36px, 4vw, 58px) !important;
+    line-height: 1.1 !important;
+    letter-spacing: 0.01em !important;
+    text-transform: uppercase !important;
+    color: var(--hm-ink) !important;
+    margin: 0 0 18px 0 !important;
+    padding: 2px 0 4px !important;
+}
+
+body.home-page .event-intro-section p {
+    font-family: var(--hm-tight) !important;
+    font-size: clamp(15px, 1.2vw, 17.5px) !important;
+    line-height: 1.7 !important;
+    color: rgba(43, 26, 16, 0.72) !important;
+    margin-bottom: 24px !important;
+}
+
+body.home-page .event-services-tags span {
+    background: var(--hm-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    color: var(--hm-ink) !important;
+    border-radius: 999px !important;
+    font-family: var(--hm-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.1em !important;
+    text-transform: uppercase !important;
+    padding: 7px 14px !important;
+}
+
+body.home-page .event-intro-section .btn-dark {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 26px !important;
+    border-radius: 999px !important;
+    background-color: var(--hm-glaze) !important;
+    color: var(--hm-cream) !important;
+    border: 1px solid var(--hm-glaze) !important;
+    font-family: var(--hm-sans) !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.22s ease, color 0.22s ease !important;
+}
+
+body.home-page .event-intro-section .btn-dark:hover {
+    background-color: var(--hm-clay) !important;
+    border-color: var(--hm-clay) !important;
+    color: var(--hm-cream) !important;
+}
+
+body.home-page .event-intro-image img {
+    border-radius: 24px !important;
+    border: 1px solid rgba(43, 26, 16, 0.12) !important;
+}
+
+/* ---------- Lookbook Editorial Cards ---------- */
+body.home-page .lookbook-preview-card {
+    border-radius: 24px !important;
+    border: 1px solid rgba(43, 26, 16, 0.12) !important;
+    box-shadow: 0 20px 44px -24px rgba(28, 18, 12, 0.22) !important;
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease !important;
+}
+
+body.home-page .lookbook-preview-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 28px 54px -24px rgba(28, 18, 12, 0.34) !important;
+}
+
+body.home-page .lookbook-preview-card:hover img {
+    transform: scale(1.06) !important;
+}
+
+body.home-page .lookbook-preview-card .tng-lb-kicker {
+    font-family: var(--hm-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--hm-sand);
+}
+
+body.home-page .lookbook-preview-card h3 {
+    font-family: var(--hm-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(22px, 1.9vw, 28px) !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--hm-cream) !important;
+    margin: 6px 0 8px 0 !important;
+}
+
+/* ---------- Blog Cards ---------- */
+body.home-page .home-blog-card {
+    background: var(--hm-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.12) !important;
+    border-radius: 22px !important;
+    overflow: hidden !important;
+    color: var(--hm-ink) !important;
+    transition: border-color 0.25s ease, transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.35s ease !important;
+}
+
+body.home-page .home-blog-card:hover {
+    border-color: var(--hm-clay) !important;
+    box-shadow: 0 22px 44px -20px rgba(28, 18, 12, 0.2) !important;
+}
+
+body.home-page .home-blog-card .home-blog-img-wrapper {
+    border-radius: 0 !important;
+    margin-bottom: 0 !important;
+}
+
+body.home-page .home-blog-card .home-blog-content {
+    padding: 20px 22px 24px !important;
+    gap: 8px;
+}
+
+body.home-page .home-blog-card .home-blog-title {
+    font-family: var(--hm-tight) !important;
+    font-weight: 700 !important;
+    color: var(--hm-ink) !important;
+    line-height: 1.38 !important;
+    margin: 0 !important;
+}
+
+body.home-page .home-blog-card .home-blog-excerpt {
+    font-family: var(--hm-sans) !important;
+    color: rgba(43, 26, 16, 0.68) !important;
+    line-height: 1.55 !important;
+}
+
+body.home-page .home-blog-card .home-blog-meta {
+    font-family: var(--hm-mono) !important;
+    font-size: 11.5px !important;
+    color: var(--hm-terracotta) !important;
+    margin-top: 4px;
+}
+
+/* ---------- Giant Editorial Closing Billboard ("XIN CHÀO" — Draggable Stickers) ---------- */
+body.home-page .tng-hello-section {
+    background: var(--hm-white) !important;
+    padding: clamp(44px, 5vw, 84px) clamp(8px, 1.4vw, 24px) clamp(20px, 3vw, 44px);
+    overflow: hidden;
+    user-select: none;
+}
+
+body.home-page .tng-hello-stage {
+    position: relative;
+    max-width: none;
+    width: 100%;
+    margin: 0 auto;
+    text-align: center;
+    padding: clamp(20px, 2.5vw, 40px) 0 clamp(24px, 3vw, 44px);
+}
+
+body.home-page .tng-hello-word {
+    margin: 0 !important;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(4px, 0.8vw, 16px);
+    font-family: var(--hm-display) !important;
+    font-weight: 400 !important;
+    text-transform: uppercase !important;
+    pointer-events: none;
+    width: 100%;
+}
+
+body.home-page .tng-hello-l1 {
+    display: block;
+    font-size: clamp(96px, 30vw, 580px);
+    line-height: 0.9;
+    letter-spacing: 0.005em;
+    color: var(--hm-glaze);
+    padding-top: 0.08em;
+    white-space: nowrap;
+}
+
+body.home-page .tng-hello-l2 {
+    display: block;
+    font-size: clamp(28px, 9.4vw, 190px);
+    line-height: 1.05;
+    letter-spacing: 0.005em;
+    color: var(--hm-clay);
+    padding: 0.04em 0 0.14em;
+    white-space: nowrap;
+}
+
+body.home-page .tng-hello-sticker,
+body.home-page .tng-hello-star {
+    position: absolute;
+    z-index: 4;
+    cursor: grab;
+    touch-action: none;
+    transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0) rotate(var(--r, 0deg));
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, scale 0.25s ease;
+}
+
+body.home-page .tng-hello-sticker:hover,
+body.home-page .tng-hello-star:hover {
+    scale: 1.07;
+}
+
+body.home-page .tng-hello-sticker.is-dragging,
+body.home-page .tng-hello-star.is-dragging {
+    cursor: grabbing;
+    scale: 1.1;
+    z-index: 20;
+    transition: scale 0.18s ease, box-shadow 0.18s ease;
+}
+
+body.home-page .tng-hello-sticker {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 11px 22px;
+    border-radius: 999px;
+    border: 2.5px solid #FFFFFF;
+    font-family: var(--hm-sans);
+    font-size: clamp(12px, 1.05vw, 16px);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    box-shadow: 0 16px 32px -10px rgba(28, 18, 12, 0.3);
+    white-space: nowrap;
+}
+
+body.home-page .tng-hello-sticker--tl {
+    left: 4%;
+    top: 4%;
+    background: linear-gradient(135deg, #9C7156, #C49473);
+    color: #FAF4EB;
+}
+
+body.home-page .tng-hello-sticker--tr {
+    right: 6%;
+    top: 2%;
+    background: linear-gradient(135deg, #1C120C, #4A2D1B);
+    color: #FAF4EB;
+    font-style: italic;
+    padding: 12px 26px;
+    border-radius: 999px 999px 999px 6px;
+}
+
+body.home-page .tng-hello-sticker--bc {
+    left: 40%;
+    bottom: 2%;
+    background: linear-gradient(135deg, #E8CCB2, #FAF4EB);
+    color: #1C120C;
+}
+
+body.home-page .tng-hello-star {
+    right: 17%;
+    top: 42%;
+    width: clamp(44px, 5vw, 82px);
+    height: clamp(44px, 5vw, 82px);
+    filter: drop-shadow(0 12px 20px rgba(28, 18, 12, 0.24));
+}
+
+body.home-page .tng-hello-star svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+}
+
+@media (max-width: 768px) {
+    body.home-page .tng-hello-stage {
+        padding: 36px 0 40px;
+    }
+    body.home-page .tng-hello-sticker {
+        padding: 7px 14px;
+        font-size: 11.5px;
+    }
+    body.home-page .tng-hello-sticker--tl { left: 2%; top: 0; }
+    body.home-page .tng-hello-sticker--tr { right: 2%; top: 0; padding: 7px 16px; }
+    body.home-page .tng-hello-sticker--bc { left: 28%; bottom: 0; }
+    body.home-page .tng-hello-star { right: 5%; top: 36%; width: 38px; height: 38px; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1024px) {
+    body.home-page #collection-grid.collection-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    body.home-page #collection-grid .collection-card,
+    body.home-page #collection-grid > a,
+    body.home-page #collection-grid > div {
+        height: 220px !important;
+    }
+    body.home-page .flower-intro-section,
+    body.home-page .story-section {
+        border-radius: 28px !important;
+        margin: 16px 14px !important;
+    }
+}
+
+@media (max-width: 600px) {
+    body.home-page #collection-grid.collection-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+    }
+    body.home-page #collection-grid .collection-card,
+    body.home-page #collection-grid > a,
+    body.home-page #collection-grid > div {
+        height: 170px !important;
+        border-radius: 18px !important;
+    }
+    body.home-page .flower-intro-section,
+    body.home-page .story-section {
+        border-radius: 24px !important;
+        margin: 12px 10px !important;
+        padding: 36px 20px !important;
+    }
+}

@@ -354,6 +354,8 @@ export const en = {
   linkGoogleUsePrimaryAccount: 'Please sign in directly to your primary account to link Google.',
   linkAppleTitle: 'Link Apple ID',
   linkAppleIosOnly: 'Apple ID linking is only available on iOS devices.',
+  linkAppleSuccess: 'Apple ID linked successfully!',
+  linkAppleErrorMsg: 'Unable to link Apple ID.',
 
   // Home Screen
   featuredThemes: 'FEATURED THEMES',

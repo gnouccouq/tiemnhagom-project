@@ -1,0 +1,326 @@
+/* ==========================================================================
+   TIỆM NHÀ GỐM — EDITORIAL CONTENT & INSPIRATION PAGES (NHÓM 2)
+   Pages: /blog/, /blog/article.html, /lookbook/, /trang-tri-su-kien/event-detail.html, /noel/
+   Canvas: Pure White (#FFFFFF) + Deep Fired Glaze (#1C120C) + Cream (#FAF4EB)
+   Typography: Anton + Inter Tight + Inter + JetBrains Mono
+   ========================================================================== */
+
+:root {
+    --cn-white: #FFFFFF;
+    --cn-cream: #FAF4EB;
+    --cn-sand: #E8CCB2;
+    --cn-terracotta: #9C7156;
+    --cn-clay: #4A2D1B;
+    --cn-ink: #2B1A10;
+    --cn-glaze: #1C120C;
+    --cn-line: rgba(43, 26, 16, 0.11);
+    --cn-display: 'Anton', sans-serif;
+    --cn-tight: 'Inter Tight', 'Inter', sans-serif;
+    --cn-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --cn-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+body.blog-editorial-page,
+body:has(.article-page-layout),
+body.lookbook-page,
+body.event-detail-mg,
+body.noel-page-mg {
+    background-color: var(--cn-white) !important;
+    color: var(--cn-ink) !important;
+    font-family: var(--cn-sans) !important;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+}
+
+/* ==========================================================================
+   1. BLOG LISTING (/blog/)
+   ========================================================================== */
+body.blog-editorial-page #col-hero {
+    position: relative !important;
+    width: auto !important;
+    max-width: 1480px !important;
+    height: clamp(190px, 23vw, 290px) !important;
+    min-height: 190px !important;
+    margin: 12px clamp(16px, 3vw, 44px) 28px !important;
+    border-radius: 32px !important;
+    overflow: hidden !important;
+    background-color: var(--cn-glaze) !important;
+    border: 1px solid rgba(232, 204, 178, 0.16) !important;
+    box-shadow: 0 26px 60px -28px rgba(28, 18, 12, 0.38) !important;
+}
+
+@media (min-width: 1568px) {
+    body.blog-editorial-page #col-hero {
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+}
+
+body.blog-editorial-page #col-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, rgba(28, 18, 12, 0.62) 0%, rgba(28, 18, 12, 0.86) 100%);
+    pointer-events: none;
+    z-index: 1;
+}
+
+body.blog-editorial-page #col-hero > * {
+    position: relative;
+    z-index: 2;
+}
+
+body.blog-editorial-page #col-hero #hero-banner-title {
+    font-family: var(--cn-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(38px, 5vw, 72px) !important;
+    line-height: 1.08 !important;
+    letter-spacing: 0.015em !important;
+    color: var(--cn-cream) !important;
+}
+
+body.blog-editorial-page .blog-breadcrumb,
+body.blog-editorial-page .blog-read-time {
+    font-family: var(--cn-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.1em !important;
+    text-transform: uppercase !important;
+    color: var(--cn-terracotta) !important;
+}
+
+body.blog-editorial-page .blog-heading-copy h1,
+body.blog-editorial-page .blog-featured-title {
+    font-family: var(--cn-display) !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.012em !important;
+    color: var(--cn-glaze) !important;
+}
+
+body.blog-editorial-page .blog-card,
+body.blog-editorial-page .blog-featured-card {
+    background: var(--cn-white) !important;
+    border: 1px solid var(--cn-line) !important;
+    border-radius: 24px !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+    transition: border-color 0.25s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease !important;
+}
+
+body.blog-editorial-page .blog-card:hover,
+body.blog-editorial-page .blog-featured-card:hover {
+    border-color: var(--cn-clay) !important;
+    transform: translateY(-4px) !important;
+    box-shadow: 0 24px 48px -22px rgba(28, 18, 12, 0.2) !important;
+}
+
+body.blog-editorial-page .blog-info h3 {
+    font-family: var(--cn-tight) !important;
+    font-weight: 700 !important;
+    color: var(--cn-glaze) !important;
+}
+
+body.blog-editorial-page .blog-cat-pill,
+body.blog-editorial-page .blog-filter-btn {
+    border-radius: 999px !important;
+    border: 1px solid rgba(43, 26, 16, 0.16) !important;
+    background: var(--cn-white) !important;
+    color: var(--cn-ink) !important;
+}
+
+body.blog-editorial-page .blog-cat-pill.active,
+body.blog-editorial-page .blog-filter-btn.active {
+    background: var(--cn-glaze) !important;
+    border-color: var(--cn-glaze) !important;
+    color: var(--cn-cream) !important;
+}
+
+/* ==========================================================================
+   2. BLOG ARTICLE (/blog/article.html)
+   ========================================================================== */
+body:has(.article-page-layout) .article-meta {
+    font-family: var(--cn-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.16em !important;
+    color: var(--cn-terracotta) !important;
+}
+
+body:has(.article-page-layout) .article-title {
+    font-family: var(--cn-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(32px, 3.8vw, 54px) !important;
+    line-height: 1.12 !important;
+    letter-spacing: 0.01em !important;
+    color: var(--cn-glaze) !important;
+    padding: 2px 0 6px !important;
+}
+
+body:has(.article-page-layout) .article-cover {
+    border-radius: 26px !important;
+    border: 1px solid var(--cn-line) !important;
+}
+
+body:has(.article-page-layout) .ql-snow .ql-editor {
+    font-family: var(--cn-sans) !important;
+    color: rgba(43, 26, 16, 0.88) !important;
+    line-height: 1.85 !important;
+}
+
+body:has(.article-page-layout) .ql-snow .ql-editor h2,
+body:has(.article-page-layout) .ql-snow .ql-editor h3 {
+    font-family: var(--cn-tight) !important;
+    font-weight: 700 !important;
+    color: var(--cn-glaze) !important;
+}
+
+body:has(.article-page-layout) .article-sidebar-card,
+body:has(.article-page-layout) .related-articles-sidebar {
+    background: var(--cn-cream) !important;
+    border: 1px solid var(--cn-line) !important;
+    border-radius: 24px !important;
+}
+
+/* ==========================================================================
+   3. LOOKBOOK (/lookbook/)
+   ========================================================================== */
+body.lookbook-page .coming-soon-badge {
+    font-family: var(--cn-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.2em !important;
+    background: var(--cn-glaze) !important;
+    color: var(--cn-sand) !important;
+    border-radius: 999px !important;
+}
+
+body.lookbook-page .coming-soon-title,
+body.lookbook-page .lookbook-hero-title {
+    font-family: var(--cn-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(38px, 5vw, 72px) !important;
+    line-height: 1.08 !important;
+    text-transform: uppercase !important;
+    color: var(--cn-glaze) !important;
+}
+
+body.lookbook-page .coming-soon-title em {
+    font-style: normal !important;
+    color: var(--cn-terracotta) !important;
+}
+
+body.lookbook-page .coming-soon-desc {
+    font-family: var(--cn-tight) !important;
+    color: rgba(43, 26, 16, 0.7) !important;
+}
+
+body.lookbook-page .coming-soon-card {
+    background: var(--cn-white) !important;
+    border: 1px solid var(--cn-line) !important;
+    border-radius: 24px !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+    transition: border-color 0.25s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease !important;
+}
+
+body.lookbook-page .coming-soon-card:hover {
+    border-color: var(--cn-clay) !important;
+    transform: translateY(-4px) !important;
+    box-shadow: 0 22px 44px -20px rgba(28, 18, 12, 0.2) !important;
+}
+
+body.lookbook-page .coming-soon-card-tag {
+    font-family: var(--cn-mono) !important;
+    font-size: 10.5px !important;
+    letter-spacing: 0.14em !important;
+    text-transform: uppercase !important;
+    color: var(--cn-terracotta) !important;
+}
+
+body.lookbook-page .coming-soon-card-name {
+    font-family: var(--cn-tight) !important;
+    font-weight: 700 !important;
+    color: var(--cn-glaze) !important;
+}
+
+/* ==========================================================================
+   4. EVENT DETAIL (/trang-tri-su-kien/event-detail.html)
+   ========================================================================== */
+body.event-detail-mg .left-album img {
+    border-radius: 24px !important;
+    border: 1px solid var(--cn-line) !important;
+}
+
+body.event-detail-mg .right-products h1,
+body.event-detail-mg .right-products h2 {
+    font-family: var(--cn-display) !important;
+    font-weight: 400 !important;
+    text-transform: uppercase !important;
+    color: var(--cn-glaze) !important;
+}
+
+body.event-detail-mg .right-products h3.featured-title {
+    font-family: var(--cn-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.2em !important;
+    color: var(--cn-terracotta) !important;
+}
+
+body.event-detail-mg .right-products p.story-text {
+    font-family: var(--cn-tight) !important;
+    color: rgba(43, 26, 16, 0.74) !important;
+}
+
+/* ==========================================================================
+   5. NOEL LANDING (/noel/)
+   ========================================================================== */
+body.noel-page-mg .noel-landing-hero {
+    background-color: var(--cn-glaze) !important;
+}
+
+body.noel-page-mg .noel-hero-eyebrow {
+    font-family: var(--cn-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.2em !important;
+    color: var(--cn-sand) !important;
+}
+
+body.noel-page-mg #noel-page-title {
+    font-family: var(--cn-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(38px, 5vw, 72px) !important;
+    line-height: 1.08 !important;
+    text-transform: uppercase !important;
+    color: var(--cn-cream) !important;
+}
+
+body.noel-page-mg .noel-cd-num {
+    font-family: var(--cn-display) !important;
+    font-weight: 400 !important;
+    color: var(--cn-sand) !important;
+}
+
+body.noel-page-mg .noel-cd-txt {
+    font-family: var(--cn-mono) !important;
+}
+
+body.noel-page-mg .btn-noel-gold {
+    border-radius: 999px !important;
+    background: var(--cn-sand) !important;
+    color: var(--cn-glaze) !important;
+    border-color: var(--cn-sand) !important;
+    font-family: var(--cn-sans) !important;
+    font-weight: 600 !important;
+}
+
+body.noel-page-mg .btn-noel-ghost {
+    border-radius: 999px !important;
+    border-color: rgba(232, 204, 178, 0.36) !important;
+    color: var(--cn-cream) !important;
+}
+
+@media (max-width: 768px) {
+    body.blog-editorial-page #col-hero {
+        margin: 8px 14px 20px !important;
+        border-radius: 24px !important;
+        height: 170px !important;
+        min-height: 170px !important;
+    }
+}

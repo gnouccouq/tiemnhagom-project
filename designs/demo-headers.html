@@ -1,0 +1,1113 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo 3 Phương Án Header — Tiệm Nhà Gốm</title>
+  <link rel="icon" type="image/png" href="../Asset/icons/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #faf6f0;
+      --ink: #2b1a10;
+      --ink-2: #634938;
+      --ink-3: #967c6a;
+      --line: rgba(99, 63, 40, 0.14);
+
+      --dark: #1c120c;
+      --dark-card: #261912;
+      --dark-line: rgba(232, 204, 178, 0.14);
+      --on-dark: #faf4eb;
+      --on-dark-2: rgba(250, 244, 235, 0.7);
+
+      --clay: #633f28;
+      --clay-deep: #4a2d1b;
+      --terracotta: #9c7156;
+      --sand: #e8ccb2;
+      --cream: #faf4eb;
+
+      --f-condensed: "Anton", "Impact", sans-serif;
+      --f-display: "Inter Tight", "Inter", system-ui, sans-serif;
+      --f-sans: "Inter", system-ui, -apple-system, sans-serif;
+      --f-mono: "JetBrains Mono", ui-monospace, monospace;
+
+      --gutter: clamp(16px, 3.3vw, 48px);
+      --ease-out: cubic-bezier(.16, 1, .3, 1);
+      --spring: cubic-bezier(.34, 1.56, .64, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font-family: var(--f-sans); font-size: 15.5px; line-height: 1.55;
+      -webkit-font-smoothing: antialiased; overflow-x: hidden;
+    }
+    body.menu-open { overflow: hidden; }
+    img, svg { display: block; max-width: 100%; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    h1, h2, h3, p { margin: 0; }
+
+    .ico { width: 1em; height: 1em; flex: none; }
+    .mono { font-family: var(--f-mono); }
+
+    .brand-logo {
+      height: 44px; width: auto;
+      filter: brightness(0) saturate(100%) invert(18%) sepia(28%) saturate(920%) hue-rotate(344deg) brightness(92%) contrast(94%);
+      transition: opacity .2s;
+    }
+    .brand-logo:hover { opacity: .8; }
+
+    /* Shared icon button & badge */
+    .icon-btn {
+      position: relative; width: 38px; height: 38px; border-radius: 50%;
+      display: grid; place-items: center; color: var(--ink);
+      transition: background-color .25s, color .25s, transform .25s var(--ease-out);
+    }
+    .icon-btn:hover { background: var(--surface); color: var(--clay-deep); }
+    .icon-btn:active { transform: scale(.92); }
+    .icon-btn svg { width: 19px; height: 19px; }
+
+    .badge-dot {
+      position: absolute; top: 3px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px;
+      border-radius: 999px; background: var(--terracotta); color: #fff;
+      font: 700 10px/16px var(--f-sans); text-align: center;
+      box-shadow: 0 0 0 2px #fff;
+    }
+
+    .pill-cta {
+      display: inline-flex; align-items: center; gap: 7px;
+      height: 38px; padding: 0 16px; border-radius: 999px;
+      background: var(--clay-deep); color: var(--cream);
+      font: 600 13.5px/1 var(--f-sans); white-space: nowrap;
+      transition: background-color .25s, transform .25s var(--ease-out);
+    }
+    .pill-cta:hover { background: var(--clay); }
+    .pill-cta:active { transform: scale(.96); }
+
+    .pill-ghost {
+      display: inline-flex; align-items: center; gap: 7px;
+      height: 38px; padding: 0 15px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+      font: 600 13.5px/1 var(--f-sans); white-space: nowrap;
+      transition: border-color .25s, background-color .25s;
+    }
+    .pill-ghost:hover { border-color: var(--clay); background: #fff; }
+
+    /* Hide inactive headers */
+    .hdr-variant { display: none; }
+    body[data-header="1"] .hdr-1 { display: block; }
+    body[data-header="2"] .hdr-2 { display: block; }
+    body[data-header="3"] .hdr-3 { display: block; }
+    body[data-header="4"] .hdr-4 { display: block; }
+    body[data-header="5"] .hdr-5 { display: block; }
+
+    /* ==========================================================================
+       PHƯƠNG ÁN 1: FLOATING GLASS PILL HEADER
+       ========================================================================== */
+    .hdr-1 {
+      position: fixed; top: 14px; left: 0; right: 0; z-index: 80;
+      padding: 0 var(--gutter); pointer-events: none;
+    }
+    .hdr-1__bar {
+      pointer-events: auto;
+      max-width: 1280px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      height: 62px; padding: 0 10px 0 20px; border-radius: 999px;
+      background: rgba(255, 255, 255, .86);
+      border: 1px solid rgba(99, 63, 40, .15);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      backdrop-filter: blur(20px) saturate(160%);
+      box-shadow: 0 16px 40px -20px rgba(43, 26, 16, .22);
+      transition: height .35s var(--ease-out), box-shadow .35s, background-color .35s;
+    }
+    .is-scrolled .hdr-1__bar {
+      height: 56px; background: rgba(255, 255, 255, .94);
+      box-shadow: 0 20px 44px -18px rgba(43, 26, 16, .28);
+    }
+    .hdr-1__nav {
+      position: relative; display: flex; align-items: center; gap: 2px;
+    }
+    .hdr-1__hover {
+      position: absolute; top: 0; left: 0; height: 36px; width: var(--hw, 0px);
+      border-radius: 999px; background: var(--surface);
+      translate: var(--hx, 0px) 0; opacity: var(--ho, 0);
+      transition: translate .45s var(--spring), width .45s var(--spring), opacity .2s;
+      pointer-events: none;
+    }
+    .hdr-1__link {
+      position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px;
+      height: 36px; padding: 0 14px; border-radius: 999px;
+      font: 500 13.5px/1 var(--f-sans); color: var(--ink); white-space: nowrap;
+      transition: color .2s;
+    }
+    .hdr-1__link:hover { color: var(--clay-deep); }
+    .hdr-1__link.is-sale { color: var(--terracotta); font-weight: 600; }
+    .hdr-1__right { display: flex; align-items: center; gap: 4px; }
+
+    /* Mega menu dropdown (shared for Option 1 & 3) */
+    .has-mega { position: relative; }
+    .mega {
+      position: absolute; top: calc(100% + 16px); left: 50%; translate: -50% 10px;
+      width: 580px; padding: 20px; border-radius: 24px;
+      background: rgba(255, 255, 255, .97); border: 1px solid var(--line);
+      box-shadow: 0 32px 64px -20px rgba(43, 26, 16, .28);
+      -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+      opacity: 0; pointer-events: none;
+      transition: opacity .25s var(--ease-out), translate .35s var(--ease-out);
+    }
+    .has-mega:hover .mega, .has-mega:focus-within .mega { opacity: 1; translate: -50% 0; pointer-events: auto; }
+    .mega__head { font: 500 11px/1 var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 14px; }
+    .mega__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .mega__item {
+      padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid transparent;
+      transition: border-color .2s, background-color .2s, transform .25s var(--ease-out);
+    }
+    .mega__item:hover { background: #fff; border-color: var(--sand); transform: translateY(-2px); }
+    .mega__item strong { display: block; font: 600 13.5px/1.25 var(--f-display); color: var(--ink); }
+    .mega__item span { display: block; margin-top: 3px; font-size: 12px; color: var(--ink-3); }
+
+    /* ==========================================================================
+       PHƯƠNG ÁN 2: EDITORIAL MINIMAL + FULL-SCREEN GLAZE MENU
+       ========================================================================== */
+    .hdr-2 {
+      position: fixed; inset: 0 0 auto 0; z-index: 80;
+      padding: 16px var(--gutter) 22px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, .94) 0%, rgba(255, 255, 255, .75) 55%, rgba(255, 255, 255, 0) 100%);
+      pointer-events: none;
+    }
+    .hdr-2__bar {
+      pointer-events: auto; max-width: 1360px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .hdr-2__search {
+      display: inline-flex; align-items: center; gap: 10px;
+      width: min(360px, 40vw); height: 42px; padding: 0 10px 0 16px; border-radius: 999px;
+      background: rgba(250, 246, 240, .88); border: 1px solid var(--line);
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      color: var(--ink-2); font-size: 13.5px;
+      transition: border-color .25s, background-color .25s, box-shadow .25s;
+    }
+    .hdr-2__search:hover { background: #fff; border-color: var(--terracotta); box-shadow: 0 10px 26px -14px rgba(43, 26, 16, .22); }
+    .hdr-2__search kbd {
+      margin-left: auto; padding: 4px 8px; border-radius: 999px;
+      background: #fff; border: 1px solid var(--line);
+      font: 500 11px/1 var(--f-mono); color: var(--ink-3);
+    }
+    .hdr-2__right { display: flex; align-items: center; gap: 6px; }
+    .hdr-2__menu-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 42px; padding: 0 18px; border-radius: 999px;
+      background: var(--dark-card); color: var(--cream);
+      font: 600 13.5px/1 var(--f-sans);
+      transition: background-color .25s;
+    }
+    .hdr-2__menu-btn:hover { background: var(--clay); }
+
+    /* Full-Screen Glaze Menu Overlay */
+    .fs-menu {
+      position: fixed; inset: 0; z-index: 95;
+      background: var(--dark); color: var(--on-dark);
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 24px var(--gutter) 32px;
+      clip-path: inset(0 0 100% 0);
+      transition: clip-path .7s var(--ease-out);
+      pointer-events: none;
+    }
+    .fs-menu.is-open { clip-path: inset(0 0 0 0); pointer-events: auto; }
+    .fs-menu__top { display: flex; align-items: center; justify-content: space-between; }
+    .fs-menu__logo { height: 42px; width: auto; }
+    .fs-menu__close {
+      height: 42px; padding: 0 18px; border-radius: 999px;
+      border: 1px solid var(--dark-line); color: var(--cream); font: 600 13.5px/1 var(--f-sans);
+      transition: background-color .25s, color .25s;
+    }
+    .fs-menu__close:hover { background: var(--sand); color: var(--ink); }
+
+    .fs-menu__body {
+      display: grid; grid-template-columns: 1.15fr 0fr .78fr; align-items: center; gap: clamp(20px, 3vw, 40px);
+      max-width: 1340px; width: 100%; margin: auto;
+      transition: grid-template-columns .55s var(--ease-out);
+    }
+    .fs-menu__body.is-mega-open {
+      grid-template-columns: 1fr 1.05fr .72fr;
+    }
+    .fs-menu__links { display: grid; gap: 2px; }
+    .fs-menu__link {
+      display: flex; align-items: baseline; gap: 16px; padding: 9px 0;
+      border-bottom: 1px solid var(--dark-line);
+      transition: padding-left .4s var(--ease-out), color .25s;
+    }
+    .fs-menu__link span:first-child { font: 500 12px/1 var(--f-mono); color: var(--sand); opacity: .65; }
+    .fs-menu__link b {
+      font: 400 clamp(30px, 4vw, 54px)/.98 var(--f-condensed); text-transform: uppercase; color: rgba(250, 244, 235, .62);
+      transition: color .25s;
+    }
+    .fs-menu__link .fs-arrow {
+      margin-left: auto; font: 500 13px/1 var(--f-mono); color: var(--sand); opacity: .55;
+      transition: translate .35s var(--ease-out), opacity .25s;
+    }
+    .fs-menu__link:hover, .fs-menu__link.is-active { padding-left: 14px; }
+    .fs-menu__link:hover b, .fs-menu__link.is-active b { color: var(--cream); }
+    .fs-menu__link.is-active .fs-arrow { opacity: 1; translate: 4px 0; }
+    .fs-menu__link.is-active span:first-child { opacity: 1; }
+
+    /* Cột 2: Mega Sub-Menu chỉ sổ ra khi di chuột vào "01 Sản phẩm gốm" */
+    .fs-mega-wrap { overflow: hidden; min-width: 0; }
+    .fs-mega {
+      padding: 24px 26px; border-radius: 24px;
+      background: rgba(250, 244, 235, .04); border: 1px solid var(--dark-line);
+      min-height: 410px; display: flex; flex-direction: column; justify-content: space-between;
+      opacity: 0; translate: -18px 0; pointer-events: none;
+      transition: opacity .35s var(--ease-out), translate .45s var(--ease-out);
+    }
+    .fs-menu__body.is-mega-open .fs-mega {
+      opacity: 1; translate: 0 0; pointer-events: auto;
+    }
+    .fs-mega__kicker {
+      font: 500 11.5px/1 var(--f-mono); letter-spacing: .18em; text-transform: uppercase;
+      color: var(--sand); opacity: .82; margin-bottom: 18px;
+    }
+    .fs-mega__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .fs-mega__card {
+      padding: 13px 14px; border-radius: 14px;
+      background: rgba(250, 244, 235, .04); border: 1px solid transparent;
+      transition: background-color .25s, border-color .25s, transform .25s var(--ease-out);
+    }
+    .fs-mega__card:hover {
+      background: rgba(232, 204, 178, .12); border-color: rgba(232, 204, 178, .32); transform: translateY(-2px);
+    }
+    .fs-mega__card strong { display: block; font: 600 14.5px/1.25 var(--f-display); color: var(--cream); }
+    .fs-mega__card span { display: block; margin-top: 3px; font-size: 12px; color: var(--on-dark-2); }
+    .fs-mega__chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--dark-line); }
+    .fs-mega__chips a {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--sand);
+      background: rgba(250, 244, 235, .06); border: 1px solid rgba(232, 204, 178, .18);
+      transition: background-color .2s, color .2s;
+    }
+    .fs-mega__chips a:hover { background: var(--sand); color: var(--ink); }
+
+    .fs-menu__preview {
+      position: relative; aspect-ratio: 4 / 5; max-height: 410px; width: 100%; border-radius: 24px; overflow: hidden;
+      border: 1px solid var(--dark-line); background: var(--dark-card);
+    }
+    .fs-menu__preview img { width: 100%; height: 100%; object-fit: cover; transition: opacity .3s, scale .6s var(--ease-out); }
+    .fs-menu__cap {
+      position: absolute; inset: auto 14px 14px 14px; padding: 10px 14px; border-radius: 14px;
+      background: rgba(28, 18, 12, .74); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      border: 1px solid rgba(232, 204, 178, .2);
+      font: 500 12.5px/1.3 var(--f-sans); color: var(--cream);
+    }
+
+    .fs-menu__foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding-top: 20px; border-top: 1px solid var(--dark-line); font-size: 13.5px; color: var(--on-dark-2);
+    }
+
+    /* ==========================================================================
+       PHƯƠNG ÁN 3: HYBRID E-COMMERCE 2 TẦNG
+       ========================================================================== */
+    .hdr-3 {
+      position: fixed; inset: 0 0 auto 0; z-index: 80;
+    }
+    .hdr-3__announce {
+      height: 32px; background: var(--dark-card); color: var(--sand);
+      display: flex; align-items: center; justify-content: center; gap: 14px;
+      font: 500 12px/1 var(--f-sans); letter-spacing: .02em; padding: 0 16px;
+    }
+    .hdr-3__announce b { color: var(--cream); font-weight: 600; }
+    .hdr-3__main {
+      height: 66px; padding: 0 var(--gutter);
+      background: rgba(255, 255, 255, .92);
+      -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+      border-bottom: 1px solid transparent;
+      transition: border-color .3s, box-shadow .3s;
+    }
+    .is-scrolled .hdr-3__main {
+      border-bottom-color: var(--line);
+      box-shadow: 0 10px 30px -20px rgba(43, 26, 16, .22);
+    }
+    .hdr-3__inner {
+      max-width: 1360px; height: 100%; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .hdr-3__nav { display: flex; align-items: center; gap: clamp(14px, 2vw, 28px); }
+    .hdr-3__link {
+      position: relative; display: inline-flex; align-items: center; gap: 5px;
+      font: 600 14px/1 var(--f-display); color: var(--ink); letter-spacing: -.01em; white-space: nowrap;
+      padding: 8px 0; transition: color .2s;
+    }
+    .hdr-3__link::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px;
+      background: var(--clay-deep); transform: scaleX(0); transform-origin: left;
+      transition: transform .35s var(--ease-out);
+    }
+    .hdr-3__link:hover { color: var(--clay-deep); }
+    .hdr-3__link:hover::after { transform: scaleX(1); }
+    .hdr-3__link.is-sale { color: var(--terracotta); }
+    .hdr-3__right { display: flex; align-items: center; gap: 4px; }
+
+    /* ==========================================================================
+       PHƯƠNG ÁN 4: SPLIT FLOATING ISLANDS (3 ĐẢO TÁCH RỜI — DARK CENTER PILL)
+       ========================================================================== */
+    .hdr-4 {
+      position: fixed; top: 16px; left: 0; right: 0; z-index: 80;
+      padding: 0 var(--gutter); pointer-events: none;
+    }
+    .hdr-4__bar {
+      max-width: 1360px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .hdr-4__island {
+      pointer-events: auto; display: inline-flex; align-items: center;
+      height: 52px; border-radius: 999px;
+      background: rgba(255, 255, 255, .9); border: 1px solid var(--line);
+      -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+      box-shadow: 0 14px 34px -18px rgba(43, 26, 16, .24);
+    }
+    .hdr-4__island--logo { padding: 0 18px; }
+    .hdr-4__island--logo .brand-logo { height: 34px; }
+    .hdr-4__island--nav {
+      padding: 4px; gap: 2px;
+      background: rgba(38, 25, 18, .92); border: 1px solid rgba(232, 204, 178, .22);
+      box-shadow: 0 18px 40px -16px rgba(28, 18, 12, .52);
+    }
+    .hdr-4__link {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 42px; padding: 0 16px; border-radius: 999px;
+      font: 500 13.5px/1 var(--f-sans); color: rgba(250, 244, 235, .82); white-space: nowrap;
+      transition: background-color .25s, color .25s;
+    }
+    .hdr-4__link:hover { background: rgba(232, 204, 178, .16); color: var(--cream); }
+    .hdr-4__link.is-sale { color: var(--sand); font-weight: 600; }
+    .hdr-4__island--right { padding: 0 6px 0 8px; gap: 2px; }
+
+    /* ==========================================================================
+       PHƯƠNG ÁN 5: CENTERED LOGO LUXURY EDITORIAL (FULL-WIDTH MEGA MENU)
+       ========================================================================== */
+    .hdr-5 {
+      position: fixed; inset: 0 0 auto 0; z-index: 80;
+      background: rgba(255, 255, 255, .92);
+      -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+      border-bottom: 1px solid transparent;
+      transition: border-color .3s, box-shadow .3s;
+    }
+    .is-scrolled .hdr-5 {
+      border-bottom-color: var(--line);
+      box-shadow: 0 12px 32px -20px rgba(43, 26, 16, .2);
+    }
+    .hdr-5__inner {
+      position: relative; max-width: 1360px; height: 74px; margin: 0 auto; padding: 0 var(--gutter);
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+    }
+    .hdr-5__left { display: flex; align-items: center; gap: 24px; }
+    .hdr-5__center { display: flex; justify-content: center; }
+    .hdr-5__center .brand-logo { height: 48px; }
+    .hdr-5__right { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+    .hdr-5__link {
+      font: 500 13.5px/1 var(--f-sans); letter-spacing: .04em; text-transform: uppercase;
+      color: var(--ink); white-space: nowrap; padding: 10px 0;
+      transition: color .2s;
+    }
+    .hdr-5__link:hover { color: var(--terracotta); }
+
+    /* Full-width architectural mega menu for Option 5 */
+    .hdr-5__trigger { position: static; }
+    .hdr-5__mega {
+      position: fixed; top: 74px; left: 0; right: 0;
+      background: rgba(255, 255, 255, .98); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+      box-shadow: 0 36px 70px -28px rgba(43, 26, 16, .26);
+      padding: 36px var(--gutter) 42px;
+      opacity: 0; translate: 0 -8px; pointer-events: none;
+      transition: opacity .28s var(--ease-out), translate .35s var(--ease-out);
+    }
+    .hdr-5__trigger:hover .hdr-5__mega, .hdr-5__trigger:focus-within .hdr-5__mega {
+      opacity: 1; translate: 0 0; pointer-events: auto;
+    }
+    .hdr-5__mega-in {
+      max-width: 1360px; margin: 0 auto;
+      display: grid; grid-template-columns: 1.3fr .8fr .9fr; gap: 40px; align-items: start;
+    }
+    .hdr-5__mega-col h4 {
+      font: 500 11.5px/1 var(--f-mono); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 16px;
+    }
+    .hdr-5__mega-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }
+    .hdr-5__mega-list a {
+      padding: 8px 0; border-bottom: 1px solid var(--line);
+      font: 600 15px/1.2 var(--f-display); color: var(--ink); display: flex; justify-content: space-between; align-items: center;
+      transition: color .2s, padding-left .25s var(--ease-out);
+    }
+    .hdr-5__mega-list a:hover { color: var(--terracotta); padding-left: 6px; }
+    .hdr-5__mega-list a small { font: 400 12px/1 var(--f-sans); color: var(--ink-3); }
+    .hdr-5__mega-simple { display: grid; gap: 10px; }
+    .hdr-5__mega-simple a { font: 500 14.5px/1.3 var(--f-sans); color: var(--ink-2); transition: color .2s; }
+    .hdr-5__mega-simple a:hover { color: var(--ink); }
+    .hdr-5__mega-feat {
+      position: relative; border-radius: 20px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--dark-card);
+    }
+    .hdr-5__mega-feat img { width: 100%; height: 100%; object-fit: cover; transition: scale .6s var(--ease-out); }
+    .hdr-5__mega-feat:hover img { scale: 1.04; }
+    .hdr-5__mega-feat span {
+      position: absolute; inset: auto 14px 14px 14px; padding: 9px 14px; border-radius: 12px;
+      background: rgba(28, 18, 12, .76); color: var(--cream); font: 600 13px/1.2 var(--f-sans);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    }
+
+    /* ==========================================================================
+       DEMO PAGE CANVAS (White Hero + Cards + Dark Glaze Zone to test scroll)
+       ========================================================================== */
+    .demo-hero {
+      padding: 156px var(--gutter) 72px; max-width: 1180px; margin: 0 auto; text-align: center;
+    }
+    .demo-kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line);
+      font: 500 12px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--clay);
+    }
+    .demo-title {
+      margin-top: 24px; font: 400 clamp(46px, 8vw, 118px)/.98 var(--f-condensed);
+      text-transform: uppercase; color: var(--ink);
+    }
+    .demo-title span { color: var(--terracotta); }
+    .demo-lead {
+      max-width: 620px; margin: 22px auto 0; font-size: 16.5px; color: var(--ink-2);
+    }
+
+    .demo-grid {
+      max-width: 1280px; margin: 0 auto; padding: 20px var(--gutter) 96px;
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;
+    }
+    .demo-card {
+      background: var(--dark-card); border-radius: 30px; padding: 12px 12px 0; color: var(--cream);
+    }
+    .demo-card__img {
+      aspect-ratio: 1.35; border-radius: 20px; overflow: hidden;
+    }
+    .demo-card__img img { width: 100%; height: 100%; object-fit: cover; }
+    .demo-card__foot {
+      display: flex; align-items: center; justify-content: space-between; padding: 16px 12px 18px;
+    }
+    .demo-card__foot h3 { font: 600 22px/1.2 var(--f-display); }
+    .demo-card__foot span {
+      padding: 5px 12px; border-radius: 999px; font-size: 12.5px;
+      background: rgba(250, 244, 235, .08); border: 1px solid rgba(232, 204, 178, .22); color: var(--sand);
+    }
+
+    .demo-dark {
+      background: var(--dark); color: var(--on-dark);
+      border-radius: 50% 50% 0 0 / 72px 72px 0 0;
+      padding: 110px var(--gutter) 160px; text-align: center;
+    }
+    .demo-dark h2 {
+      font: 600 clamp(34px, 5vw, 64px)/1.05 var(--f-display); letter-spacing: -.045em; max-width: 18ch; margin: 16px auto 0;
+    }
+    .demo-dark p { max-width: 540px; margin: 18px auto 0; color: var(--on-dark-2); }
+
+    /* ==========================================================================
+       BOTTOM VARIANT SWITCHER DOCK (Để chuyển nhanh 3 phương án)
+       ========================================================================== */
+    .switcher {
+      position: fixed; left: 50%; bottom: 20px; z-index: 90; translate: -50% 0;
+      display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px;
+      background: rgba(28, 18, 12, .92); border: 1px solid rgba(232, 204, 178, .24);
+      -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+      box-shadow: 0 24px 50px -14px rgba(28, 18, 12, .6);
+    }
+    .switcher__btn {
+      height: 42px; padding: 0 18px; border-radius: 999px;
+      font: 600 13.5px/1 var(--f-sans); color: rgba(250, 244, 235, .74); white-space: nowrap;
+      transition: background-color .3s, color .3s;
+    }
+    .switcher__btn:hover { color: var(--cream); }
+    .switcher__btn.is-active { background: var(--sand); color: var(--ink); }
+
+    /* Search Modal */
+    .search-modal {
+      position: fixed; inset: 0; z-index: 98;
+      display: grid; place-items: start center; padding: 12vh 16px 24px;
+      background: rgba(28, 18, 12, .52); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+      opacity: 0; pointer-events: none; transition: opacity .25s;
+    }
+    .search-modal.is-open { opacity: 1; pointer-events: auto; }
+    .search-modal__box {
+      width: 100%; max-width: 580px; border-radius: 24px; overflow: hidden;
+      background: #fff; border: 1px solid var(--line);
+      box-shadow: 0 36px 80px -20px rgba(28, 18, 12, .45);
+    }
+    .search-modal__bar {
+      display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line);
+    }
+    .search-modal__bar input {
+      flex: 1; border: 0; outline: 0; font: 500 15.5px/1.4 var(--f-sans); color: var(--ink); background: transparent;
+    }
+    .search-modal__body { padding: 16px 20px 20px; }
+    .search-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .search-tags a {
+      padding: 7px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line);
+      font-size: 13px; color: var(--ink); transition: border-color .2s;
+    }
+    .search-tags a:hover { border-color: var(--clay); }
+
+    @media (max-width: 960px) {
+      .hdr-1__nav, .hdr-3__nav, .hdr-2__search, .hdr-4__island--nav, .hdr-5__left { display: none; }
+      .fs-menu__body { grid-template-columns: 1fr; }
+      .fs-menu__preview { display: none; }
+      .demo-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .switcher { width: calc(100% - 24px); justify-content: space-between; }
+      .switcher__btn { padding: 0 12px; font-size: 12px; flex: 1; text-align: center; }
+      .hdr-3__announce { font-size: 11px; }
+    }
+  </style>
+</head>
+<body data-header="1">
+
+  <!-- ========================================================================
+       PHƯƠNG ÁN 1: FLOATING GLASS PILL HEADER
+       ======================================================================== -->
+  <header class="hdr-variant hdr-1">
+    <div class="hdr-1__bar">
+      <a href="../index.html" aria-label="Tiệm Nhà Gốm">
+        <img class="brand-logo" src="../Asset/images/LOGO_4_WHITE_PNG.png" alt="Tiệm Nhà Gốm" />
+      </a>
+
+      <nav class="hdr-1__nav" id="h1-nav" aria-label="Điều hướng chính">
+        <span class="hdr-1__hover" id="h1-hover" aria-hidden="true"></span>
+        <div class="has-mega">
+          <a href="../products/" class="hdr-1__link" data-h1-link>Sản phẩm <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></a>
+          <div class="mega">
+            <p class="mega__head">6 Không gian tuyển chọn</p>
+            <div class="mega__grid">
+              <a class="mega__item" href="../products/"><strong>Dining Decor</strong><span>Chén, dĩa, tô bàn ăn</span></a>
+              <a class="mega__item" href="../products/"><strong>Teatime &amp; Drinks</strong><span>Ấm trà, ly tách gốm</span></a>
+              <a class="mega__item" href="../products/"><strong>Home Decor</strong><span>Bình hoa, tượng gốm</span></a>
+              <a class="mega__item" href="../products/"><strong>Kitchenware</strong><span>Khay, hũ, dụng cụ bếp</span></a>
+              <a class="mega__item" href="../products/"><strong>Lifestyle</strong><span>Quà tặng &amp; phụ kiện</span></a>
+              <a class="mega__item" href="../products/"><strong>Value Packs</strong><span>Bộ phối tiết kiệm</span></a>
+            </div>
+          </div>
+        </div>
+        <a href="../collections/" class="hdr-1__link" data-h1-link>Collections</a>
+        <a href="../flash-sale/" class="hdr-1__link is-sale" data-h1-link>Flash Sale</a>
+        <a href="../trang-tri-su-kien/" class="hdr-1__link" data-h1-link>Hoa &amp; Decor</a>
+        <a href="../about/" class="hdr-1__link" data-h1-link>Về Tiệm</a>
+      </nav>
+
+      <div class="hdr-1__right">
+        <button class="icon-btn" data-open-search title="Tìm kiếm (Ctrl+K)" aria-label="Tìm kiếm">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        </button>
+        <button class="icon-btn" title="Thông báo" aria-label="Thông báo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 5a2 2 0 0 1 4 0 7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6M9 17v1a3 3 0 0 0 6 0v-1"/></svg>
+          <span class="badge-dot">2</span>
+        </button>
+        <a href="../profile/#favs" class="icon-btn" title="Yêu thích" aria-label="Yêu thích">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.82-8.82 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          <span class="badge-dot">3</span>
+        </a>
+        <a href="../cart/" class="icon-btn" title="Giỏ hàng" aria-label="Giỏ hàng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0"/></svg>
+          <span class="badge-dot">1</span>
+        </a>
+        <a href="../login/" class="pill-cta" style="margin-left:4px;">Đăng nhập</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       PHƯƠNG ÁN 2: EDITORIAL MINIMAL + FULL-SCREEN GLAZE MENU
+       ======================================================================== -->
+  <header class="hdr-variant hdr-2">
+    <div class="hdr-2__bar">
+      <a href="../index.html" aria-label="Tiệm Nhà Gốm">
+        <img class="brand-logo" src="../Asset/images/LOGO_4_WHITE_PNG.png" alt="Tiệm Nhà Gốm" />
+      </a>
+
+      <button type="button" class="hdr-2__search" data-open-search>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <span>Tìm gốm thủ công, chất men...</span>
+        <kbd>⌘K</kbd>
+      </button>
+
+      <div class="hdr-2__right">
+        <a href="../cart/" class="icon-btn" style="background:rgba(255,255,255,.86);border:1px solid var(--line);" title="Giỏ hàng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0"/></svg>
+          <span class="badge-dot">1</span>
+        </a>
+        <a href="../login/" class="pill-ghost">Đăng nhập</a>
+        <button type="button" class="hdr-2__menu-btn" id="open-fs-menu">
+          <span>Menu</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8h16M4 16h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Full-Screen Glaze Menu Overlay (for Option 2) -->
+  <div class="fs-menu" id="fs-menu" aria-hidden="true">
+    <div class="fs-menu__top">
+      <img class="fs-menu__logo" src="../Asset/images/LOGO_4_WHITE_PNG.png" alt="Tiệm Nhà Gốm" />
+      <button type="button" class="fs-menu__close" id="close-fs-menu">Đóng ×</button>
+    </div>
+    <div class="fs-menu__body" id="fs-menu-body">
+      <nav class="fs-menu__links">
+        <a href="../products/" class="fs-menu__link" data-fs-key="products"><span>01</span><b>Sản phẩm gốm</b><span class="fs-arrow">→</span></a>
+        <a href="../collections/" class="fs-menu__link" data-fs-key="collections"><span>02</span><b>Collections</b></a>
+        <a href="../flash-sale/" class="fs-menu__link" data-fs-key="sale"><span>03</span><b>Flash Sale</b></a>
+        <a href="../hoa-nha-gom/" class="fs-menu__link" data-fs-key="flowers"><span>04</span><b>Hoa Nhà Gốm</b></a>
+        <a href="../trang-tri-su-kien/" class="fs-menu__link" data-fs-key="decor"><span>05</span><b>Decor &amp; Sự kiện</b></a>
+        <a href="../about/" class="fs-menu__link" data-fs-key="about"><span>06</span><b>Về Tiệm Nhà Gốm</b></a>
+      </nav>
+
+      <!-- Cột 2: Chỉ sổ ra khi di chuột vào "01 Sản phẩm gốm" -->
+      <div class="fs-mega-wrap">
+        <div class="fs-mega" id="fs-mega" aria-live="polite">
+          <div>
+            <p class="fs-mega__kicker" id="fs-mega-kicker">6 Không gian tuyển chọn</p>
+            <div class="fs-mega__grid" id="fs-mega-grid"></div>
+          </div>
+          <div class="fs-mega__chips" id="fs-mega-chips"></div>
+        </div>
+      </div>
+
+      <!-- Cột 3: Ảnh preview đổi theo mục chính & danh mục con -->
+      <div class="fs-menu__preview">
+        <img id="fs-preview-img" src="../Asset/images/777851631_122111399475333721_1439163081020734019_n.jpg" alt="Preview" />
+        <div class="fs-menu__cap" id="fs-preview-cap">Gốm thủ công tuyển chọn · Nung 1.250°C</div>
+      </div>
+    </div>
+    <div class="fs-menu__foot">
+      <span>Showroom: 37 Nguyễn Duy, P. Gia Định, TP.HCM</span>
+      <span>Hotline: 0777 709 662 · tiemnhagom.contact@gmail.com</span>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       PHƯƠNG ÁN 3: HYBRID E-COMMERCE 2 TẦNG
+       ======================================================================== -->
+  <header class="hdr-variant hdr-3">
+    <div class="hdr-3__announce">
+      <span>Freeship toàn quốc từ hạng <b>Gốm Men</b> · Giao nhanh <b>4 Giờ TP.HCM</b> · Đóng gói chống sốc 5 lớp</span>
+    </div>
+    <div class="hdr-3__main">
+      <div class="hdr-3__inner">
+        <a href="../index.html" aria-label="Tiệm Nhà Gốm">
+          <img class="brand-logo" src="../Asset/images/LOGO_4_WHITE_PNG.png" alt="Tiệm Nhà Gốm" />
+        </a>
+
+        <nav class="hdr-3__nav" aria-label="Điều hướng chính">
+          <div class="has-mega">
+            <a href="../products/" class="hdr-3__link">Sản phẩm <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></a>
+            <div class="mega">
+              <p class="mega__head">6 Không gian tuyển chọn</p>
+              <div class="mega__grid">
+                <a class="mega__item" href="../products/"><strong>Dining Decor</strong><span>Chén, dĩa, tô bàn ăn</span></a>
+                <a class="mega__item" href="../products/"><strong>Teatime &amp; Drinks</strong><span>Ấm trà, ly tách gốm</span></a>
+                <a class="mega__item" href="../products/"><strong>Home Decor</strong><span>Bình hoa, tượng gốm</span></a>
+                <a class="mega__item" href="../products/"><strong>Kitchenware</strong><span>Khay, hũ, dụng cụ bếp</span></a>
+                <a class="mega__item" href="../products/"><strong>Lifestyle</strong><span>Quà tặng &amp; phụ kiện</span></a>
+                <a class="mega__item" href="../products/"><strong>Value Packs</strong><span>Bộ phối tiết kiệm</span></a>
+              </div>
+            </div>
+          </div>
+          <a href="../collections/" class="hdr-3__link">Collections</a>
+          <a href="../flash-sale/" class="hdr-3__link is-sale">Flash Sale</a>
+          <a href="../hoa-nha-gom/" class="hdr-3__link">Hoa Nhà Gốm</a>
+          <a href="../trang-tri-su-kien/" class="hdr-3__link">Sự kiện</a>
+          <a href="../about/" class="hdr-3__link">Về Tiệm</a>
+        </nav>
+
+        <div class="hdr-3__right">
+          <button class="icon-btn" data-open-search title="Tìm kiếm (Ctrl+K)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          </button>
+          <button class="icon-btn" title="Thông báo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 5a2 2 0 0 1 4 0 7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6M9 17v1a3 3 0 0 0 6 0v-1"/></svg>
+            <span class="badge-dot">2</span>
+          </button>
+          <a href="../profile/#favs" class="icon-btn" title="Yêu thích">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.82-8.82 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            <span class="badge-dot">3</span>
+          </a>
+          <a href="../cart/" class="icon-btn" title="Giỏ hàng">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0"/></svg>
+            <span class="badge-dot">1</span>
+          </a>
+          <a href="../login/" class="pill-cta" style="margin-left:6px;">Đăng nhập</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       PHƯƠNG ÁN 4: SPLIT FLOATING ISLANDS (3 ĐẢO TÁCH RỜI)
+       ======================================================================== -->
+  <header class="hdr-variant hdr-4">
+    <div class="hdr-4__bar">
+      <a href="../index.html" class="hdr-4__island hdr-4__island--logo" aria-label="Tiệm Nhà Gốm">
+        <img class="brand-logo" src="../Asset/images/LOGO_4_WHITE_PNG.png" alt="Tiệm Nhà Gốm" />
+      </a>
+
+      <nav class="hdr-4__island hdr-4__island--nav" aria-label="Điều hướng chính">
+        <div class="has-mega">
+          <a href="../products/" class="hdr-4__link">Sản phẩm <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></a>
+          <div class="mega">
+            <p class="mega__head">6 Không gian tuyển chọn</p>
+            <div class="mega__grid">
+              <a class="mega__item" href="../products/"><strong>Dining Decor</strong><span>Chén, dĩa, tô bàn ăn</span></a>
+              <a class="mega__item" href="../products/"><strong>Teatime &amp; Drinks</strong><span>Ấm trà, ly tách gốm</span></a>
+              <a class="mega__item" href="../products/"><strong>Home Decor</strong><span>Bình hoa, tượng gốm</span></a>
+              <a class="mega__item" href="../products/"><strong>Kitchenware</strong><span>Khay, hũ, dụng cụ bếp</span></a>
+              <a class="mega__item" href="../products/"><strong>Lifestyle</strong><span>Quà tặng &amp; phụ kiện</span></a>
+              <a class="mega__item" href="../products/"><strong>Value Packs</strong><span>Bộ phối tiết kiệm</span></a>
+            </div>
+          </div>
+        </div>
+        <a href="../collections/" class="hdr-4__link">Collections</a>
+        <a href="../flash-sale/" class="hdr-4__link is-sale">Flash Sale</a>
+        <a href="../trang-tri-su-kien/" class="hdr-4__link">Hoa &amp; Decor</a>
+        <a href="../about/" class="hdr-4__link">Về Tiệm</a>
+      </nav>
+
+      <div class="hdr-4__island hdr-4__island--right">
+        <button class="icon-btn" data-open-search title="Tìm kiếm (Ctrl+K)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        </button>
+        <a href="../profile/#favs" class="icon-btn" title="Yêu thích">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.82-8.82 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          <span class="badge-dot">3</span>
+        </a>
+        <a href="../cart/" class="icon-btn" title="Giỏ hàng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0"/></svg>
+          <span class="badge-dot">1</span>
+        </a>
+        <a href="../login/" class="pill-cta" style="margin-left:2px;">Đăng nhập</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       PHƯƠNG ÁN 5: CENTERED LOGO LUXURY EDITORIAL (FULL-WIDTH MEGA MENU)
+       ======================================================================== -->
+  <header class="hdr-variant hdr-5">
+    <div class="hdr-5__inner">
+      <nav class="hdr-5__left" aria-label="Điều hướng trái">
+        <div class="hdr-5__trigger">
+          <a href="../products/" class="hdr-5__link">Sản phẩm ▾</a>
+          <div class="hdr-5__mega">
+            <div class="hdr-5__mega-in">
+              <div class="hdr-5__mega-col">
+                <h4>6 Không gian tuyển chọn</h4>
+                <div class="hdr-5__mega-list">
+                  <a href="../products/">Dining Decor <small>Bàn ăn</small></a>
+                  <a href="../products/">Teatime &amp; Drinks <small>Trà đạo</small></a>
+                  <a href="../products/">Home Decor <small>Bình hoa</small></a>
+                  <a href="../products/">Kitchenware <small>Nhà bếp</small></a>
+                  <a href="../products/">Lifestyle <small>Quà tặng</small></a>
+                  <a href="../products/">Value Packs <small>Bộ phối</small></a>
+                </div>
+              </div>
+              <div class="hdr-5__mega-col">
+                <h4>Khám phá nhanh</h4>
+                <div class="hdr-5__mega-simple">
+                  <a href="../collections/">Bộ sưu tập thiết kế riêng</a>
+                  <a href="../flash-sale/">Flash Sale hôm nay</a>
+                  <a href="../hoa-nha-gom/">Hoa Nhà Gốm</a>
+                  <a href="../trang-tri-su-kien/">Cho thuê đồ setup tiệc</a>
+                  <a href="../download.html">Tải App &amp; Gốm-Membership</a>
+                </div>
+              </div>
+              <a href="../about/" class="hdr-5__mega-feat">
+                <img src="../Asset/images/TNGHANDMADE.jpg" alt="Gốm thiết kế riêng" />
+                <span>Thiết kế riêng Tiệm Nhà Gốm · Nung 1.250°C ↗</span>
+              </a>
+            </div>
+          </div>
+        </div>
+        <a href="../collections/" class="hdr-5__link">Collections</a>
+        <a href="../trang-tri-su-kien/" class="hdr-5__link">Hoa &amp; Decor</a>
+      </nav>
+
+      <div class="hdr-5__center">
+        <a href="../index.html" aria-label="Tiệm Nhà Gốm">
+          <img class="brand-logo" src="../Asset/images/LOGO_4_WHITE_PNG.png" alt="Tiệm Nhà Gốm" />
+        </a>
+      </div>
+
+      <div class="hdr-5__right">
+        <a href="../about/" class="hdr-5__link">Về Tiệm</a>
+        <button class="icon-btn" data-open-search title="Tìm kiếm (Ctrl+K)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        </button>
+        <a href="../cart/" class="icon-btn" title="Giỏ hàng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0"/></svg>
+          <span class="badge-dot">1</span>
+        </a>
+        <a href="../login/" class="pill-cta">Đăng nhập</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       TRANG MẪU ĐỂ TEST CUỘN & TƯƠNG PHẢN VỚI CẢ 3 HEADER
+       ======================================================================== -->
+  <main>
+    <section class="demo-hero">
+      <span class="demo-kicker" id="variant-badge">Đang xem · Phương án 01: Floating Glass Pill</span>
+      <h1 class="demo-title">Gốm thủ công<br /><span>trọn trong từng góc nhà</span></h1>
+      <p class="demo-lead" id="variant-desc">
+        Thanh viên thuốc nổi kính mờ, hover có pill men kem trượt mượt sau từng mục, rê vào “Sản phẩm” để xem Mega Menu 6 không gian. Cuộn xuống để xem hành vi trên cả nền trắng và nền tối.
+      </p>
+    </section>
+
+    <section class="demo-grid">
+      <article class="demo-card">
+        <div class="demo-card__img"><img src="../Asset/images/TNGHANDMADE.jpg" alt="Gốm thủ công" /></div>
+        <div class="demo-card__foot"><h3>Gốm Việt &amp; Thiết kế riêng</h3><span>Nung 1.250°C</span></div>
+      </article>
+      <article class="demo-card">
+        <div class="demo-card__img"><img src="../Asset/images/banner_decor.jpg" alt="Decor sự kiện" /></div>
+        <div class="demo-card__foot"><h3>Hoa &amp; Trang trí sự kiện</h3><span>Concept riêng</span></div>
+      </article>
+    </section>
+
+    <section class="demo-dark">
+      <p class="mono" style="font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--sand);">Kiểm tra tương phản khi cuộn qua Dark Glaze Zone</p>
+      <h2>Header vẫn sắc nét và thoáng đãng trên mọi nền.</h2>
+      <p>Thử chuyển đổi giữa 3 nút ở thanh dock phía dưới, rê chuột vào “Sản phẩm”, bấm Tìm kiếm (⌘K) hoặc bấm “Menu” ở Phương án 02 để cảm nhận thực tế.</p>
+    </section>
+  </main>
+
+  <!-- Command Palette Search Modal -->
+  <div class="search-modal" id="search-modal">
+    <div class="search-modal__box">
+      <div class="search-modal__bar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="search-input" placeholder="Tìm sản phẩm, chất liệu men, bộ sưu tập..." />
+        <button type="button" id="close-search" style="font-size:13px;font-weight:600;color:var(--ink-3);">ESC</button>
+      </div>
+      <div class="search-modal__body">
+        <p class="mono" style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);">Gợi ý phổ biến</p>
+        <div class="search-tags">
+          <a href="../products/">Bình hoa gốm mộc</a>
+          <a href="../products/">Bộ chén dĩa bàn ăn</a>
+          <a href="../products/">Tách trà men hỏa biến</a>
+          <a href="../trang-tri-su-kien/">Thuê đồ setup tiệc</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Switcher Dock -->
+  <div class="switcher" role="tablist" aria-label="Chọn phương án Header">
+    <button type="button" class="switcher__btn is-active" data-pick="1">01 · Floating Pill</button>
+    <button type="button" class="switcher__btn" data-pick="2">02 · Minimal + Menu</button>
+    <button type="button" class="switcher__btn" data-pick="3">03 · Hybrid 2 Tầng</button>
+    <button type="button" class="switcher__btn" data-pick="4">04 · Split Islands</button>
+    <button type="button" class="switcher__btn" data-pick="5">05 · Centered Luxury</button>
+  </div>
+
+  <script>
+    (() => {
+      const $ = (s) => document.querySelector(s);
+      const $$ = (s) => [...document.querySelectorAll(s)];
+
+      const META = {
+        1: {
+          badge: "Đang xem · Phương án 01: Floating Glass Pill",
+          desc: "Thanh viên thuốc nổi kính mờ, hover có pill men kem trượt mượt sau từng mục, rê vào “Sản phẩm” để xem Mega Menu 6 không gian. Đồng bộ tuyệt đối với Floating Dock ở đáy trang."
+        },
+        2: {
+          badge: "Đang xem · Phương án 02: Editorial Minimal + Full-Screen Menu",
+          desc: "Thanh trên cùng siêu thoáng với ô tìm kiếm ⌘K ở giữa. Bấm nút “Menu” góc phải để mở Overlay toàn màn hình nền nâu men cháy, chữ Anton lớn kèm ảnh preview từng mục."
+        },
+        3: {
+          badge: "Đang xem · Phương án 03: Hybrid E-commerce 2 Tầng",
+          desc: "Dải thông báo nâu men cháy 32px ở trên + thanh menu 68px nền trắng kính mờ ở dưới. Quen thuộc với khách mua sắm online, hỗ trợ đầy đủ Mega Menu 6 không gian."
+        },
+        4: {
+          badge: "Đang xem · Phương án 04: Split Floating Islands",
+          desc: "Tách làm 3 đảo viên thuốc độc lập: Logo bên trái, cụm menu Nâu Men Cháy ở giữa (cực nổi trên nền trắng & đồng bộ với Floating Dock), và cụm công cụ bên phải."
+        },
+        5: {
+          badge: "Đang xem · Phương án 05: Centered Logo Luxury Editorial",
+          desc: "Logo đặt chính giữa đối xứng kiểu Celine / Diptyque. Rê chuột vào “Sản phẩm” để mở Full-Width Architectural Mega Menu trải ngang toàn màn hình kèm ảnh nổi bật."
+        }
+      };
+
+      /* Switch variant */
+      $$("[data-pick]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.pick;
+          document.body.dataset.header = id;
+          $$("[data-pick]").forEach((b) => b.classList.toggle("is-active", b === btn));
+          $("#variant-badge").textContent = META[id].badge;
+          $("#variant-desc").textContent = META[id].desc;
+          closeFsMenu();
+        });
+      });
+
+      /* Scroll state */
+      const onScroll = () => document.body.classList.toggle("is-scrolled", window.scrollY > 24);
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+
+      /* Option 1: Sliding hover pill */
+      const h1Nav = $("#h1-nav");
+      const h1Hover = $("#h1-hover");
+      $$("[data-h1-link]").forEach((link) => {
+        link.addEventListener("pointerenter", () => {
+          const navRect = h1Nav.getBoundingClientRect();
+          const r = link.getBoundingClientRect();
+          h1Hover.style.setProperty("--hx", (r.left - navRect.left) + "px");
+          h1Hover.style.setProperty("--hw", r.width + "px");
+          h1Hover.style.setProperty("--ho", 1);
+        });
+      });
+      h1Nav?.addEventListener("pointerleave", () => h1Hover.style.setProperty("--ho", 0));
+
+      /* Option 2: Full-screen 3-column Mega Menu + live image preview */
+      const FS_DATA = {
+        products: {
+          kicker: "6 Không gian tuyển chọn",
+          img: "../Asset/images/777851631_122111399475333721_1439163081020734019_n.jpg",
+          cap: "400+ tác phẩm gốm thủ công · Nung 1.250°C",
+          items: [
+            { t: "Dining Decor", s: "Chén, dĩa, tô bàn ăn", h: "../products/", img: "../Asset/images/777851631_122111399475333721_1439163081020734019_n.jpg" },
+            { t: "Teatime & Drinks", s: "Ấm trà, ly tách gốm", h: "../products/", img: "../Asset/images/backdropTNG.jpg" },
+            { t: "Home Decor", s: "Bình hoa, tượng gốm", h: "../products/", img: "../Asset/images/homedecor.jpg" },
+            { t: "Kitchenware", s: "Khay, hũ, dụng cụ bếp", h: "../products/", img: "../Asset/images/kitchenware.jpg" },
+            { t: "Lifestyle", s: "Quà tặng & phụ kiện", h: "../products/", img: "../Asset/images/TNGHANDMADE.jpg" },
+            { t: "Value Packs", s: "Bộ phối tiết kiệm", h: "../products/", img: "../Asset/images/IMG_2519.jpg" }
+          ],
+          chips: ["Xem tất cả sản phẩm", "Chén & Tô", "Bình hoa mộc", "Bộ quà tặng", "Thiết kế riêng"]
+        },
+        collections: {
+          kicker: "Bộ sưu tập nổi bật",
+          img: "../Asset/images/TNGHANDMADE.jpg",
+          cap: "Những dòng gốm mang dấu ấn riêng của Tiệm",
+          items: [
+            { t: "Thiết kế độc quyền", s: "Phom dáng riêng của Tiệm", h: "../collections/", img: "../Asset/images/TNGHANDMADE.jpg" },
+            { t: "Gốm Mộc Bát Tràng", s: "Sắc men trầm nguyên bản", h: "../collections/", img: "../Asset/images/IMG_2519.jpg" },
+            { t: "Mùa Lễ Hội", s: "Giáng Sinh & Tết sum vầy", h: "../noel/", img: "../Asset/images/banner_decor.jpg" },
+            { t: "Quà Tặng Tân Gia", s: "Gói quà & thiệp viết tay", h: "../collections/", img: "../Asset/images/homedecor.jpg" }
+          ],
+          chips: ["Xem tất cả Collections", "Gốm mới ra lò", "Gốm Độc Bản"]
+        },
+        sale: {
+          kicker: "Ưu đãi & Điểm Gốm",
+          img: "../Asset/images/homedecor.jpg",
+          cap: "Săn Deal Hot & tích lũy Gốm-Membership",
+          items: [
+            { t: "Flash Sale Hôm Nay", s: "Số lượng giới hạn", h: "../flash-sale/", img: "../Asset/images/homedecor.jpg" },
+            { t: "Gốm-Membership", s: "Giảm tự động 0.5% – 5%", h: "../download.html#membership", img: "../Asset/images/TNGWINDOWS.jpg" }
+          ],
+          chips: ["Tải App nhận Xu Gốm", "Freeship từ Gốm Men"]
+        },
+        flowers: {
+          kicker: "Nghệ thuật hoa & gốm",
+          img: "../Asset/images/backdropTNG.jpg",
+          cap: "Hoa Nhà Gốm · Ưu đãi thêm 5% cho hội viên",
+          items: [
+            { t: "Hoa Cắm Bình Gốm", s: "Thiết kế theo không gian", h: "../hoa-nha-gom/", img: "../Asset/images/backdropTNG.jpg" },
+            { t: "Hoa Tặng Dịp Đặc Biệt", s: "Kèm thiệp viết tay miễn phí", h: "../hoa-nha-gom/", img: "../Asset/images/banner_decor.jpg" }
+          ],
+          chips: ["Đặt hoa theo yêu cầu", "Hội viên giảm 5%"]
+        },
+        decor: {
+          kicker: "Trang trí & Thuê bàn tiệc",
+          img: "../Asset/images/banner_decor.jpg",
+          cap: "Album dự án decor & cho thuê đồ setup bàn tiệc",
+          items: [
+            { t: "Album Dự Án Decor", s: "Bàn tiệc, backdrop, sự kiện", h: "../trang-tri-su-kien/", img: "../Asset/images/banner_decor.jpg" },
+            { t: "Thuê Đồ Setup Tiệc", s: "Chén dĩa gốm & chân nến", h: "../trang-tri-su-kien/", img: "../Asset/images/482126090_952567273667989_1983550622758927931_n.jpg" }
+          ],
+          chips: ["Xem album sự kiện", "Tư vấn setup tiệc"]
+        },
+        about: {
+          kicker: "Tiệm Nhà Gốm · Từ 09/2023",
+          img: "../Asset/images/TNGWINDOWS.jpg",
+          cap: "37 Nguyễn Duy, P. Gia Định, TP. Hồ Chí Minh",
+          items: [
+            { t: "Câu Chuyện & Hành Trình", s: "6 dấu mốc từ 2023 đến 2026", h: "../about/", img: "../Asset/images/TNGWINDOWS.jpg" },
+            { t: "Tải Ứng Dụng App", s: "Google Play · Đồng bộ 100%", h: "../download.html", img: "../Asset/images/TNGHANDMADE.jpg" }
+          ],
+          chips: ["Hệ thống cửa hàng", "Chính sách bảo hành bể vỡ"]
+        }
+      };
+
+      const fsMenu = $("#fs-menu");
+      const fsBody = $("#fs-menu-body");
+      const fsPreview = $("#fs-preview-img");
+      const fsCap = $("#fs-preview-cap");
+      const fsKicker = $("#fs-mega-kicker");
+      const fsGrid = $("#fs-mega-grid");
+      const fsChips = $("#fs-mega-chips");
+
+      function renderProductsMega() {
+        const d = FS_DATA.products;
+        fsKicker.textContent = d.kicker;
+        fsGrid.innerHTML = d.items.map((it) => `
+          <a class="fs-mega__card" href="${it.h}" data-sub-img="${it.img}" data-sub-cap="${it.t} · ${it.s}">
+            <strong>${it.t}</strong><span>${it.s}</span>
+          </a>
+        `).join("");
+        fsChips.innerHTML = d.chips.map((c) => `<a href="../products/">${c}</a>`).join("");
+        $$("[data-sub-img]").forEach((card) => {
+          card.addEventListener("pointerenter", () => {
+            fsPreview.src = card.dataset.subImg;
+            fsCap.textContent = card.dataset.subCap;
+          });
+        });
+      }
+      renderProductsMega();
+
+      const openFsMenu = () => {
+        fsBody.classList.remove("is-mega-open");
+        $$("[data-fs-key]").forEach((a) => a.classList.remove("is-active"));
+        fsMenu.classList.add("is-open");
+        fsMenu.setAttribute("aria-hidden", "false");
+        document.body.classList.add("menu-open");
+      };
+      const closeFsMenu = () => {
+        fsMenu.classList.remove("is-open");
+        fsMenu.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("menu-open");
+      };
+      $("#open-fs-menu")?.addEventListener("click", openFsMenu);
+      $("#close-fs-menu")?.addEventListener("click", closeFsMenu);
+
+      $$("[data-fs-key]").forEach((a) => {
+        a.addEventListener("pointerenter", () => {
+          const key = a.dataset.fsKey;
+          const d = FS_DATA[key];
+          $$("[data-fs-key]").forEach((el) => el.classList.toggle("is-active", el === a));
+          if (d) { fsPreview.src = d.img; fsCap.textContent = d.cap; }
+          /* Chỉ sổ Mega Menu khi di chuột vào "01 Sản phẩm gốm" */
+          fsBody.classList.toggle("is-mega-open", key === "products");
+        });
+      });
+
+      /* Search Modal (⌘K / Ctrl+K) */
+      const sModal = $("#search-modal");
+      const sInput = $("#search-input");
+      const openSearch = () => { sModal.classList.add("is-open"); setTimeout(() => sInput.focus(), 60); };
+      const closeSearch = () => sModal.classList.remove("is-open");
+      $$("[data-open-search]").forEach((b) => b.addEventListener("click", openSearch));
+      $("#close-search")?.addEventListener("click", closeSearch);
+      sModal?.addEventListener("click", (e) => { if (e.target === sModal) closeSearch(); });
+      document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSearch(); }
+        if (e.key === "Escape") { closeSearch(); closeFsMenu(); }
+      });
+    })();
+  </script>
+</body>
+</html>

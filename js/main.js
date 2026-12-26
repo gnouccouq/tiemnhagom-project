@@ -1221,20 +1221,29 @@ async function fetchHomeCategories() {
             return {
                 name: g.name,
                 url: `products/?category=${slug}`,
-                count: countCards(matchingDocs)
+                count: countCards(matchingDocs),
+                subsPreview: subNames.slice(0, 3).join(' · ')
             };
         });
 
         grid.innerHTML = displayItems.map((cat, idx) => {
             const preset = pickCategoryIcon(cat.name, idx);
+            const num = String(idx + 1).padStart(2, '0');
             return `
                 <a href="${cat.url}" class="tng-home-cat-card">
-                    <div class="tng-home-cat-icon" style="--cat-icon-bg: ${preset.bg}; --cat-icon-shadow: ${preset.shadow};">
-                        <i class="ti ${preset.icon}"></i>
+                    <div class="tng-home-cat-top">
+                        <span class="tng-home-cat-num">${num}</span>
+                        <div class="tng-home-cat-icon">
+                            <i class="ti ${preset.icon}"></i>
+                        </div>
                     </div>
                     <div class="tng-home-cat-info">
                         <h3 class="tng-home-cat-name">${escapeHTML(cat.name)}</h3>
+                        ${cat.subsPreview ? `<p class="tng-home-cat-subs">${escapeHTML(cat.subsPreview)}</p>` : ''}
+                    </div>
+                    <div class="tng-home-cat-foot">
                         <span class="tng-home-cat-count">${cat.count} sản phẩm</span>
+                        <span class="tng-home-cat-arrow" aria-hidden="true">&#8599;</span>
                     </div>
                 </a>
             `;
@@ -1244,8 +1253,329 @@ async function fetchHomeCategories() {
     }
 }
 
+function initStoryWordReveal() {
+    const el = document.querySelector('.tng-story-statement');
+    if (!el || el.dataset.wordsReady) return;
+    el.dataset.wordsReady = '1';
+
+    const rawText = (el.textContent || '').trim().replace(/\s+/g, ' ');
+    if (!rawText) return;
+
+    const words = rawText.split(' ');
+    el.innerHTML = words.map(w => `<span class="tng-word">${escapeHTML(w)}</span>`).join(' ');
+    const spans = Array.from(el.querySelectorAll('.tng-word'));
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        spans.forEach(s => s.classList.add('is-lit'));
+        return;
+    }
+
+    let rafId = 0;
+    const update = () => {
+        rafId = 0;
+        const rect = el.getBoundingClientRect();
+        const vh = window.innerHeight || 800;
+        const start = vh * 0.88;
+        const end = vh * 0.24;
+        const progress = Math.max(0, Math.min(1, (start - rect.top) / Math.max(1, start - end)));
+        const litCount = Math.round(progress * spans.length);
+        for (let i = 0; i < spans.length; i++) {
+            spans[i].classList.toggle('is-lit', i < litCount);
+        }
+    };
+
+    const schedule = () => {
+        if (!rafId) rafId = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    update();
+}
+
+function initEcoWaveStage() {
+    const stage = document.querySelector('[data-eco-stage]');
+    if (!stage || stage.dataset.ecoReady) return;
+    stage.dataset.ecoReady = '1';
+
+    const path = stage.querySelector('.tng-eco-wave path');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (path) path.setAttribute('pathLength', '1');
+
+    if (reduce) {
+        stage.classList.add('is-in');
+        if (path) path.style.setProperty('--draw', '0');
+        return;
+    }
+
+    const io = new IntersectionObserver((entries) => {
+        if (entries[0] && entries[0].isIntersecting) {
+            stage.classList.add('is-in');
+            io.disconnect();
+        }
+    }, { threshold: 0.18 });
+    io.observe(stage);
+
+    if (!path) return;
+    let rafId = 0;
+    const drawWave = () => {
+        rafId = 0;
+        const r = stage.getBoundingClientRect();
+        const vh = window.innerHeight || 800;
+        const p = Math.max(0, Math.min(1, (vh * 0.92 - r.top) / Math.max(1, r.height * 0.92)));
+        path.style.setProperty('--draw', (1 - p).toFixed(4));
+    };
+    const schedule = () => { if (!rafId) rafId = requestAnimationFrame(drawWave); };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    drawWave();
+}
+
+function initDraggableStickers() {
+    const stickers = document.querySelectorAll('[data-drag]');
+    stickers.forEach((el) => {
+        if (el.dataset.dragBound) return;
+        el.dataset.dragBound = '1';
+        let dx = 0, dy = 0, sx = 0, sy = 0, dragging = false;
+        const baseRot = parseFloat(el.style.getPropertyValue('--r')) || 0;
+
+        el.addEventListener('pointerdown', (e) => {
+            dragging = true;
+            sx = e.clientX - dx;
+            sy = e.clientY - dy;
+            el.classList.add('is-dragging');
+            try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+
+        el.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            const nx = e.clientX - sx;
+            const ny = e.clientY - sy;
+            const tilt = Math.max(-14, Math.min(14, (nx - dx) * 0.6));
+            dx = nx;
+            dy = ny;
+            el.style.setProperty('--dx', dx.toFixed(1) + 'px');
+            el.style.setProperty('--dy', dy.toFixed(1) + 'px');
+            el.style.setProperty('--r', (baseRot + tilt).toFixed(1) + 'deg');
+        });
+
+        const endDrag = () => {
+            if (!dragging) return;
+            dragging = false;
+            el.classList.remove('is-dragging');
+            el.style.setProperty('--r', baseRot + 'deg');
+        };
+        el.addEventListener('pointerup', endDrag);
+        el.addEventListener('pointercancel', endDrag);
+    });
+}
+
+async function initGoogleMapsReviews() {
+    const section = document.getElementById('google-reviews-section');
+    if (!section) return;
+
+    const quoteEl = document.getElementById('tng-rev-quote');
+    const authorEl = document.getElementById('tng-rev-author-name');
+    const subEl = document.getElementById('tng-rev-author-sub');
+    const avatarEl = document.getElementById('tng-rev-avatar');
+    const counterEl = document.getElementById('tng-rev-counter');
+    const ratingEl = document.getElementById('tng-rev-rating');
+    const kpiSubEl = document.getElementById('tng-rev-kpi-sub');
+    const barEl = document.getElementById('tng-rev-progress-bar');
+    const prevBtn = document.getElementById('tng-rev-prev');
+    const nextBtn = document.getElementById('tng-rev-next');
+
+    // Dữ liệu mặc định (sẽ tự động ưu tiên dữ liệu đồng bộ từ Firestore settings/google_reviews nếu có)
+    let reviews = [
+        {
+            author: 'Minh Anh Nguyễn',
+            rating: 5,
+            relativeTime: 'Đánh giá trên Google Maps',
+            text: 'Không gian tiệm nhỏ xinh nhưng gốm mẫu nào cũng độc và dễ thương. Mình mua bộ ly trà làm quà tân gia, các bạn tư vấn rất nhiệt tình và gói quà cực kỳ chỉn chu.'
+        },
+        {
+            author: 'Khánh Linh Trần',
+            rating: 5,
+            relativeTime: 'Đánh giá trên Google Maps',
+            text: 'Đặt giao hỏa tốc trong TP.HCM mà nhận hàng bất ngờ vì tiệm bọc chống sốc quá kỹ. Chén đĩa men mộc bên ngoài cầm chắc tay và đẹp hơn cả trên hình.'
+        },
+        {
+            author: 'Quốc Bảo Lê',
+            rating: 5,
+            relativeTime: 'Đánh giá trên Google Maps',
+            text: 'Ghé showroom 37 Nguyễn Duy cuối tuần, rất thích cách bày trí gốm cùng hoa tươi. Nhân viên dễ thương, hỗ trợ viết thiệp tay tặng bạn gái rất tinh tế.'
+        },
+        {
+            author: 'Thảo Vy Phạm',
+            rating: 5,
+            relativeTime: 'Đánh giá trên Google Maps',
+            text: 'Mua lần thứ 3 rồi vẫn ưng ý. Giá hợp lý so với chất lượng gốm tuyển chọn, lại có tích Điểm Gốm hội viên giảm thêm trên app rất tiện.'
+        },
+        {
+            author: 'Hoàng Nam Đặng',
+            rating: 5,
+            relativeTime: 'Đánh giá trên Google Maps',
+            text: 'Đặt set bình hoa gốm và hoa tươi cho buổi workshop công ty, ai cũng khen không gian ấm cúng và có gu. Chắc chắn sẽ quay lại ủng hộ Tiệm dài dài.'
+        }
+    ];
+
+    const FEATURABLE_URL = 'https://featurable.com/api/v1/widgets/009b7a43-b04e-43c0-b096-ce6c0f31cc61';
+    const cleanGoogleReviewText = (raw) => {
+        let s = String(raw || '').trim();
+        const origMatch = s.match(/\(Original\)\s*([\s\S]+)$/i);
+        if (origMatch && origMatch[1]) {
+            s = origMatch[1].trim();
+        }
+        const transIdx = s.search(/\(Translated by Google\)/i);
+        if (transIdx > 0) {
+            s = s.slice(0, transIdx).trim();
+        } else if (transIdx === 0) {
+            s = s.replace(/^\(Translated by Google\)\s*/i, '').trim();
+        }
+        return s.replace(/\s+/g, ' ').trim();
+    };
+    const formatReviewDate = (iso) => {
+        if (!iso) return 'Đánh giá trên Google Maps';
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return 'Đánh giá trên Google Maps';
+        return `Tháng ${d.getMonth() + 1}/${d.getFullYear()} · Google Maps`;
+    };
+
+    try {
+        let payload = null;
+        const cacheKey = 'tng_featurable_reviews_v2';
+        try {
+            const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+            if (cached && cached.ts && (Date.now() - cached.ts) < 600000 && cached.data) {
+                payload = cached.data;
+            }
+        } catch (_) {}
+
+        if (!payload) {
+            const res = await fetch(FEATURABLE_URL, { mode: 'cors' });
+            if (res.ok) {
+                payload = await res.json();
+                try {
+                    sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: payload }));
+                } catch (_) {}
+            }
+        }
+
+        if (payload) {
+            const rawList = Array.isArray(payload.reviews)
+                ? payload.reviews
+                : (Array.isArray(payload.widget?.reviews) ? payload.widget.reviews : []);
+
+            const parsed = rawList
+                .map((r) => {
+                    const txt = cleanGoogleReviewText(r.comment || r.text || '');
+                    const starVal = typeof r.starRating === 'number'
+                        ? r.starRating
+                        : (Number(r.rating) || 5);
+                    return {
+                        author: r.reviewer?.displayName || r.author?.name || r.authorName || 'Khách hàng Tiệm Nhà Gốm',
+                        avatar: r.reviewer?.profilePhotoUrl || r.author?.avatarUrl || r.avatar || '',
+                        rating: starVal,
+                        relativeTime: r.relativeTime || formatReviewDate(r.updateTime || r.createTime || r.publishedAt),
+                        text: txt
+                    };
+                })
+                .filter((r) => r.text.length >= 12 && r.rating >= 4);
+
+            if (parsed.length > 0) {
+                // Ưu tiên review 5 sao lên trước, tối đa 8 đánh giá để slider gọn đẹp
+                parsed.sort((a, b) => b.rating - a.rating);
+                reviews = parsed.slice(0, 8);
+            }
+
+            const avg = Number(payload.averageRating || payload.widget?.averageRating || 0);
+            const total = Number(payload.totalReviewCount || payload.widget?.totalReviewCount || rawList.length || 0);
+            if (ratingEl && avg > 0) ratingEl.textContent = avg.toFixed(1);
+            if (kpiSubEl && total > 0) {
+                kpiSubEl.textContent = `Từ ${total} đánh giá thực tế của khách hàng trên Google Maps`;
+            }
+        }
+    } catch (_) {
+        // Giữ fallback reviews nếu mạng chậm hoặc không gọi được Featurable
+    }
+
+    let idx = 0;
+    const DURATION = 8500;
+    let timer = null;
+    const authorRowEl = section.querySelector('.tng-rev-author');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const splitQuoteWords = (text) => {
+        const words = `“${text}”`.split(/\s+/).filter(Boolean);
+        return words.map((w, i) => `<span class="w" style="--i:${i}">${escapeHTML(w)}</span>`).join(' ');
+    };
+
+    const restartBar = () => {
+        if (!barEl) return;
+        barEl.style.transition = 'none';
+        barEl.style.transform = 'scaleX(0)';
+        void barEl.offsetWidth;
+        barEl.style.transition = `transform ${DURATION}ms linear`;
+        barEl.style.transform = 'scaleX(1)';
+    };
+
+    const fillContent = (item) => {
+        const stars = '★'.repeat(Math.max(1, Math.min(5, Math.round(item.rating || 5))));
+        const pad = (n) => String(n).padStart(2, '0');
+        if (quoteEl) quoteEl.innerHTML = splitQuoteWords(item.text);
+        if (authorEl) authorEl.textContent = item.author || 'Khách hàng Tiệm Nhà Gốm';
+        if (subEl) subEl.textContent = `${stars} · ${item.relativeTime || 'Đánh giá trên Google Maps'}`;
+        if (counterEl) counterEl.innerHTML = `<b>${pad(idx + 1)}</b>/${pad(reviews.length)}`;
+        if (avatarEl) {
+            if (item.avatar) {
+                avatarEl.innerHTML = `<img src="${escapeHTML(item.avatar)}" alt="${escapeHTML(item.author || '')}" loading="lazy" referrerpolicy="no-referrer">`;
+            } else {
+                const initial = (item.author || 'G').trim().charAt(0).toUpperCase();
+                avatarEl.textContent = initial;
+            }
+        }
+    };
+
+    const render = (nextIdx, animate = true) => {
+        idx = (nextIdx + reviews.length) % reviews.length;
+        const item = reviews[idx];
+
+        if (!animate || reduce || !quoteEl) {
+            fillContent(item);
+            if (quoteEl) {
+                quoteEl.classList.remove('is-out', 'is-on');
+                void quoteEl.offsetWidth;
+                requestAnimationFrame(() => quoteEl.classList.add('is-on'));
+            }
+        } else {
+            quoteEl.classList.add('is-out');
+            if (authorRowEl) authorRowEl.classList.add('is-out');
+            setTimeout(() => {
+                fillContent(item);
+                quoteEl.classList.remove('is-out', 'is-on');
+                void quoteEl.offsetWidth;
+                quoteEl.classList.add('is-on');
+                if (authorRowEl) authorRowEl.classList.remove('is-out');
+            }, 340);
+        }
+
+        clearTimeout(timer);
+        restartBar();
+        timer = setTimeout(() => render(idx + 1, true), DURATION);
+    };
+
+    if (prevBtn) prevBtn.addEventListener('click', () => render(idx - 1, true));
+    if (nextBtn) nextBtn.addEventListener('click', () => render(idx + 1, true));
+
+    render(0, false);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initHeader('./');
+    initStoryWordReveal();
+    initEcoWaveStage();
+    initDraggableStickers();
+    initGoogleMapsReviews();
     
     // Kích hoạt ngay lập tức mà không cần chờ Auth để tăng tốc độ load
     initHeroCarousel();

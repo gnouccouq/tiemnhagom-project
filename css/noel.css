@@ -1450,3 +1450,121 @@ body.noel-active.noel-snow-cap-on .noel-card::before {
         padding: 1px 5px;
     }
 }
+
+/* ==========================================================================
+   MEN GỐM 2-COLOR EDITORIAL OVERRIDE — NOEL PAGE (#FAF4EB & #633F28)
+   ========================================================================== */
+body.noel-page-mg {
+    background-color: #FAF4EB !important;
+    color: #633F28 !important;
+}
+
+.noel-landing-hero {
+    background-color: #633F28 !important;
+    color: #FAF4EB !important;
+}
+
+.noel-landing-hero::before,
+.noel-landing-hero::after {
+    background: linear-gradient(180deg, rgba(99, 63, 40, 0.72) 0%, rgba(56, 33, 19, 0.92) 100%) !important;
+}
+
+#noel-page-title {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 900 !important;
+    text-transform: uppercase !important;
+    line-height: 1.18 !important;
+    letter-spacing: -0.02em !important;
+    color: #FAF4EB !important;
+}
+
+.noel-hero-eyebrow,
+#noel-page-subtitle,
+.noel-countdown-label {
+    color: rgba(250, 244, 235, 0.9) !important;
+}
+
+.noel-cd-unit {
+    background: #FAF4EB !important;
+    border: 1.5px solid rgba(250, 244, 235, 0.65) !important;
+    color: #633F28 !important;
+    border-radius: 16px !important;
+}
+
+.noel-cd-num {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 900 !important;
+    color: #633F28 !important;
+}
+
+.noel-cd-txt {
+    color: rgba(99, 63, 40, 0.72) !important;
+}
+
+.btn-noel-gold {
+    background: #FAF4EB !important;
+    color: #633F28 !important;
+    border: 1.5px solid #FAF4EB !important;
+    border-radius: 999px !important;
+    font-weight: 700 !important;
+}
+
+.btn-noel-gold:hover {
+    background: #F3E9DC !important;
+    border-color: #F3E9DC !important;
+}
+
+.btn-noel-ghost {
+    background: transparent !important;
+    color: #FAF4EB !important;
+    border: 1.5px solid rgba(250, 244, 235, 0.68) !important;
+    border-radius: 999px !important;
+    font-weight: 700 !important;
+}
+
+.btn-noel-ghost:hover {
+    background: #FAF4EB !important;
+    color: #633F28 !important;
+    border-color: #FAF4EB !important;
+}
+
+.noel-perk-card,
+.noel-gift-writer-card {
+    background: #FFFDF9 !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.16) !important;
+    border-radius: 20px !important;
+    color: #633F28 !important;
+}
+
+.noel-perk-icon {
+    background: #F3E9DC !important;
+    color: #633F28 !important;
+}
+
+.noel-perk-text h4 {
+    color: #633F28 !important;
+    font-weight: 800 !important;
+}
+
+.noel-perk-text p {
+    color: rgba(99, 63, 40, 0.78) !important;
+}
+
+.noel-filter-pill,
+.noel-budget-pill {
+    border-radius: 999px !important;
+    background: #FFFDF9 !important;
+    color: #633F28 !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.22) !important;
+}
+
+.noel-filter-pill.active,
+.noel-budget-pill.active {
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+    border-color: #633F28 !important;
+}
+
+.noel-audio-waves span {
+    background: #FAF4EB !important;
+}

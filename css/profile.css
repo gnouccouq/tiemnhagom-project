@@ -642,9 +642,9 @@
 
 .btn-remove-address:hover,
 #address-list .btn-remove-small:hover {
-    background: #000000;
-    color: #ffffff;
-    border-color: #000000;
+    background: #633F28;
+    color: #FAF4EB;
+    border-color: #633F28;
 }
 
 /* Kích thước chuẩn đồng nhất cho nút Lưu & các nút hành động tương tự trong Profile */
@@ -673,16 +673,16 @@
 #btn-add-address,
 #btn-login-profile,
 #btn-save-address {
-    background: #000000 !important;
-    color: #ffffff !important;
-    border: 1px solid #000000 !important;
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+    border: 1.5px solid #633F28 !important;
 }
 
 .profile-save-btn:hover:not(:disabled),
 .profile-cluster-card .btn-dark:hover:not(:disabled),
 #btn-add-address:hover:not(:disabled) {
-    background: #222222 !important;
-    border-color: #222222 !important;
+    background: #4A2D1B !important;
+    border-color: #4A2D1B !important;
     opacity: 1 !important;
 }
 
@@ -889,4 +889,142 @@
     #membership-card-container .membership-card .tier-name {
         font-size: 1.25rem;
     }
+}
+
+/* ==========================================================================
+   MEN GỐM 2-COLOR EDITORIAL OVERRIDE — PROFILE PAGE (#FAF4EB & #633F28)
+   ========================================================================== */
+body:has(.profile-layout-container) {
+    background-color: #FAF4EB !important;
+    color: #633F28 !important;
+}
+
+.profile-user-card,
+.profile-sidebar-card,
+.profile-cluster-card,
+.profile-order-card,
+.voucher-ticket {
+    background: #FFFDF9 !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.16) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 10px 28px rgba(99, 63, 40, 0.05) !important;
+    color: #633F28 !important;
+}
+
+.profile-user-banner {
+    background: linear-gradient(135deg, #633F28 0%, #4A2D1B 100%) !important;
+}
+
+.profile-user-body h3,
+.profile-stat-box strong,
+.profile-cluster-card .section-title {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    color: #633F28 !important;
+}
+
+.profile-cluster-card .section-title {
+    font-weight: 900 !important;
+    text-transform: uppercase !important;
+    line-height: 1.18 !important;
+    letter-spacing: -0.02em !important;
+    border-bottom: 1.5px solid rgba(99, 63, 40, 0.14) !important;
+}
+
+.profile-user-email,
+.profile-user-since,
+.profile-stat-box span,
+.profile-field-hint {
+    color: rgba(99, 63, 40, 0.72) !important;
+}
+
+.profile-user-divider,
+.profile-user-stats {
+    border-color: rgba(99, 63, 40, 0.14) !important;
+}
+
+.profile-layout-container .profile-sidebar .profile-nav-btn {
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: #633F28 !important;
+    font-weight: 600 !important;
+}
+
+.profile-layout-container .profile-sidebar .profile-nav-btn:hover {
+    background: #F3E9DC !important;
+    color: #633F28 !important;
+    transform: translateX(2px);
+}
+
+.profile-layout-container .profile-sidebar .profile-nav.tng-sliding-ready .tng-sliding-pill {
+    background: #633F28 !important;
+    border-radius: 999px !important;
+}
+
+.profile-layout-container .profile-sidebar .profile-nav-btn.active,
+.profile-layout-container .profile-sidebar .profile-nav-btn.active:hover {
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+    font-weight: 700 !important;
+}
+
+.profile-layout-container .profile-sidebar .profile-nav-btn.active i.ti,
+.profile-layout-container .profile-sidebar .profile-nav-btn.active .profile-nav-label {
+    color: #FAF4EB !important;
+}
+
+.profile-layout-container .profile-sidebar .profile-nav-btn.active .profile-nav-badge {
+    background: #FAF4EB !important;
+    color: #633F28 !important;
+    border-color: #FAF4EB !important;
+}
+
+.profile-layout-container .profile-sidebar .profile-nav-badge,
+.profile-layout-container .profile-sidebar .profile-nav-badge.is-delivering {
+    background: #F3E9DC !important;
+    color: #633F28 !important;
+    border-color: rgba(99, 63, 40, 0.2) !important;
+}
+
+.profile-input-wrap input,
+.profile-input-wrap select {
+    border-radius: 999px !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.22) !important;
+    background: #FFFDF9 !important;
+    color: #633F28 !important;
+}
+
+.profile-input-wrap input:focus,
+.profile-input-wrap select:focus {
+    border-color: #633F28 !important;
+    box-shadow: 0 0 0 3px rgba(99, 63, 40, 0.1) !important;
+}
+
+.profile-input-wrap i {
+    color: rgba(99, 63, 40, 0.6) !important;
+}
+
+.profile-layout-container .btn-dark,
+#edit-profile-form button[type="submit"],
+#btn-add-address {
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+    border: 1.5px solid #633F28 !important;
+    border-radius: 999px !important;
+}
+
+.profile-layout-container .btn-dark:hover,
+#edit-profile-form button[type="submit"]:hover,
+#btn-add-address:hover {
+    background: #4A2D1B !important;
+    border-color: #4A2D1B !important;
+}
+
+.voucher-ticket-left {
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+}
+
+.voucher-ticket-left h3,
+.voucher-ticket-left span {
+    color: #FAF4EB !important;
 }

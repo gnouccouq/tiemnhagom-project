@@ -47,49 +47,61 @@ function generateServerOrderId() {
 }
 
 /**
+/**
+ * Thu thập toàn bộ URL ảnh đang được tham chiếu trong một sản phẩm
+ * (ảnh chính, thumb, hover, ảnh phụ và tất cả biến thể màu sắc/họa tiết/combo)
+ */
+function collectAllProductImageUrls(data) {
+    const urls = new Set();
+    if (!data || typeof data !== 'object') return urls;
+    const add = (u) => {
+        if (typeof u === 'string' && u.trim() && !u.includes('placehold.co') && !u.includes('via.placeholder.com')) {
+            urls.add(u.trim());
+        }
+    };
+    add(data.imageUrl);
+    add(data.thumbUrl);
+    add(data.hoverImageUrl);
+    if (Array.isArray(data.additionalImages)) {
+        data.additionalImages.forEach(add);
+    }
+    ['colorVariants', 'patternVariants', 'comboVariants'].forEach((key) => {
+        if (Array.isArray(data[key])) {
+            data[key].forEach((v) => {
+                if (!v || typeof v !== 'object') return;
+                add(v.imageUrl);
+                add(v.thumbUrl);
+                add(v.hoverImageUrl);
+            });
+        }
+    });
+    return urls;
+}
+
+/**
  * Automatically deletes product images from Firebase Storage when a product document is deleted.
  */
 exports.deleteProductImages = functions.region('asia-southeast1').firestore
     .document('products/{productId}')
     .onDelete(async (snap, context) => {
-        const data = snap.data();
-        const images = [];
-        
-        if (data.imageUrl && !data.imageUrl.includes('placehold.co') && !data.imageUrl.includes('via.placeholder.com')) {
-            images.push(data.imageUrl);
-        }
-        if (Array.isArray(data.additionalImages)) {
-            images.push(...data.additionalImages);
-        }
-
+        const images = Array.from(collectAllProductImageUrls(snap.data()));
+        if (images.length === 0) return null;
         return deleteFilesFromStorage(images, `Sản phẩm ${context.params.productId}`);
     });
 
 /**
  * Automatically deletes old product images from Firebase Storage when a product document is updated.
+ * Chỉ xóa file khi URL đó KHÔNG CÒN được dùng ở bất kỳ vị trí nào (ảnh chính, ảnh phụ, thumb, hover, biến thể).
  */
 exports.updateProductImages = functions.region('asia-southeast1').firestore
     .document('products/{productId}')
     .onUpdate(async (change, context) => {
-        const beforeData = change.before.data();
-        const afterData = change.after.data();
+        const beforeUrls = collectAllProductImageUrls(change.before.data());
+        const afterUrls = collectAllProductImageUrls(change.after.data());
+
         const imagesToDelete = [];
-
-        // 1. Kiểm tra ảnh chính
-        if (beforeData.imageUrl && afterData.imageUrl !== beforeData.imageUrl) {
-            // Nếu ảnh cũ không phải là placeholder thì mới xóa
-            if (!beforeData.imageUrl.includes('placehold.co') && !beforeData.imageUrl.includes('via.placeholder.com')) {
-                imagesToDelete.push(beforeData.imageUrl);
-            }
-        }
-
-        // 2. Kiểm tra danh sách ảnh phụ
-        const beforeAdditionals = beforeData.additionalImages || [];
-        const afterAdditionals = afterData.additionalImages || [];
-
-        // Những ảnh có trong 'trước' nhưng không còn trong 'sau' sẽ bị xóa
-        beforeAdditionals.forEach(url => {
-            if (!afterAdditionals.includes(url)) {
+        beforeUrls.forEach((url) => {
+            if (!afterUrls.has(url)) {
                 imagesToDelete.push(url);
             }
         });
@@ -2407,6 +2419,7 @@ async function sendExpoPushNotification(token, title, body, dataPayload = {}) {
             priority: 'high',
             channelId: 'default',
             badge: 1,
+            ttl: 604800, // Giữ thông báo tối đa 7 ngày trên APNs (iOS) & FCM (Android) khi máy tắt nguồn/mất mạng
         };
 
         const response = await axios.post('https://exp.host/--/api/v2/push/send', payload, {
@@ -2692,6 +2705,7 @@ exports.onGlobalNotificationCreatedPush = functions.region('asia-southeast1').fi
                     priority: 'high',
                     channelId: 'default',
                     badge: 1,
+                    ttl: 604800, // Giữ thông báo tối đa 7 ngày trên APNs (iOS) & FCM (Android) khi máy offline
                 }));
 
                 try {
@@ -2868,6 +2882,7 @@ exports.onNewsPublishedPushNotification = functions.region('asia-southeast1').fi
                     priority: 'high',
                     channelId: 'default',
                     badge: 1,
+                    ttl: 604800, // Giữ thông báo tối đa 7 ngày trên APNs (iOS) & FCM (Android) khi máy offline
                 }));
 
                 try {
@@ -3743,6 +3758,22 @@ exports.sepayWebhook = onRequest(
 );
 
 // ==========================================
+// Helper kiểm tra đơn thanh toán Tiền mặt / COD (tuyệt đối KHÔNG bao giờ tự động hủy quá hạn)
+function isCashOrCodPaymentMethod(order) {
+    const pm = String(order?.paymentMethod || order?.actualPaymentMethod || '').trim().toLowerCase();
+    const isPos = order?.source === 'pos' || order?.orderSource === 'pos' || String(order?.orderId || order?.id || '').startsWith('POS-');
+    if (isPos) return true;
+    if (!pm) return true;
+    return (
+        pm === 'cod' ||
+        pm === 'cash' ||
+        pm.includes('tiền mặt') ||
+        pm.includes('tien mat') ||
+        pm.includes('nhận hàng') ||
+        pm.includes('nhan hang')
+    );
+}
+
 // HỦY ĐƠN CHỜ THANH TOÁN (HẾT HẠN 10 PHÚT HOẶC KHÁCH BẤM HỦY) + HOÀN TỒN KHO
 // URL: https://tiemnhagom.vn/api/cancel-unpaid-order
 // ==========================================
@@ -3761,6 +3792,18 @@ async function cancelUnpaidOrderTransaction(orderId, cancelType = 'user_cancelle
 
         const order = orderSnap.data() || {};
         const curStatus = String(order.status || '').toLowerCase();
+
+        // TUYỆT ĐỐI KHÔNG tự động hủy quá hạn (expired) đối với đơn Tiền mặt / COD / POS
+        if (cancelType === 'expired' && isCashOrCodPaymentMethod(order)) {
+            return {
+                status: 400,
+                body: {
+                    success: false,
+                    skippedCod: true,
+                    message: 'Đơn thanh toán tiền mặt (COD) không áp dụng tự động hủy quá hạn thanh toán.',
+                },
+            };
+        }
 
         // Nếu đã hủy rồi thì trả về thành công idempotent
         if (curStatus.includes('hủy') || curStatus.includes('cancel')) {
@@ -3902,6 +3945,8 @@ exports.autoCancelExpiredOrders = onSchedule(
         for (const docSnap of snap.docs) {
             const order = docSnap.data() || {};
             if (order.isPaid === true || order.paymentStatus === 'paid') continue;
+            // Không bao giờ tự động hủy đơn Tiền mặt / COD / POS
+            if (isCashOrCodPaymentMethod(order)) continue;
 
             const createdMs = order.orderDate?.toMillis
                 ? order.orderDate.toMillis()

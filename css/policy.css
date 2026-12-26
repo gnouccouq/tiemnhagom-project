@@ -719,3 +719,694 @@
         padding: 1.25rem;
     }
 }
+
+/* ==========================================================================
+   MEN GỐM 2-COLOR EDITORIAL THEME (#FAF4EB & #633F28) — ALL POLICY PAGES
+   Chuẩn Mục 21 SKILL.md · Áp dụng đồng bộ cho toàn bộ 10 trang chinh-sach/
+   ========================================================================== */
+:root {
+    --mg-cream: #FAF4EB;
+    --mg-brown: #633F28;
+    --mg-font: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+    background-color: var(--mg-cream);
+    color: var(--mg-brown);
+    font-family: var(--mg-font);
+}
+
+.legal-page-wrapper {
+    font-family: var(--mg-font);
+    color: var(--mg-brown);
+}
+
+/* Breadcrumb */
+.legal-breadcrumb {
+    color: rgba(99, 63, 40, 0.68);
+}
+.legal-breadcrumb a {
+    color: rgba(99, 63, 40, 0.78);
+}
+.legal-breadcrumb a:hover,
+.legal-breadcrumb .crumb-current {
+    color: var(--mg-brown);
+}
+.legal-breadcrumb .crumb-sep {
+    color: rgba(99, 63, 40, 0.45);
+}
+
+/* Header Box — Đảo màu Nâu Đất Nung #633F28 + Chữ Kem Gốm #FAF4EB */
+.legal-header-box {
+    background: var(--mg-brown);
+    color: var(--mg-cream);
+    border-radius: 20px;
+    box-shadow: 0 16px 40px rgba(99, 63, 40, 0.16);
+}
+.legal-header-box::after {
+    background: radial-gradient(circle, rgba(250, 244, 235, 0.14) 0%, transparent 70%);
+}
+.legal-header-box h1 {
+    font-family: var(--mg-font);
+    font-weight: 900;
+    text-transform: uppercase;
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    color: var(--mg-cream);
+}
+.legal-header-subtitle,
+.legal-meta {
+    color: rgba(250, 244, 235, 0.84);
+}
+
+/* Sticky TOC & Main Content Card */
+.legal-toc,
+.legal-content,
+.policy-quick-nav,
+.policy-card {
+    background: var(--mg-cream);
+    border: 1.5px solid rgba(99, 63, 40, 0.2);
+    color: var(--mg-brown);
+    box-shadow: 0 10px 28px rgba(99, 63, 40, 0.05);
+}
+
+.legal-toc-title,
+.legal-toc-toggle {
+    color: var(--mg-brown);
+    border-bottom-color: rgba(99, 63, 40, 0.16);
+}
+.legal-toc a {
+    color: rgba(99, 63, 40, 0.8);
+    border-radius: 8px;
+}
+.legal-toc a:hover,
+.legal-toc a.active {
+    background: var(--mg-brown);
+    color: var(--mg-cream);
+}
+.legal-toc-footer {
+    border-top-color: rgba(99, 63, 40, 0.16);
+}
+.legal-toc-footer a {
+    color: var(--mg-brown);
+}
+.legal-toc-footer a:hover {
+    background: rgba(99, 63, 40, 0.1);
+    color: var(--mg-brown);
+}
+
+/* Typography bên trong nội dung chính sách */
+.legal-content {
+    color: rgba(99, 63, 40, 0.88);
+}
+.legal-content h2 {
+    font-family: var(--mg-font);
+    font-weight: 800;
+    text-transform: uppercase;
+    line-height: 1.24;
+    letter-spacing: -0.015em;
+    color: var(--mg-brown);
+    border-bottom: 2px solid rgba(99, 63, 40, 0.22);
+}
+.legal-content h3,
+.legal-content strong {
+    color: var(--mg-brown);
+}
+.legal-content a {
+    color: var(--mg-brown);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Alerts (Bỏ màu cam & xanh lá cũ -> thuần 2 màu Men Gốm) */
+.legal-alert,
+.legal-alert.warning,
+.legal-alert.pdpd {
+    background: rgba(99, 63, 40, 0.06);
+    border: 1px solid rgba(99, 63, 40, 0.18);
+    border-left: 4px solid var(--mg-brown);
+    color: var(--mg-brown);
+}
+
+/* Feature / Data Cards & Step Items */
+.feature-card,
+.data-card,
+.step-item {
+    background: rgba(99, 63, 40, 0.04);
+    border: 1.5px solid rgba(99, 63, 40, 0.18);
+}
+.feature-card:hover,
+.data-card:hover,
+.step-item:hover {
+    border-color: var(--mg-brown);
+    background: rgba(99, 63, 40, 0.08);
+}
+.feature-card-title,
+.data-card-title,
+.step-body h3 {
+    color: var(--mg-brown);
+    font-weight: 800;
+}
+.feature-card-desc,
+.data-card-desc,
+.step-body p {
+    color: rgba(99, 63, 40, 0.8);
+}
+.step-num {
+    background: var(--mg-brown);
+    color: var(--mg-cream);
+}
+
+/* Tables */
+.legal-table-wrap {
+    border: 1.5px solid rgba(99, 63, 40, 0.2);
+}
+.fee-table th {
+    background: var(--mg-brown);
+    color: var(--mg-cream);
+    border-bottom: none;
+}
+.fee-table td {
+    border-bottom-color: rgba(99, 63, 40, 0.14);
+    color: rgba(99, 63, 40, 0.88);
+}
+.fee-table tr:hover {
+    background: rgba(99, 63, 40, 0.04);
+}
+.fee-price {
+    color: var(--mg-brown);
+}
+.fee-free {
+    background: var(--mg-brown);
+    color: var(--mg-cream);
+    border-color: var(--mg-brown);
+}
+
+/* Contact Box & Policy Hub Strip — Đảo màu 2 tông (ép độ tương phản 100% cho mọi thẻ con) */
+.legal-content .contact-box,
+.contact-box,
+.policy-contact-strip {
+    background: var(--mg-brown) !important;
+    border: 1.5px solid var(--mg-brown) !important;
+    color: var(--mg-cream) !important;
+    border-radius: 16px;
+}
+.legal-content .contact-box,
+.contact-box {
+    text-align: left;
+    padding: 1.75rem 2rem;
+}
+.legal-content .contact-box *,
+.contact-box *,
+.policy-contact-strip h3,
+.policy-contact-strip p {
+    color: var(--mg-cream) !important;
+}
+.legal-content .contact-box h3,
+.contact-box h3 {
+    font-family: var(--mg-font) !important;
+    font-weight: 800 !important;
+    text-transform: uppercase;
+    margin: 0 0 12px !important;
+    line-height: 1.25;
+}
+.legal-content .contact-box strong,
+.contact-box strong {
+    color: rgba(250, 244, 235, 0.85) !important;
+    font-weight: 600;
+}
+.legal-content .contact-box a,
+.contact-box a {
+    color: var(--mg-cream) !important;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-weight: 700;
+}
+.policy-contact-strip h3 {
+    font-family: var(--mg-font) !important;
+    font-weight: 900 !important;
+    text-transform: uppercase;
+    line-height: 1.22;
+}
+body:not(.admin-dashboard-layout) .policy-contact-strip .btn-dark {
+    background-color: var(--mg-cream) !important;
+    color: var(--mg-brown) !important;
+    border: 1.5px solid var(--mg-cream) !important;
+}
+body:not(.admin-dashboard-layout) .policy-contact-strip .btn-dark:hover {
+    background-color: transparent !important;
+    color: var(--mg-cream) !important;
+}
+body:not(.admin-dashboard-layout) .policy-contact-strip .btn-outline {
+    background-color: transparent !important;
+    color: var(--mg-cream) !important;
+    border: 1.5px solid var(--mg-cream) !important;
+}
+body:not(.admin-dashboard-layout) .policy-contact-strip .btn-outline:hover {
+    background-color: var(--mg-cream) !important;
+    color: var(--mg-brown) !important;
+}
+
+/* Bottom Cross-Policy Pills */
+.policy-quick-nav-title {
+    font-family: var(--mg-font);
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--mg-brown);
+}
+.policy-quick-links a {
+    background: transparent;
+    border: 1.5px solid rgba(99, 63, 40, 0.26);
+    color: var(--mg-brown);
+    font-weight: 600;
+}
+.policy-quick-links a:hover,
+.policy-quick-links a.current {
+    background: var(--mg-brown);
+    border-color: var(--mg-brown);
+    color: var(--mg-cream);
+}
+
+/* Policy Hub Cards (chinh-sach/index.html) */
+.policy-card:hover {
+    border-color: var(--mg-brown);
+    background: rgba(99, 63, 40, 0.04);
+    box-shadow: 0 14px 32px rgba(99, 63, 40, 0.1);
+}
+.policy-card-icon {
+    background: rgba(99, 63, 40, 0.08);
+    border: 1.5px solid rgba(99, 63, 40, 0.2);
+    color: var(--mg-brown);
+}
+.policy-card:hover .policy-card-icon {
+    background: var(--mg-brown);
+    border-color: var(--mg-brown);
+    color: var(--mg-cream);
+}
+.policy-card h2 {
+    font-family: var(--mg-font);
+    font-weight: 800;
+    color: var(--mg-brown);
+    line-height: 1.28;
+}
+.policy-card p {
+    color: rgba(99, 63, 40, 0.8);
+}
+.policy-card-link,
+.policy-card:hover .policy-card-link {
+    color: var(--mg-brown);
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   TIỆM NHÀ GỐM — EDITORIAL CERAMIC UPGRADE (POLICY & SUPPORT PAGES)
+   Applies globally to all /chinh-sach/*.html and /ho-tro-truc-tuyen.html
+   ========================================================================== */
+:root {
+    --ed-canvas: #FFFFFF;
+    --ed-cream: #FAF4EB;
+    --ed-sand: #E8CCB2;
+    --ed-terracotta: #9C7156;
+    --ed-clay: #4A2D1B;
+    --ed-ink: #2B1A10;
+    --ed-glaze: #1C120C;
+    --ed-line: rgba(43, 26, 16, 0.11);
+    --ed-font-display: 'Anton', 'Be Vietnam Pro', sans-serif;
+    --ed-font-tight: 'Inter Tight', 'Inter', sans-serif;
+    --ed-font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --ed-font-mono: 'JetBrains Mono', monospace;
+}
+
+body:has(.legal-page-wrapper) {
+    background-color: var(--ed-canvas) !important;
+    color: var(--ed-ink) !important;
+    font-family: var(--ed-font-body) !important;
+}
+
+.legal-page-wrapper {
+    max-width: 1120px !important;
+    padding: 28px 20px 84px !important;
+}
+
+/* Breadcrumb */
+.legal-breadcrumb {
+    font-family: var(--ed-font-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    color: var(--ed-terracotta) !important;
+    margin-bottom: 18px !important;
+}
+
+.legal-breadcrumb a {
+    color: var(--ed-terracotta) !important;
+}
+
+.legal-breadcrumb a:hover,
+.legal-breadcrumb .crumb-current {
+    color: var(--ed-ink) !important;
+    font-weight: 700 !important;
+}
+
+/* Editorial Dark Glaze Header Card */
+.legal-header-box {
+    background: var(--ed-glaze) !important;
+    color: var(--ed-cream) !important;
+    padding: clamp(32px, 5vw, 56px) clamp(24px, 4.5vw, 52px) !important;
+    border-radius: 30px !important;
+    margin-bottom: 36px !important;
+    box-shadow: 0 20px 50px rgba(28, 18, 12, 0.12) !important;
+    border: 1px solid rgba(250, 244, 235, 0.08) !important;
+}
+
+.legal-header-box::after {
+    width: 280px !important;
+    height: 280px !important;
+    right: -60px !important;
+    bottom: -80px !important;
+    background: radial-gradient(circle, rgba(232, 204, 178, 0.16) 0%, transparent 70%) !important;
+}
+
+.legal-header-box h1 {
+    font-family: var(--ed-font-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(2rem, 4.2vw, 3.2rem) !important;
+    line-height: 1.16 !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--ed-cream) !important;
+    margin: 0 0 14px !important;
+    padding-top: 2px;
+}
+
+.legal-header-subtitle {
+    font-family: var(--ed-font-body) !important;
+    color: rgba(250, 244, 235, 0.8) !important;
+    font-size: 0.96rem !important;
+    line-height: 1.65 !important;
+    max-width: 720px !important;
+    margin: 0 0 18px !important;
+}
+
+.legal-meta {
+    font-family: var(--ed-font-mono) !important;
+    font-size: 11.5px !important;
+    letter-spacing: 0.04em !important;
+    color: var(--ed-sand) !important;
+    gap: 18px !important;
+}
+
+/* Sticky TOC & Main Content Surface */
+.legal-layout {
+    grid-template-columns: 270px 1fr !important;
+    gap: 28px !important;
+}
+
+.legal-toc {
+    top: 96px !important;
+    background: var(--ed-canvas) !important;
+    border: 1px solid var(--ed-line) !important;
+    border-radius: 22px !important;
+    padding: 20px !important;
+    box-shadow: 0 8px 28px rgba(43, 26, 16, 0.04) !important;
+}
+
+.legal-toc-title,
+.legal-toc-toggle {
+    font-family: var(--ed-font-mono) !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    color: var(--ed-terracotta) !important;
+    border-bottom: 1px solid var(--ed-line) !important;
+    padding-bottom: 12px !important;
+    margin-bottom: 12px !important;
+}
+
+.legal-toc a {
+    font-family: var(--ed-font-body) !important;
+    font-size: 0.85rem !important;
+    color: rgba(43, 26, 16, 0.78) !important;
+    padding: 8px 12px !important;
+    border-radius: 10px !important;
+}
+
+.legal-toc a:hover,
+.legal-toc a.active {
+    background: var(--ed-glaze) !important;
+    color: var(--ed-cream) !important;
+    transform: translateX(2px) !important;
+}
+
+.legal-toc-footer {
+    border-top: 1px solid var(--ed-line) !important;
+}
+
+.legal-toc-footer a {
+    color: var(--ed-ink) !important;
+}
+
+.legal-toc-footer a:hover {
+    background: var(--ed-cream) !important;
+    color: var(--ed-ink) !important;
+}
+
+.legal-content {
+    background: var(--ed-canvas) !important;
+    border: 1px solid var(--ed-line) !important;
+    border-radius: 26px !important;
+    padding: clamp(24px, 4vw, 44px) !important;
+    box-shadow: 0 10px 32px rgba(43, 26, 16, 0.035) !important;
+    color: rgba(43, 26, 16, 0.86) !important;
+    font-size: 0.96rem !important;
+    line-height: 1.78 !important;
+}
+
+.legal-content h2 {
+    font-family: var(--ed-font-tight) !important;
+    font-weight: 800 !important;
+    font-size: 1.32rem !important;
+    letter-spacing: -0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--ed-ink) !important;
+    border-bottom: 1px solid var(--ed-line) !important;
+    padding-bottom: 12px !important;
+    margin-bottom: 16px !important;
+}
+
+.legal-content h3,
+.legal-content strong {
+    font-family: var(--ed-font-tight) !important;
+    color: var(--ed-ink) !important;
+}
+
+.legal-content a {
+    color: var(--ed-clay) !important;
+    text-decoration-color: rgba(74, 45, 27, 0.35) !important;
+}
+
+.legal-content a:hover {
+    color: var(--ed-glaze) !important;
+    text-decoration-color: var(--ed-glaze) !important;
+}
+
+/* Callouts & Cards inside Policy Content */
+.legal-alert,
+.legal-alert.warning,
+.legal-alert.pdpd {
+    background: var(--ed-cream) !important;
+    border: 1px solid rgba(74, 45, 27, 0.14) !important;
+    border-left: 3.5px solid var(--ed-glaze) !important;
+    border-radius: 14px !important;
+    color: var(--ed-ink) !important;
+}
+
+.feature-card,
+.data-card,
+.step-item {
+    background: var(--ed-cream) !important;
+    border: 1px solid var(--ed-line) !important;
+    border-radius: 18px !important;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease !important;
+}
+
+.feature-card:hover,
+.data-card:hover,
+.step-item:hover {
+    border-color: var(--ed-clay) !important;
+    background: #FFFDF9 !important;
+    transform: translateY(-2px);
+}
+
+.feature-card-title,
+.data-card-title,
+.step-body h3 {
+    font-family: var(--ed-font-tight) !important;
+    color: var(--ed-ink) !important;
+}
+
+.step-num {
+    background: var(--ed-glaze) !important;
+    color: var(--ed-cream) !important;
+    font-family: var(--ed-font-mono) !important;
+}
+
+/* Tables */
+.legal-table-wrap {
+    border: 1px solid var(--ed-line) !important;
+    border-radius: 16px !important;
+    overflow: hidden;
+}
+
+.fee-table th {
+    background: var(--ed-glaze) !important;
+    color: var(--ed-cream) !important;
+    font-family: var(--ed-font-mono) !important;
+    font-size: 11.5px !important;
+    letter-spacing: 0.05em !important;
+    text-transform: uppercase !important;
+}
+
+.fee-table td {
+    border-bottom-color: var(--ed-line) !important;
+    color: rgba(43, 26, 16, 0.86) !important;
+}
+
+.fee-price {
+    font-family: var(--ed-font-mono) !important;
+    color: var(--ed-ink) !important;
+}
+
+.fee-free {
+    background: var(--ed-glaze) !important;
+    color: var(--ed-cream) !important;
+    border-color: var(--ed-glaze) !important;
+    font-family: var(--ed-font-mono) !important;
+    border-radius: 999px !important;
+}
+
+/* Contact Box & Hub Strip */
+.legal-content .contact-box,
+.contact-box,
+.policy-contact-strip {
+    background: var(--ed-glaze) !important;
+    border: 1px solid rgba(250, 244, 235, 0.1) !important;
+    border-radius: 24px !important;
+    color: var(--ed-cream) !important;
+    box-shadow: 0 18px 40px rgba(28, 18, 12, 0.12) !important;
+}
+
+.policy-contact-strip h3,
+.legal-content .contact-box h3,
+.contact-box h3 {
+    font-family: var(--ed-font-display) !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.02em !important;
+    font-size: clamp(1.35rem, 2.6vw, 1.85rem) !important;
+}
+
+body:not(.admin-dashboard-layout) .policy-contact-strip .btn-dark,
+body:not(.admin-dashboard-layout) .policy-contact-strip .btn-outline {
+    border-radius: 999px !important;
+    font-family: var(--ed-font-body) !important;
+    font-weight: 700 !important;
+    padding: 12px 24px !important;
+}
+
+/* Bottom Cross-Policy Pills */
+.policy-quick-nav {
+    background: var(--ed-cream) !important;
+    border: 1px solid var(--ed-line) !important;
+    border-radius: 24px !important;
+    box-shadow: none !important;
+}
+
+.policy-quick-nav-title {
+    font-family: var(--ed-font-mono) !important;
+    font-size: 11.5px !important;
+    letter-spacing: 0.08em !important;
+    color: var(--ed-terracotta) !important;
+}
+
+.policy-quick-links a {
+    background: var(--ed-canvas) !important;
+    border: 1px solid var(--ed-line) !important;
+    border-radius: 999px !important;
+    color: var(--ed-ink) !important;
+    padding: 8px 16px !important;
+    font-size: 0.84rem !important;
+}
+
+.policy-quick-links a:hover,
+.policy-quick-links a.current {
+    background: var(--ed-glaze) !important;
+    border-color: var(--ed-glaze) !important;
+    color: var(--ed-cream) !important;
+}
+
+/* Policy Hub Cards (chinh-sach/index.html) */
+.policies-grid {
+    gap: 20px !important;
+}
+
+.policy-card {
+    background: var(--ed-canvas) !important;
+    border: 1px solid var(--ed-line) !important;
+    border-radius: 22px !important;
+    padding: 26px 24px !important;
+    box-shadow: 0 6px 22px rgba(43, 26, 16, 0.03) !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.28s ease !important;
+}
+
+.policy-card:hover {
+    border-color: var(--ed-clay) !important;
+    background: var(--ed-cream) !important;
+    transform: translateY(-4px) !important;
+    box-shadow: 0 18px 36px rgba(43, 26, 16, 0.08) !important;
+}
+
+.policy-card-icon {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 14px !important;
+    background: var(--ed-cream) !important;
+    border: 1px solid var(--ed-line) !important;
+    color: var(--ed-ink) !important;
+}
+
+.policy-card:hover .policy-card-icon {
+    background: var(--ed-glaze) !important;
+    border-color: var(--ed-glaze) !important;
+    color: var(--ed-cream) !important;
+}
+
+.policy-card h2 {
+    font-family: var(--ed-font-tight) !important;
+    font-weight: 800 !important;
+    font-size: 1.08rem !important;
+    color: var(--ed-ink) !important;
+}
+
+.policy-card p {
+    color: rgba(43, 26, 16, 0.72) !important;
+    font-size: 0.89rem !important;
+    line-height: 1.62 !important;
+}
+
+.policy-card-link {
+    font-family: var(--ed-font-mono) !important;
+    font-size: 11.5px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    color: var(--ed-clay) !important;
+}
+
+@media (max-width: 900px) {
+    .legal-layout {
+        grid-template-columns: 1fr !important;
+    }
+    .legal-header-box {
+        border-radius: 22px !important;
+    }
+}

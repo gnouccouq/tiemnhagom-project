@@ -955,3 +955,95 @@
     }
 }
 
+/* ==========================================================================
+   MEN GỐM 2-COLOR EDITORIAL OVERRIDE — LOOKBOOK (#FAF4EB & #633F28)
+   ========================================================================== */
+body.lookbook-page {
+    background-color: #FAF4EB !important;
+    color: #633F28 !important;
+}
+
+body.lookbook-page .coming-soon-badge,
+body.lookbook-page .lookbook-hero-subtitle {
+    background: #F3E9DC !important;
+    color: #633F28 !important;
+    border: 1px solid rgba(99, 63, 40, 0.2) !important;
+}
+
+body.lookbook-page .coming-soon-title,
+body.lookbook-page .lookbook-hero-title {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 900 !important;
+    text-transform: uppercase !important;
+    line-height: 1.18 !important;
+    letter-spacing: -0.02em !important;
+    color: #633F28 !important;
+}
+
+body.lookbook-page .coming-soon-desc,
+body.lookbook-page .lookbook-hero-desc,
+body.lookbook-page .coming-soon-notify-box p {
+    color: rgba(99, 63, 40, 0.78) !important;
+}
+
+body.lookbook-page .coming-soon-card,
+body.lookbook-page .coming-soon-notify-box {
+    background: #FFFDF9 !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.16) !important;
+    border-radius: 20px !important;
+    color: #633F28 !important;
+}
+
+body.lookbook-page .coming-soon-card-tag {
+    color: rgba(99, 63, 40, 0.7) !important;
+}
+
+body.lookbook-page .coming-soon-card-name,
+body.lookbook-page .coming-soon-notify-box h3 {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 800 !important;
+    color: #633F28 !important;
+}
+
+body.lookbook-page .notify-input-group input {
+    border-radius: 999px !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.24) !important;
+    background: #FAF4EB !important;
+    color: #633F28 !important;
+}
+
+body.lookbook-page .notify-input-group input:focus {
+    border-color: #633F28 !important;
+    background: #FFFDF9 !important;
+}
+
+body.lookbook-page .notify-input-group button,
+body.lookbook-page .btn-coming-soon.primary,
+body.lookbook-page .lookbook-filter-btn.active {
+    background: #633F28 !important;
+    border: 1.5px solid #633F28 !important;
+    color: #FAF4EB !important;
+    border-radius: 999px !important;
+}
+
+body.lookbook-page .notify-input-group button:hover,
+body.lookbook-page .btn-coming-soon.primary:hover {
+    background: #4A2D1B !important;
+    border-color: #4A2D1B !important;
+}
+
+body.lookbook-page .btn-coming-soon.secondary,
+body.lookbook-page .lookbook-filter-btn {
+    background: #FFFDF9 !important;
+    color: #633F28 !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.24) !important;
+    border-radius: 999px !important;
+}
+
+body.lookbook-page .btn-coming-soon.secondary:hover,
+body.lookbook-page .lookbook-filter-btn:hover:not(.active) {
+    background: #F3E9DC !important;
+    border-color: #633F28 !important;
+    color: #633F28 !important;
+}
+

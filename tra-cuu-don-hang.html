@@ -17,35 +17,53 @@
     <meta property="og:image" content="https://tiemnhagom.vn/Asset/images/hero-bg.jpg">
     <meta property="og:locale" content="vi_VN">
 
-    <link rel="stylesheet" href="./css/style.css?v=19">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/style.css?v=58">
+    <link rel="stylesheet" href="./css/account-editorial.css?v=1">
     <link rel="icon" type="image/png" href="./Asset/icons/favicon.png">
     <link rel="apple-touch-icon" href="./Asset/icons/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
+        body.tracking-page-mg {
+            background-color: #FAF4EB;
+            color: #633F28;
+        }
         #col-hero {
             background-attachment: scroll;
             background-position: center;
             background-size: cover;
             width: 100%;
-            height: 28vh;
-            min-height: 240px;
+            height: 34vh;
+            min-height: 290px;
             margin-top: -80px;
             margin-bottom: 2.5rem;
+            background-color: #633F28;
+        }
+        .tracking-hero-title {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            color: #FAF4EB !important;
+            font-size: clamp(1.9rem, 4.2vw, 3.1rem) !important;
+            font-weight: 900 !important;
+            letter-spacing: -0.02em !important;
+            line-height: 1.18 !important;
+            text-transform: uppercase !important;
+            margin: 0 0 10px 0 !important;
         }
 
         .tracking-container {
-            max-width: 850px;
+            max-width: 860px;
             margin: 0 auto 5rem;
             padding: 0 20px;
         }
 
         .tracking-search-box {
-            background: #fff;
-            padding: 2rem;
-            border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.04);
-            border: 1px solid #e2e8f0;
+            background: #FFFDF9;
+            padding: 2.2rem;
+            border-radius: 22px;
+            box-shadow: 0 12px 30px rgba(99, 63, 40, 0.06);
+            border: 1.5px solid rgba(99, 63, 40, 0.16);
             margin-bottom: 2rem;
         }
 
@@ -62,7 +80,7 @@
             left: 30px;
             right: 30px;
             height: 4px;
-            background: #e2e8f0;
+            background: rgba(99, 63, 40, 0.16);
             border-radius: 2px;
             z-index: 1;
         }
@@ -72,7 +90,7 @@
             top: 20px;
             left: 30px;
             height: 4px;
-            background: #10b981;
+            background: #633F28;
             border-radius: 2px;
             z-index: 1;
             transition: width 0.5s ease;
@@ -89,53 +107,52 @@
             width: 42px;
             height: 42px;
             border-radius: 50%;
-            background: #fff;
-            border: 3px solid #cbd5e1;
+            background: #FFFDF9;
+            border: 2.5px solid rgba(99, 63, 40, 0.25);
             display: flex;
             align-items: center;
             justify-content: center;
             margin: 0 auto 8px;
-            color: #94a3b8;
+            color: rgba(99, 63, 40, 0.5);
             font-weight: 700;
             font-size: 0.95rem;
             transition: all 0.3s;
         }
 
         .timeline-step.active .timeline-icon {
-            border-color: #2c3e50;
-            background: #2c3e50;
-            color: #fff;
-            box-shadow: 0 0 0 4px rgba(44, 62, 80, 0.15);
+            border-color: #633F28;
+            background: #633F28;
+            color: #FAF4EB;
+            box-shadow: 0 0 0 4px rgba(99, 63, 40, 0.16);
         }
 
         .timeline-step.completed .timeline-icon {
-            border-color: #10b981;
-            background: #10b981;
-            color: #fff;
+            border-color: #633F28;
+            background: #633F28;
+            color: #FAF4EB;
         }
 
         .timeline-step .timeline-label {
             font-size: 0.82rem;
             font-weight: 600;
-            color: #64748b;
+            color: rgba(99, 63, 40, 0.6);
             transition: color 0.3s;
         }
 
-        .timeline-step.active .timeline-label {
-            color: #2c3e50;
-        }
-
+        .timeline-step.active .timeline-label,
         .timeline-step.completed .timeline-label {
-            color: #0f172a;
+            color: #633F28;
+            font-weight: 700;
         }
 
         .order-result-card {
-            background: #fff;
-            border-radius: 12px;
-            border: 1px solid #e2e8f0;
-            padding: 1.5rem;
+            background: #FFFDF9;
+            border-radius: 20px;
+            border: 1.5px solid rgba(99, 63, 40, 0.16);
+            padding: 1.6rem;
             margin-bottom: 1.5rem;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.02);
+            box-shadow: 0 10px 26px rgba(99, 63, 40, 0.05);
+            color: #633F28;
         }
 
         .order-item-row {
@@ -143,7 +160,7 @@
             align-items: center;
             gap: 12px;
             padding: 10px 0;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid rgba(99, 63, 40, 0.12);
         }
 
         .order-item-row:last-child {
@@ -160,27 +177,28 @@
             flex: 1;
             min-width: 240px;
             height: 50px;
-            padding: 0 16px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 8px;
-            font-size: 0.95rem;
+            padding: 0 20px;
+            border: 1.5px solid rgba(99, 63, 40, 0.25);
+            border-radius: 999px;
+            font-size: 0.94rem;
+            color: #633F28;
             outline: none;
             box-sizing: border-box;
             transition: border-color 0.2s, box-shadow 0.2s;
             margin: 0 !important;
-            background: #fff;
+            background: #FFFDF9;
         }
 
         .tracking-input:focus {
-            border-color: #2c3e50;
-            box-shadow: 0 0 0 3px rgba(44, 62, 80, 0.1);
+            border-color: #633F28;
+            box-shadow: 0 0 0 3px rgba(99, 63, 40, 0.1);
         }
 
         .tracking-btn {
             height: 50px;
-            padding: 0 24px; border-radius: 999px !important;
-            font-size: 0.95rem;
-            border-radius: 8px;
+            padding: 0 26px;
+            border-radius: 999px !important;
+            font-size: 0.94rem;
             white-space: nowrap;
             cursor: pointer;
             display: inline-flex;
@@ -188,17 +206,17 @@
             justify-content: center;
             gap: 8px;
             margin: 0 !important;
-            border: none;
+            border: 1.5px solid #633F28;
             box-sizing: border-box;
-            background: #000;
-            color: #fff;
-            font-weight: 500;
-            transition: background-color 0.2s, opacity 0.2s;
+            background: #633F28;
+            color: #FAF4EB;
+            font-weight: 700;
+            transition: background-color 0.2s, border-color 0.2s;
         }
 
         .tracking-btn:hover {
-            background: #2c3e50;
-            opacity: 0.9;
+            background: #4A2D1B;
+            border-color: #4A2D1B;
         }
 
         @media (max-width: 600px) {
@@ -212,14 +230,14 @@
         }
     </style>
 </head>
-<body class="home-page">
+<body class="home-page tracking-page-mg">
     <div id="header-placeholder"></div>
 
     <main>
-        <section id="col-hero" style="background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.4)), url('https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?q=80&w=1600'); display: flex; align-items: center; justify-content: center; position: relative;">
-            <div style="text-align: center; z-index: 10;">
-                <h1 style="color: #fff; font-size: 1.8rem; font-weight: 600; letter-spacing: 1px; margin-bottom: 6px;">Tra cứu đơn hàng</h1>
-                <p style="color: rgba(255,255,255,0.9); font-size: 0.95rem; margin: 0;">Theo dõi tiến trình xử lý và vận chuyển đơn hàng của bạn</p>
+        <section id="col-hero" style="background-image: linear-gradient(rgba(99, 63, 40, 0.74), rgba(74, 45, 27, 0.84)), url('https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?q=80&w=1600'); display: flex; align-items: center; justify-content: center; position: relative;">
+            <div style="text-align: center; z-index: 10; padding: 0 20px;">
+                <h1 class="tracking-hero-title">TRA CỨU ĐƠN HÀNG</h1>
+                <p style="color: rgba(250, 244, 235, 0.9); font-size: 0.96rem; margin: 0;">Theo dõi tiến trình xử lý và vận chuyển đơn hàng của bạn</p>
             </div>
         </section>
 
@@ -227,7 +245,7 @@
             <div class="tracking-search-box">
                 <form id="tracking-form" onsubmit="handleOrderSearch(event)">
                     <div style="margin-bottom: 0.5rem;">
-                        <label style="display: block; font-weight: 600; font-size: 0.9rem; color: #1e293b; margin-bottom: 8px;">
+                        <label style="display: block; font-weight: 700; font-size: 0.92rem; color: #633F28; margin-bottom: 10px;">
                             Số điện thoại đặt hàng hoặc Mã đơn hàng
                         </label>
                         <div class="tracking-search-group">
@@ -237,7 +255,7 @@
                                 Tra cứu ngay
                             </button>
                         </div>
-                        <small style="color: #64748b; font-size: 0.8rem; display: block; margin-top: 8px;">
+                        <small style="color: rgba(99, 63, 40, 0.72); font-size: 0.82rem; display: block; margin-top: 10px;">
                             <i class="ti ti-bulb"></i> Bạn có thể nhập <strong>Số điện thoại</strong> để xem tất cả các đơn hàng, hoặc <strong>Mã đơn hàng</strong> (gửi trong tin nhắn/email xác nhận).
                         </small>
                     </div>
@@ -250,10 +268,10 @@
             </div>
 
             <!-- Vùng thông báo khi không tìm thấy -->
-            <div id="tracking-not-found" style="display: none; background: #fff; border-radius: 12px; padding: 3rem 2rem; text-align: center; border: 1px solid #e2e8f0;">
-                <div style="font-size: 2.5rem; margin-bottom: 12px;"><i class="ti ti-search"></i></div>
-                <h3 style="margin: 0 0 8px; font-size: 1.2rem; color: #1e293b; font-family: var(--font-serif);">Không tìm thấy đơn hàng phù hợp</h3>
-                <p style="color: #64748b; font-size: 0.9rem; max-width: 500px; margin: 0 auto 1.5rem;">
+            <div id="tracking-not-found" style="display: none; background: #FFFDF9; border-radius: 22px; padding: 3rem 2rem; text-align: center; border: 1.5px solid rgba(99, 63, 40, 0.16);">
+                <div style="font-size: 2.5rem; margin-bottom: 12px; color: #633F28;"><i class="ti ti-search"></i></div>
+                <h3 style="margin: 0 0 8px; font-size: 1.25rem; color: #633F28; font-family: 'Be Vietnam Pro', sans-serif; font-weight: 900; text-transform: uppercase;">KHÔNG TÌM THẤY ĐƠN HÀNG PHÙ HỢP</h3>
+                <p style="color: rgba(99, 63, 40, 0.78); font-size: 0.92rem; max-width: 500px; margin: 0 auto 1.5rem;">
                     Vui lòng kiểm tra lại Số điện thoại hoặc Mã đơn hàng đã nhập. Nếu bạn cần hỗ trợ nhanh, hãy liên hệ với Tiệm nhé!
                 </p>
                 <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">

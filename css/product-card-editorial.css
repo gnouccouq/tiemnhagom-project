@@ -1,0 +1,390 @@
+/* ==========================================================================
+   TIỆM NHÀ GỐM — SCALEUP GALLERY PRODUCT CARD (GLOBAL)
+   Applies consistently across Homepage, Products, Flash Sale, Collections, Search
+   Palette: Pure White (#FFFFFF) + Ceramic Cream (#FAF4EB) + Deep Glaze (#1C120C)
+   Typography: Inter Tight + Inter + JetBrains Mono
+   ========================================================================== */
+
+body:not(.admin-dashboard-layout) .product-card:not(.skeleton) {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(43, 26, 16, 0.11) !important;
+    border-radius: 22px !important;
+    padding: 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    box-shadow: none !important;
+    transition: border-color 0.25s ease,
+                transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.35s ease !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card:not(.skeleton):hover {
+    border-color: #4A2D1B !important;
+    transform: translateY(-4px) !important;
+    box-shadow: 0 26px 52px -24px rgba(28, 18, 12, 0.22) !important;
+}
+
+/* ---------- Clean Gallery Image Frame (True-to-Life Colors) ---------- */
+body:not(.admin-dashboard-layout) .product-card:not(.skeleton) .product-card-image {
+    position: relative !important;
+    background: #F8F6F2 !important;
+    border: 1px solid rgba(43, 26, 16, 0.06) !important;
+    border-radius: 15px !important;
+    overflow: hidden !important;
+    aspect-ratio: 1 / 1 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card:not(.skeleton) .product-card-image > a {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+
+body:not(.admin-dashboard-layout) .product-card:not(.skeleton) .product-card-image img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    mix-blend-mode: normal !important;
+    transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card:not(.skeleton):hover .product-card-image img.product-card-img-primary {
+    transform: scale(1.06) !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card:not(.skeleton):hover .product-card-image img.product-card-img-secondary {
+    opacity: 1 !important;
+    transform: scale(1.06) !important;
+}
+
+/* ---------- Editorial Single-Line Glass Pill Badges ---------- */
+body:not(.admin-dashboard-layout) .product-card .sale-badge,
+body:not(.admin-dashboard-layout) .product-card .out-of-stock-badge,
+body:not(.admin-dashboard-layout) .product-card .product-badge-circle,
+body:not(.admin-dashboard-layout) .product-card .bestseller-badge,
+body:not(.admin-dashboard-layout) .product-card .new-badge,
+body:not(.admin-dashboard-layout) .product-card .badge-new,
+body:not(.admin-dashboard-layout) .product-card .badge-hot,
+body:not(.admin-dashboard-layout) .product-card .badge-noel {
+    width: auto !important;
+    height: 24px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 10px !important;
+    border-radius: 999px !important;
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    transform: none !important;
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    font-size: 9.5px !important;
+    font-weight: 500 !important;
+    line-height: 1 !important;
+    letter-spacing: 0.1em !important;
+    text-transform: uppercase !important;
+    white-space: nowrap !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    box-shadow: 0 4px 12px -2px rgba(28, 18, 12, 0.16) !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .product-badge-circle span {
+    font-family: inherit !important;
+    font-size: inherit !important;
+    font-weight: inherit !important;
+    line-height: 1 !important;
+    letter-spacing: inherit !important;
+    opacity: 1 !important;
+    color: inherit !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .sale-badge {
+    background: rgba(28, 18, 12, 0.9) !important;
+    color: #E8CCB2 !important;
+    border: 1px solid rgba(232, 204, 178, 0.25) !important;
+    top: 10px !important;
+    left: 10px !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .out-of-stock-badge {
+    background: rgba(28, 18, 12, 0.78) !important;
+    color: #FAF4EB !important;
+    border: 1px solid rgba(250, 244, 235, 0.22) !important;
+    top: 10px !important;
+    left: 10px !important;
+    right: auto !important;
+    bottom: auto !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .badge-hot,
+body:not(.admin-dashboard-layout) .product-card .bestseller-badge {
+    background: rgba(250, 244, 235, 0.92) !important;
+    color: #4A2D1B !important;
+    border: 1px solid rgba(74, 45, 27, 0.18) !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .badge-new,
+body:not(.admin-dashboard-layout) .product-card .new-badge {
+    background: rgba(232, 204, 178, 0.94) !important;
+    color: #1C120C !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .badge-noel {
+    background: rgba(124, 45, 18, 0.9) !important;
+    color: #FAF4EB !important;
+    border: 1px solid rgba(250, 244, 235, 0.22) !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .product-badges-corner {
+    top: 10px !important;
+    right: 10px !important;
+    gap: 5px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-end !important;
+}
+
+/* ---------- Editorial Info Block ---------- */
+body:not(.admin-dashboard-layout) .product-card:not(.skeleton) .product-card-info {
+    padding: 14px 8px 6px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+    background: transparent !important;
+    min-width: 0;
+}
+
+body:not(.admin-dashboard-layout) .product-card .product-sku-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    margin-bottom: 6px !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .product-sku,
+body:not(.admin-dashboard-layout) .product-card .product-sold-mini {
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    font-size: 10.5px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.05em !important;
+    text-transform: uppercase !important;
+    color: rgba(156, 113, 86, 0.88) !important;
+    line-height: 1.2 !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .product-title-link {
+    text-decoration: none !important;
+    display: block;
+}
+
+body:not(.admin-dashboard-layout) .product-card .product-card-info h3 {
+    font-family: 'Inter Tight', 'Inter', sans-serif !important;
+    font-size: 15.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.38 !important;
+    letter-spacing: -0.01em !important;
+    color: #2B1A10 !important;
+    margin: 0 0 12px 0 !important;
+    min-height: 2.76em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    transition: color 0.2s ease !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card:hover .product-card-info h3 {
+    color: #4A2D1B !important;
+}
+
+/* ---------- Bottom Hairline Price + Arrow Circle ---------- */
+body:not(.admin-dashboard-layout) .product-card .product-price-block {
+    margin-top: auto !important;
+    padding-top: 12px !important;
+    border-top: 1px solid rgba(43, 26, 16, 0.09) !important;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+body:not(.admin-dashboard-layout) .product-card .product-price-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+body:not(.admin-dashboard-layout) .product-card .price {
+    font-family: 'Inter Tight', 'Inter', sans-serif !important;
+    font-size: 16.5px !important;
+    font-weight: 700 !important;
+    color: #2B1A10 !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .old-price {
+    font-family: 'Inter', sans-serif !important;
+    font-size: 12px !important;
+    color: rgba(43, 26, 16, 0.44) !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .tng-pc-arrow {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(43, 26, 16, 0.14);
+    background: #FAF4EB;
+    color: #4A2D1B;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    line-height: 1;
+    text-decoration: none !important;
+    flex-shrink: 0;
+    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+body:not(.admin-dashboard-layout) .product-card:hover .tng-pc-arrow {
+    background: #1C120C;
+    border-color: #1C120C;
+    color: #E8CCB2;
+    transform: translate(2px, -2px) scale(1.06);
+}
+
+/* Express 2H / 4H Row */
+body:not(.admin-dashboard-layout) .product-card .express-2h-badge {
+    background: #FAF4EB !important;
+    color: #4A2D1B !important;
+    border: 1px solid rgba(74, 45, 27, 0.14) !important;
+    border-radius: 999px !important;
+}
+
+body:not(.admin-dashboard-layout) .product-card .express-2h-time-text {
+    color: #9C7156 !important;
+}
+
+@media (max-width: 600px) {
+    body:not(.admin-dashboard-layout) .product-card:not(.skeleton) {
+        padding: 7px !important;
+        border-radius: 18px !important;
+    }
+    body:not(.admin-dashboard-layout) .product-card:not(.skeleton) .product-card-image {
+        border-radius: 12px !important;
+    }
+    body:not(.admin-dashboard-layout) .product-card:not(.skeleton) .product-card-info {
+        padding: 10px 4px 4px !important;
+    }
+    body:not(.admin-dashboard-layout) .product-card .product-card-info h3 {
+        font-size: 13.5px !important;
+        margin-bottom: 8px !important;
+    }
+    body:not(.admin-dashboard-layout) .product-card .price {
+        font-size: 14.5px !important;
+    }
+    body:not(.admin-dashboard-layout) .product-card .tng-pc-arrow {
+        width: 28px;
+        height: 28px;
+        font-size: 12px;
+    }
+}
+
+/* ==========================================================================
+   AI RECOMMENDATIONS & DECOR MATCH SECTIONS (SCALEUP EDITORIAL)
+   ========================================================================== */
+body:not(.admin-dashboard-layout) .ai-personalized-section,
+body:not(.admin-dashboard-layout) .ai-decor-match-section {
+    background: transparent !important;
+    border: none !important;
+    border-top: 1px solid rgba(43, 26, 16, 0.11) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: clamp(40px, 5vw, 68px) 0 16px !important;
+    margin: clamp(36px, 4.5vw, 60px) 0 0 !important;
+}
+
+body:not(.admin-dashboard-layout) .ai-personalized-section .ai-section-header,
+body:not(.admin-dashboard-layout) .ai-decor-match-section .ai-section-header {
+    text-align: center !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    margin-bottom: clamp(24px, 3vw, 36px) !important;
+}
+
+body:not(.admin-dashboard-layout) .ai-personalized-section .ai-badge,
+body:not(.admin-dashboard-layout) .ai-decor-match-section .ai-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 7px !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 0 10px 0 !important;
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.22em !important;
+    text-transform: uppercase !important;
+    color: #9C7156 !important;
+}
+
+body:not(.admin-dashboard-layout) .ai-personalized-section .ai-badge svg,
+body:not(.admin-dashboard-layout) .ai-decor-match-section .ai-badge svg {
+    width: 13px !important;
+    height: 13px !important;
+    color: #4A2D1B !important;
+}
+
+body:not(.admin-dashboard-layout) .ai-personalized-section .ai-section-title,
+body:not(.admin-dashboard-layout) .ai-decor-match-section h3 {
+    font-family: 'Anton', sans-serif !important;
+    font-weight: 400 !important;
+    font-size: clamp(30px, 3.4vw, 48px) !important;
+    line-height: 1.12 !important;
+    letter-spacing: 0.01em !important;
+    text-transform: uppercase !important;
+    color: #1C120C !important;
+    margin: 0 0 8px 0 !important;
+    padding: 2px 0 4px !important;
+}
+
+body:not(.admin-dashboard-layout) .ai-personalized-section .ai-section-subtitle,
+body:not(.admin-dashboard-layout) .ai-decor-match-section .ai-section-subtitle {
+    font-family: 'Inter Tight', 'Inter', sans-serif !important;
+    font-size: clamp(14.5px, 1.15vw, 16.5px) !important;
+    font-weight: 400 !important;
+    color: rgba(43, 26, 16, 0.65) !important;
+    margin: 0 !important;
+}
+
+body:not(.admin-dashboard-layout) .ai-recommendation-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 20px !important;
+}
+
+@media (max-width: 1024px) {
+    body:not(.admin-dashboard-layout) .ai-recommendation-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 16px !important;
+    }
+}
+
+@media (max-width: 640px) {
+    body:not(.admin-dashboard-layout) .ai-recommendation-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+    }
+}
+

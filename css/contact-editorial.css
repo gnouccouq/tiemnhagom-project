@@ -1,0 +1,233 @@
+/* ==========================================================================
+   TIỆM NHÀ GỐM — EDITORIAL CONTACT PAGE (SCALEUP + CERAMIC GLAZE)
+   Canvas: Pure White (#FFFFFF) + Deep Fired Glaze (#1C120C) + Cream (#FAF4EB)
+   Typography: Anton + Inter Tight + Inter + JetBrains Mono
+   ========================================================================== */
+
+:root {
+    --ct-white: #FFFFFF;
+    --ct-cream: #FAF4EB;
+    --ct-sand: #E8CCB2;
+    --ct-terracotta: #9C7156;
+    --ct-clay: #4A2D1B;
+    --ct-ink: #2B1A10;
+    --ct-glaze: #1C120C;
+    --ct-line: rgba(43, 26, 16, 0.11);
+    --ct-display: 'Anton', sans-serif;
+    --ct-tight: 'Inter Tight', 'Inter', sans-serif;
+    --ct-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --ct-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+body.contact-editorial-page {
+    background-color: var(--ct-white) !important;
+    color: var(--ct-ink) !important;
+    font-family: var(--ct-sans) !important;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Hero + 4-Column Hairline Info Bar (Deep Fired Glaze #1C120C) ---------- */
+body.contact-editorial-page .ct-hero {
+    background-color: var(--ct-glaze) !important;
+    background-image:
+        linear-gradient(180deg, rgba(28, 18, 12, 0.72) 0%, rgba(28, 18, 12, 0.94) 100%),
+        url('../Asset/images/hero-bg.jpg') !important;
+    color: var(--ct-cream) !important;
+}
+
+body.contact-editorial-page .ct-hero-eyebrow {
+    font-family: var(--ct-mono) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.22em !important;
+    color: var(--ct-sand) !important;
+}
+
+body.contact-editorial-page .ct-hero-title {
+    font-family: var(--ct-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(42px, 5.4vw, 80px) !important;
+    line-height: 1.08 !important;
+    letter-spacing: 0.015em !important;
+    color: var(--ct-cream) !important;
+    padding: 2px 0 4px;
+}
+
+body.contact-editorial-page .ct-hero-sub {
+    font-family: var(--ct-tight) !important;
+    color: rgba(250, 244, 235, 0.8) !important;
+}
+
+body.contact-editorial-page .ct-info-bar {
+    border-top: 1px solid rgba(232, 204, 178, 0.16) !important;
+    background: rgba(28, 18, 12, 0.52) !important;
+}
+
+body.contact-editorial-page .ct-info-cell {
+    border-right: 1px solid rgba(232, 204, 178, 0.14) !important;
+}
+
+body.contact-editorial-page .ct-info-label {
+    font-family: var(--ct-mono) !important;
+    font-size: 10.5px !important;
+    letter-spacing: 0.16em !important;
+    color: var(--ct-sand) !important;
+}
+
+body.contact-editorial-page .ct-info-value {
+    font-family: var(--ct-tight) !important;
+    color: var(--ct-cream) !important;
+}
+
+body.contact-editorial-page .ct-social-pill {
+    border: 1px solid rgba(232, 204, 178, 0.3) !important;
+    color: var(--ct-cream) !important;
+    font-family: var(--ct-sans) !important;
+}
+
+body.contact-editorial-page .ct-social-pill:hover {
+    background: var(--ct-sand) !important;
+    border-color: var(--ct-sand) !important;
+    color: var(--ct-glaze) !important;
+}
+
+/* ---------- Main 2-Column Workspace (Pure White #FFFFFF) ---------- */
+body.contact-editorial-page .ct-main-section {
+    background: var(--ct-white) !important;
+    padding: clamp(56px, 7vw, 96px) 0 !important;
+}
+
+body.contact-editorial-page .ct-eyebrow {
+    font-family: var(--ct-mono) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.2em !important;
+    color: var(--ct-terracotta) !important;
+}
+
+body.contact-editorial-page .ct-eyebrow::before {
+    background: var(--ct-terracotta) !important;
+    height: 1px !important;
+}
+
+body.contact-editorial-page .ct-heading {
+    font-family: var(--ct-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(32px, 3.4vw, 48px) !important;
+    line-height: 1.12 !important;
+    letter-spacing: 0.01em !important;
+    color: var(--ct-glaze) !important;
+    padding: 2px 0 4px !important;
+}
+
+body.contact-editorial-page .ct-lead {
+    font-family: var(--ct-tight) !important;
+    color: rgba(43, 26, 16, 0.7) !important;
+}
+
+/* Store Cards */
+body.contact-editorial-page .store-card {
+    background: var(--ct-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.11) !important;
+    border-radius: 22px !important;
+}
+
+body.contact-editorial-page .store-card:hover {
+    border-color: var(--ct-clay) !important;
+}
+
+body.contact-editorial-page .store-card-badge {
+    font-family: var(--ct-mono) !important;
+    font-size: 10px !important;
+    letter-spacing: 0.12em !important;
+    background: var(--ct-glaze) !important;
+    color: var(--ct-sand) !important;
+}
+
+body.contact-editorial-page .store-card h3 {
+    font-family: var(--ct-tight) !important;
+    font-weight: 700 !important;
+    color: var(--ct-glaze) !important;
+}
+
+body.contact-editorial-page .store-card-link {
+    color: var(--ct-clay) !important;
+}
+
+/* FAQ Accordion */
+body.contact-editorial-page .faq-block-title {
+    font-family: var(--ct-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.2em !important;
+    color: var(--ct-terracotta) !important;
+}
+
+body.contact-editorial-page .faq-list {
+    border-top: 1px solid var(--ct-line) !important;
+}
+
+body.contact-editorial-page .faq-item {
+    border-bottom: 1px solid var(--ct-line) !important;
+}
+
+body.contact-editorial-page .faq-trigger {
+    font-family: var(--ct-tight) !important;
+    color: var(--ct-glaze) !important;
+}
+
+/* Contact Form Card */
+body.contact-editorial-page .ct-form-card {
+    background: var(--ct-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    border-radius: 28px !important;
+    box-shadow: 0 28px 64px -32px rgba(28, 18, 12, 0.14) !important;
+}
+
+body.contact-editorial-page .ct-form-card h3 {
+    font-family: var(--ct-display) !important;
+    font-weight: 400 !important;
+    text-transform: uppercase !important;
+    color: var(--ct-glaze) !important;
+}
+
+body.contact-editorial-page .ct-form-card label {
+    font-family: var(--ct-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.12em !important;
+    text-transform: uppercase !important;
+    color: rgba(43, 26, 16, 0.72) !important;
+}
+
+body.contact-editorial-page .ct-form-card input,
+body.contact-editorial-page .ct-form-card select,
+body.contact-editorial-page .ct-form-card textarea {
+    background: var(--ct-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    color: var(--ct-glaze) !important;
+    font-family: var(--ct-sans) !important;
+}
+
+body.contact-editorial-page .ct-form-card input:focus,
+body.contact-editorial-page .ct-form-card select:focus,
+body.contact-editorial-page .ct-form-card textarea:focus {
+    background: var(--ct-white) !important;
+    border-color: var(--ct-clay) !important;
+    box-shadow: 0 0 0 3px rgba(74, 45, 27, 0.08) !important;
+}
+
+body.contact-editorial-page .ct-submit-btn,
+body.contact-editorial-page .ct-form-card button[type="submit"] {
+    border-radius: 999px !important;
+    background: var(--ct-glaze) !important;
+    border: 1px solid var(--ct-glaze) !important;
+    color: var(--ct-cream) !important;
+    font-family: var(--ct-sans) !important;
+    font-weight: 600 !important;
+}
+
+body.contact-editorial-page .ct-submit-btn:hover,
+body.contact-editorial-page .ct-form-card button[type="submit"]:hover {
+    background: var(--ct-clay) !important;
+    border-color: var(--ct-clay) !important;
+    color: var(--ct-cream) !important;
+}

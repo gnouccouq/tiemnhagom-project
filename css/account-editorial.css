@@ -1,0 +1,380 @@
+/* ==========================================================================
+   TIỆM NHÀ GỐM — EDITORIAL ACCOUNT, CART, MEMBERSHIP & ORDERS (NHÓM 1)
+   Pages: /cart/, /cart/thank-you.html, /profile/, /membership/,
+          /tra-cuu-don-hang.html, /order-detail.html
+   Canvas: Pure White (#FFFFFF) + Deep Fired Glaze (#1C120C) + Cream (#FAF4EB)
+   Typography: Anton + Inter Tight + Inter + JetBrains Mono
+   ========================================================================== */
+
+:root {
+    --ac-white: #FFFFFF;
+    --ac-cream: #FAF4EB;
+    --ac-sand: #E8CCB2;
+    --ac-terracotta: #9C7156;
+    --ac-clay: #4A2D1B;
+    --ac-ink: #2B1A10;
+    --ac-glaze: #1C120C;
+    --ac-line: rgba(43, 26, 16, 0.11);
+    --ac-display: 'Anton', sans-serif;
+    --ac-tight: 'Inter Tight', 'Inter', sans-serif;
+    --ac-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --ac-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+body.cart-page-mg,
+body.thankyou-page-mg,
+body.membership-page-mg,
+body.tracking-page-mg,
+body:has(.profile-layout-container),
+body:has(.od-page-wrap) {
+    background-color: var(--ac-white) !important;
+    color: var(--ac-ink) !important;
+    font-family: var(--ac-sans) !important;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+}
+
+/* ---------- Shared Rounded Dark Glaze Banner (Membership & Tracking) ---------- */
+body.membership-page-mg #col-hero,
+body.tracking-page-mg #col-hero {
+    position: relative !important;
+    width: auto !important;
+    max-width: 1480px !important;
+    height: clamp(190px, 23vw, 290px) !important;
+    min-height: 190px !important;
+    margin: 12px clamp(16px, 3vw, 44px) 28px !important;
+    padding: 28px 24px !important;
+    border-radius: 32px !important;
+    overflow: hidden !important;
+    background-color: var(--ac-glaze) !important;
+    border: 1px solid rgba(232, 204, 178, 0.16) !important;
+    box-shadow: 0 26px 60px -28px rgba(28, 18, 12, 0.38) !important;
+}
+
+@media (min-width: 1568px) {
+    body.membership-page-mg #col-hero,
+    body.tracking-page-mg #col-hero {
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+}
+
+body.membership-page-mg #col-hero::before,
+body.tracking-page-mg #col-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, rgba(28, 18, 12, 0.64) 0%, rgba(28, 18, 12, 0.88) 100%);
+    pointer-events: none;
+    z-index: 1;
+}
+
+body.membership-page-mg #col-hero > *,
+body.tracking-page-mg #col-hero > * {
+    position: relative;
+    z-index: 2;
+}
+
+body.membership-page-mg #hero-banner-title,
+body.tracking-page-mg .tracking-hero-title {
+    font-family: var(--ac-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(36px, 4.8vw, 68px) !important;
+    line-height: 1.08 !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--ac-cream) !important;
+    padding: 2px 16px 4px !important;
+}
+
+/* ==========================================================================
+   1. GIỎ HÀNG & THANH TOÁN (/cart/)
+   ========================================================================== */
+body.cart-page-mg .cart-breadcrumb {
+    font-family: var(--ac-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    color: rgba(43, 26, 16, 0.54) !important;
+}
+
+body.cart-page-mg .cart-breadcrumb a {
+    color: var(--ac-terracotta) !important;
+}
+
+body.cart-page-mg .cart-breadcrumb .current {
+    color: var(--ac-glaze) !important;
+}
+
+body.cart-page-mg .cart-page-title {
+    font-family: var(--ac-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(34px, 4vw, 54px) !important;
+    line-height: 1.1 !important;
+    letter-spacing: 0.012em !important;
+    color: var(--ac-glaze) !important;
+    padding: 2px 0 4px !important;
+}
+
+body.cart-page-mg .cart-page-count {
+    font-family: var(--ac-mono) !important;
+    font-size: 12.5px !important;
+    letter-spacing: 0.08em !important;
+    color: var(--ac-terracotta) !important;
+}
+
+body.cart-page-mg .cart-card,
+body.cart-page-mg .checkout-summary-card,
+body.cart-page-mg .checkout-section-box,
+body.cart-page-mg .cart-item-card,
+body.cart-page-mg .cart-shipping-card {
+    background: var(--ac-white) !important;
+    border: 1px solid var(--ac-line) !important;
+    border-radius: 24px !important;
+    box-shadow: 0 20px 44px -30px rgba(28, 18, 12, 0.14) !important;
+}
+
+body.cart-page-mg .checkout-summary-card,
+body.cart-page-mg .cart-col-checkout > div {
+    background: var(--ac-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.12) !important;
+    border-radius: 26px !important;
+}
+
+body.cart-page-mg h2,
+body.cart-page-mg h3 {
+    font-family: var(--ac-tight) !important;
+    font-weight: 700 !important;
+    color: var(--ac-glaze) !important;
+}
+
+body.cart-page-mg input[type="text"],
+body.cart-page-mg input[type="tel"],
+body.cart-page-mg input[type="email"],
+body.cart-page-mg select,
+body.cart-page-mg textarea {
+    background: var(--ac-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.18) !important;
+    color: var(--ac-glaze) !important;
+    font-family: var(--ac-sans) !important;
+}
+
+body.cart-page-mg input:focus,
+body.cart-page-mg select:focus,
+body.cart-page-mg textarea:focus {
+    border-color: var(--ac-clay) !important;
+    box-shadow: 0 0 0 3px rgba(74, 45, 27, 0.08) !important;
+}
+
+body.cart-page-mg .btn-dark,
+body.cart-page-mg #checkout-btn,
+body.cart-page-mg button[type="submit"] {
+    border-radius: 999px !important;
+    background: var(--ac-glaze) !important;
+    border: 1px solid var(--ac-glaze) !important;
+    color: var(--ac-cream) !important;
+    font-family: var(--ac-sans) !important;
+    font-weight: 600 !important;
+}
+
+body.cart-page-mg .btn-dark:hover,
+body.cart-page-mg #checkout-btn:hover,
+body.cart-page-mg button[type="submit"]:hover {
+    background: var(--ac-clay) !important;
+    border-color: var(--ac-clay) !important;
+    color: var(--ac-cream) !important;
+}
+
+/* ==========================================================================
+   2. CẢM ƠN ĐẶT HÀNG (/cart/thank-you.html)
+   ========================================================================== */
+body.thankyou-page-mg .thankyou-section {
+    background: var(--ac-white) !important;
+    border: 1px solid var(--ac-line) !important;
+    border-radius: 30px !important;
+    box-shadow: 0 28px 64px -34px rgba(28, 18, 12, 0.16) !important;
+}
+
+body.thankyou-page-mg .thankyou-check-badge {
+    background: var(--ac-glaze) !important;
+    color: var(--ac-sand) !important;
+}
+
+body.thankyou-page-mg .thankyou-title {
+    font-family: var(--ac-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(32px, 3.6vw, 50px) !important;
+    letter-spacing: 0.015em !important;
+    color: var(--ac-glaze) !important;
+}
+
+body.thankyou-page-mg .thankyou-copy-btn {
+    background: var(--ac-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.18) !important;
+    color: var(--ac-glaze) !important;
+    font-family: var(--ac-mono) !important;
+}
+
+body.thankyou-page-mg .thankyou-copy-btn:hover {
+    background: var(--ac-glaze) !important;
+    border-color: var(--ac-glaze) !important;
+    color: var(--ac-cream) !important;
+}
+
+/* ==========================================================================
+   3. HỒ SƠ KHÁCH HÀNG (/profile/)
+   ========================================================================== */
+body:has(.profile-layout-container) .profile-user-card,
+body:has(.profile-layout-container) .profile-sidebar-card,
+body:has(.profile-layout-container) .profile-content-card,
+body:has(.profile-layout-container) .profile-section-card {
+    background: var(--ac-white) !important;
+    border: 1px solid var(--ac-line) !important;
+    border-radius: 24px !important;
+    box-shadow: 0 18px 40px -28px rgba(28, 18, 12, 0.12) !important;
+}
+
+body:has(.profile-layout-container) .profile-user-banner {
+    background: linear-gradient(135deg, var(--ac-glaze) 0%, var(--ac-clay) 100%) !important;
+}
+
+body:has(.profile-layout-container) .profile-user-body h3,
+body:has(.profile-layout-container) .profile-section-header h2,
+body:has(.profile-layout-container) .profile-main-content h2 {
+    font-family: var(--ac-display) !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--ac-glaze) !important;
+}
+
+body:has(.profile-layout-container) .profile-user-body h3 {
+    font-family: var(--ac-tight) !important;
+    font-weight: 700 !important;
+    text-transform: none !important;
+}
+
+body:has(.profile-layout-container) .profile-nav-btn {
+    border-radius: 999px !important;
+    font-family: var(--ac-sans) !important;
+    color: var(--ac-ink) !important;
+}
+
+body:has(.profile-layout-container) .profile-nav-btn:hover:not(.active) {
+    background: var(--ac-cream) !important;
+}
+
+body:has(.profile-layout-container) .profile-nav-btn.active {
+    background: var(--ac-glaze) !important;
+    color: var(--ac-cream) !important;
+}
+
+body:has(.profile-layout-container) .profile-nav-btn.active .profile-nav-badge {
+    background: var(--ac-sand) !important;
+    color: var(--ac-glaze) !important;
+}
+
+body:has(.profile-layout-container) .btn-dark,
+body:has(.profile-layout-container) .profile-save-btn {
+    border-radius: 999px !important;
+    background: var(--ac-glaze) !important;
+    border-color: var(--ac-glaze) !important;
+    color: var(--ac-cream) !important;
+}
+
+body:has(.profile-layout-container) .btn-dark:hover,
+body:has(.profile-layout-container) .profile-save-btn:hover {
+    background: var(--ac-clay) !important;
+    border-color: var(--ac-clay) !important;
+    color: var(--ac-cream) !important;
+}
+
+/* ==========================================================================
+   4. THÀNH VIÊN GỐM-MEMBERSHIP (/membership/)
+   ========================================================================== */
+body.membership-page-mg .membership-page-intro h2,
+body.membership-page-mg .personal-progress-card h3 {
+    font-family: var(--ac-display) !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.015em !important;
+    color: var(--ac-glaze) !important;
+}
+
+body.membership-page-mg .personal-progress-card {
+    background: var(--ac-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.12) !important;
+    border-radius: 26px !important;
+    box-shadow: none !important;
+}
+
+/* ==========================================================================
+   5. TRA CỨU ĐƠN HÀNG & CHI TIẾT ĐƠN HÀNG (/tra-cuu-don-hang.html & /order-detail.html)
+   ========================================================================== */
+body.tracking-page-mg .tracking-search-box,
+body.tracking-page-mg .tracking-result-card,
+body:has(.od-page-wrap) .od-card {
+    background: var(--ac-white) !important;
+    border: 1px solid var(--ac-line) !important;
+    border-radius: 24px !important;
+    box-shadow: 0 20px 44px -30px rgba(28, 18, 12, 0.14) !important;
+}
+
+body.tracking-page-mg .tracking-timeline-line-fill {
+    background: var(--ac-glaze) !important;
+}
+
+body.tracking-page-mg .tracking-btn,
+body.tracking-page-mg .btn-dark {
+    border-radius: 999px !important;
+    background: var(--ac-glaze) !important;
+    border-color: var(--ac-glaze) !important;
+    color: var(--ac-cream) !important;
+}
+
+body.tracking-page-mg .tracking-btn:hover,
+body.tracking-page-mg .btn-dark:hover {
+    background: var(--ac-clay) !important;
+    border-color: var(--ac-clay) !important;
+    color: var(--ac-cream) !important;
+}
+
+body:has(.od-page-wrap) .od-page-wrap {
+    font-family: var(--ac-sans) !important;
+    color: var(--ac-ink) !important;
+}
+
+body:has(.od-page-wrap) .od-page-wrap *:not(i.ti):not(code) {
+    font-family: inherit !important;
+}
+
+body:has(.od-page-wrap) .od-breadcrumb {
+    font-family: var(--ac-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+}
+
+body:has(.od-page-wrap) .od-breadcrumb a {
+    color: var(--ac-terracotta) !important;
+}
+
+body:has(.od-page-wrap) .od-breadcrumb-current {
+    color: var(--ac-glaze) !important;
+}
+
+body:has(.od-page-wrap) .od-card h1,
+body:has(.od-page-wrap) .od-card h2,
+body:has(.od-page-wrap) .od-card h3 {
+    font-family: var(--ac-tight) !important;
+    color: var(--ac-glaze) !important;
+}
+
+@media (max-width: 768px) {
+    body.membership-page-mg #col-hero,
+    body.tracking-page-mg #col-hero {
+        margin: 8px 14px 20px !important;
+        border-radius: 24px !important;
+        height: 170px !important;
+        min-height: 170px !important;
+    }
+}

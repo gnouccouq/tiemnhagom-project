@@ -52,7 +52,7 @@ export default function ForceUpdateChecker() {
           const minAppVersion =
             (Platform.OS === 'ios' ? data.min_app_version_ios : data.min_app_version_android) ||
             data.min_app_version;
-          const iosUrl = data.store_url_ios || 'itms-apps://itunes.apple.com/app/idYOUR_APP_ID';
+          const iosUrl = data.store_url_ios || 'itms-apps://itunes.apple.com/app/id6851798658';
           const androidUrl =
             data.store_url_android || 'https://play.google.com/store/apps/details?id=vn.tiemnhagom.app&pcampaignid=web_share';
 

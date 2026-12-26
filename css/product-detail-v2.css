@@ -22,32 +22,32 @@
 }
 
 :root {
-  --v2-bg-main: #fcfbf9;
-  --v2-bg-card: #ffffff;
-  --v2-bg-soft: #f8f8f6;
-  --v2-text-black: #000000;
-  --v2-text-main: #1a1a1a;
-  --v2-text-muted: #555555;
-  --v2-text-light: #888888;
-  --v2-border: #e8e8e8;
-  --v2-border-dashed: #ded9cf;
-  
-  /* Brand Original Button Palette: Black & White & Charcoal */
-  --v2-btn-dark: #000000;
-  --v2-btn-dark-hover: #2c3e50;
-  --v2-btn-outline-border: #000000;
-  --v2-btn-outline-text: #000000;
-  
-  --v2-sale-red: #c0392b;
-  --v2-sale-red-bg: rgba(192, 57, 43, 0.08);
+  --v2-bg-main: #FAF4EB;
+  --v2-bg-card: #FFFDF9;
+  --v2-bg-soft: #F3E9DC;
+  --v2-text-black: #633F28;
+  --v2-text-main: #633F28;
+  --v2-text-muted: rgba(99, 63, 40, 0.78);
+  --v2-text-light: rgba(99, 63, 40, 0.56);
+  --v2-border: rgba(99, 63, 40, 0.16);
+  --v2-border-dashed: rgba(99, 63, 40, 0.28);
 
-  --v2-radius-sm: 4px;
-  --v2-radius-md: 8px;
-  --v2-radius-lg: 12px;
+  /* Men Gốm 2-Color Editorial Button Palette */
+  --v2-btn-dark: #633F28;
+  --v2-btn-dark-hover: #4A2D1B;
+  --v2-btn-outline-border: #633F28;
+  --v2-btn-outline-text: #633F28;
+
+  --v2-sale-red: #633F28;
+  --v2-sale-red-bg: rgba(99, 63, 40, 0.08);
+
+  --v2-radius-sm: 8px;
+  --v2-radius-md: 14px;
+  --v2-radius-lg: 20px;
   --v2-radius-full: 9999px;
 
-  --v2-font-serif: 'Elle Gabor Std Light', serif;
-  --v2-font-sans: 'Elle Gabor Std Light', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --v2-font-serif: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --v2-font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 body.detail-v2-body {
@@ -1837,4 +1837,160 @@ body.detail-v2-body {
 
 .product-card .express-2h-badge {
   font-family: var(--v2-font-serif) !important;
+}
+
+/* ==========================================================================
+   MEN GỐM 2-COLOR EDITORIAL OVERRIDE (CHUẨN TIỆM NHÀ GỐM)
+   ========================================================================== */
+body.detail-v2-body {
+  background-color: #FAF4EB !important;
+  color: #633F28 !important;
+  font-weight: 400;
+}
+
+body.detail-v2-body .v2-top-bar-container {
+  background: #FAF4EB !important;
+  border-bottom: 1px solid rgba(99, 63, 40, 0.14) !important;
+}
+
+body.detail-v2-body .v2-btn-back {
+  color: #633F28 !important;
+  border: 1.5px solid rgba(99, 63, 40, 0.25) !important;
+  background: #FFFDF9 !important;
+  border-radius: 999px !important;
+  padding: 6px 14px !important;
+  font-weight: 700 !important;
+  font-size: 0.78rem !important;
+  letter-spacing: 0.06em !important;
+}
+
+body.detail-v2-body .v2-btn-back:hover {
+  background: #633F28 !important;
+  color: #FAF4EB !important;
+  border-color: #633F28 !important;
+}
+
+body.detail-v2-body .v2-breadcrumb a,
+body.detail-v2-body .v2-breadcrumb .separator {
+  color: rgba(99, 63, 40, 0.65) !important;
+}
+
+body.detail-v2-body .v2-breadcrumb .current {
+  color: #633F28 !important;
+  font-weight: 700 !important;
+}
+
+body.detail-v2-body .v2-prod-title,
+body.detail-v2-body .v2-section-heading h2 {
+  font-family: 'Be Vietnam Pro', sans-serif !important;
+  font-weight: 900 !important;
+  text-transform: uppercase !important;
+  line-height: 1.18 !important;
+  letter-spacing: -0.02em !important;
+  color: #633F28 !important;
+}
+
+body.detail-v2-body .v2-subheading {
+  color: rgba(99, 63, 40, 0.68) !important;
+  letter-spacing: 0.14em !important;
+}
+
+body.detail-v2-body .v2-main-img-stage,
+body.detail-v2-body .v2-thumb-item,
+body.detail-v2-body .v2-info-panel,
+body.detail-v2-body .v2-tab-panel,
+body.detail-v2-body .v2-spec-card,
+body.detail-v2-body .v2-review-card,
+body.detail-v2-body .v2-trust-box,
+body.detail-v2-body .v2-promo-box {
+  background-color: #FFFDF9 !important;
+  border-color: rgba(99, 63, 40, 0.16) !important;
+  color: #633F28 !important;
+}
+
+body.detail-v2-body .v2-thumb-item.active,
+body.detail-v2-body .v2-variant-chip.active,
+body.detail-v2-body .v2-variant-btn.active {
+  border-color: #633F28 !important;
+  background-color: #633F28 !important;
+  color: #FAF4EB !important;
+}
+
+body.detail-v2-body .v2-variant-chip,
+body.detail-v2-body .v2-variant-btn {
+  border-radius: 999px !important;
+  border: 1.5px solid rgba(99, 63, 40, 0.22) !important;
+  background: #FFFDF9 !important;
+  color: #633F28 !important;
+}
+
+body.detail-v2-body .v2-btn-add-cart,
+body.detail-v2-body .v2-btn-buy-now,
+body.detail-v2-body .v2-sticky-btn-cart,
+body.detail-v2-body .v2-sticky-btn-buy {
+  border-radius: 999px !important;
+  font-family: 'Be Vietnam Pro', sans-serif !important;
+  font-weight: 700 !important;
+}
+
+body.detail-v2-body .v2-btn-buy-now,
+body.detail-v2-body .v2-sticky-btn-buy {
+  background: #633F28 !important;
+  color: #FAF4EB !important;
+  border: 1.5px solid #633F28 !important;
+}
+
+body.detail-v2-body .v2-btn-buy-now:hover,
+body.detail-v2-body .v2-sticky-btn-buy:hover {
+  background: #4A2D1B !important;
+  border-color: #4A2D1B !important;
+}
+
+body.detail-v2-body .v2-btn-add-cart,
+body.detail-v2-body .v2-sticky-btn-cart {
+  background: transparent !important;
+  color: #633F28 !important;
+  border: 1.5px solid #633F28 !important;
+}
+
+body.detail-v2-body .v2-btn-add-cart:hover,
+body.detail-v2-body .v2-sticky-btn-cart:hover {
+  background: #633F28 !important;
+  color: #FAF4EB !important;
+}
+
+body.detail-v2-body .v2-tabs-nav {
+  border-bottom: 1.5px solid rgba(99, 63, 40, 0.16) !important;
+  gap: 8px;
+}
+
+body.detail-v2-body .v2-tab-btn {
+  border-radius: 999px !important;
+  color: rgba(99, 63, 40, 0.72) !important;
+  border: 1.5px solid transparent !important;
+  font-weight: 600 !important;
+}
+
+body.detail-v2-body .v2-tab-btn.active {
+  background: #633F28 !important;
+  color: #FAF4EB !important;
+  border-color: #633F28 !important;
+  border-bottom-color: #633F28 !important;
+}
+
+body.detail-v2-body .v2-middle-section {
+  background: #F3E9DC !important;
+  border-top: 1px solid rgba(99, 63, 40, 0.12);
+  border-bottom: 1px solid rgba(99, 63, 40, 0.12);
+}
+
+body.detail-v2-body .v2-sticky-bar {
+  background: rgba(250, 244, 235, 0.96) !important;
+  border-top: 1px solid rgba(99, 63, 40, 0.18) !important;
+  color: #633F28 !important;
+}
+
+body.detail-v2-body .product-card .price .current-price,
+body.detail-v2-body .v2-price-current {
+  color: #633F28 !important;
 }

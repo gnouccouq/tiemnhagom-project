@@ -1021,3 +1021,188 @@ body.dark-mode .toast-close-btn:hover {
     }
 }
 
+/* ==========================================================================
+   MEN GỐM 2-COLOR EDITORIAL THEME (#FAF4EB & #633F28) — NOTIFICATION SYSTEM
+   Đồng bộ toàn bộ khối Thông báo, bộ lọc, modal chi tiết & toast theo Men Gốm
+   ========================================================================== */
+body:not(.admin-dashboard-layout) .notification-dropdown {
+    background: #FAF4EB !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.22) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 22px 52px rgba(99, 63, 40, 0.18), 0 6px 16px rgba(99, 63, 40, 0.08) !important;
+    font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    color: #633F28 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-dropdown-header {
+    background: #FAF4EB !important;
+    border-bottom: 1px solid rgba(99, 63, 40, 0.14) !important;
+    padding: 16px 18px 14px !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-header-title {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: -0.015em !important;
+    color: #633F28 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-unread-pill {
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+    font-weight: 700 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-mark-read-btn {
+    color: rgba(99, 63, 40, 0.78) !important;
+    border-radius: 999px !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-mark-read-btn:hover {
+    color: #633F28 !important;
+    background: rgba(99, 63, 40, 0.08) !important;
+}
+
+/* Filter Tabs Bar */
+body:not(.admin-dashboard-layout) .notif-tabs-wrapper {
+    background: rgba(99, 63, 40, 0.04) !important;
+    border-bottom: 1px solid rgba(99, 63, 40, 0.12) !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-tab-arrow.prev {
+    background: linear-gradient(90deg, #FAF4EB 65%, transparent) !important;
+    color: #633F28 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-tab-arrow.next {
+    background: linear-gradient(270deg, #FAF4EB 65%, transparent) !important;
+    color: #633F28 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-tab-chip {
+    background: transparent !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.22) !important;
+    color: #633F28 !important;
+    border-radius: 999px !important;
+    font-weight: 600 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-tab-chip:hover {
+    border-color: #633F28 !important;
+    background: rgba(99, 63, 40, 0.08) !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-tab-chip.active {
+    background: #633F28 !important;
+    border-color: #633F28 !important;
+    color: #FAF4EB !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-tab-chip.active .notif-tab-badge {
+    background: #FAF4EB !important;
+    color: #633F28 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-tab-chip:not(.active) .notif-tab-badge {
+    background: rgba(99, 63, 40, 0.12) !important;
+    color: #633F28 !important;
+}
+
+/* Notification Items */
+body:not(.admin-dashboard-layout) .notif-list-container {
+    background: #FAF4EB !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-item {
+    background: #FAF4EB !important;
+    border-bottom: 1px solid rgba(99, 63, 40, 0.1) !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-item:hover {
+    background: rgba(99, 63, 40, 0.05) !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-item.unread {
+    background: rgba(99, 63, 40, 0.07) !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-item.unread:hover {
+    background: rgba(99, 63, 40, 0.11) !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-icon-box {
+    background: rgba(99, 63, 40, 0.1) !important;
+    border: 1px solid rgba(99, 63, 40, 0.18) !important;
+    color: #633F28 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-item.unread .notif-icon-box {
+    background: #633F28 !important;
+    border-color: #633F28 !important;
+    color: #FAF4EB !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-item-title {
+    color: #633F28 !important;
+    font-weight: 700 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-item-desc,
+body:not(.admin-dashboard-layout) .notif-item-message {
+    color: rgba(99, 63, 40, 0.78) !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-item-time {
+    color: rgba(99, 63, 40, 0.58) !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-unread-dot {
+    background: #633F28 !important;
+}
+
+/* Footer CTA Link */
+body:not(.admin-dashboard-layout) .notif-dropdown-footer,
+body:not(.admin-dashboard-layout) .notif-footer {
+    background: #633F28 !important;
+    border-top: 1px solid rgba(250, 244, 235, 0.18) !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-dropdown-footer a,
+body:not(.admin-dashboard-layout) .notif-footer a,
+body:not(.admin-dashboard-layout) .notif-view-all-link {
+    color: #FAF4EB !important;
+    font-weight: 700 !important;
+}
+
+/* Nudge Bubble & Detail Modal */
+body:not(.admin-dashboard-layout) .notif-nudge-bubble {
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-nudge-bubble::before {
+    background: #633F28 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-modal-card,
+body:not(.admin-dashboard-layout) .notif-detail-modal {
+    background: #FAF4EB !important;
+    border: 1.5px solid rgba(99, 63, 40, 0.24) !important;
+    color: #633F28 !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-modal-btn.primary {
+    background: #633F28 !important;
+    color: #FAF4EB !important;
+    border-radius: 999px !important;
+}
+
+body:not(.admin-dashboard-layout) .notif-modal-btn.secondary {
+    background: transparent !important;
+    color: #633F28 !important;
+    border: 1.5px solid #633F28 !important;
+    border-radius: 999px !important;
+}
+
+

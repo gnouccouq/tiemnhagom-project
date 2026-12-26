@@ -505,21 +505,40 @@ export default function LoginScreen() {
     try {
       const nativeAuth = getNativeFirebaseAuth();
       if (nativeAuth) {
-        const confirmation = typeof nativeAuth.rnfbAuth.signInWithPhoneNumber === 'function'
-          ? await nativeAuth.rnfbAuth.signInWithPhoneNumber(nativeAuth.authInstance, e164Phone)
-          : await nativeAuth.authInstance.signInWithPhoneNumber(e164Phone);
+        try {
+          const confirmation = typeof nativeAuth.rnfbAuth.signInWithPhoneNumber === 'function'
+            ? await nativeAuth.rnfbAuth.signInWithPhoneNumber(nativeAuth.authInstance, e164Phone)
+            : await nativeAuth.authInstance.signInWithPhoneNumber(e164Phone);
 
-        nativeConfirmationRef.current = confirmation;
-        if (confirmation?.verificationId) {
-          setVerificationId(confirmation.verificationId);
+          nativeConfirmationRef.current = confirmation;
+          if (confirmation?.verificationId) {
+            setVerificationId(confirmation.verificationId);
+          }
+          setIsOtpMode(true);
+          setOtpCountdown(60);
+          setOtp('');
+          setTimeout(() => {
+            otpInputRef.current?.focus();
+          }, 250);
+          return;
+        } catch (nativeErr: any) {
+          const nCode = String(nativeErr?.code || '').toLowerCase();
+          const nMsg = String(nativeErr?.message || '').toLowerCase();
+          const shouldFallbackWebView =
+            Platform.OS === 'ios' ||
+            nMsg.includes('recaptcha') ||
+            nCode.includes('missing-client-identifier') ||
+            nCode.includes('captcha-check-failed') ||
+            nCode.includes('app-not-authorized') ||
+            nCode.includes('unknown') ||
+            nCode.includes('internal-error');
+
+          if (!shouldFallbackWebView) {
+            throw nativeErr;
+          }
+          console.warn('Native Phone Auth failed, falling back to FirebasePhoneAuthWebView:', nativeErr?.code, nativeErr?.message);
+          nativeConfirmationRef.current = null;
         }
-        setIsOtpMode(true);
-        setOtpCountdown(60);
-        setOtp('');
-        setTimeout(() => {
-          otpInputRef.current?.focus();
-        }, 250);
-        return;
       }
 
       // Fallback WebView khi chạy trên Expo Go / bản binary cũ chưa build kèm @react-native-firebase/auth

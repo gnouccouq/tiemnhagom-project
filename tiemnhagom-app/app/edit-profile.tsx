@@ -276,11 +276,19 @@ export default function EditProfileScreen() {
           );
           router.replace('/(tabs)');
         } catch (e: any) {
-          dialog.alert(t('error') || 'Lỗi', e?.message || t('deleteAccountError') || 'Không thể xóa tài khoản lúc này.');
+          if (e?.code === 'auth/requires-recent-login') {
+            dialog.alert(
+              t('authRequired') || 'Yêu cầu xác thực',
+              t('reauthRequired') || 'Vui lòng đăng xuất và đăng nhập lại trước khi xóa tài khoản để bảo mật dữ liệu.'
+            );
+          } else {
+            dialog.alert(t('error') || 'Lỗi', e?.message || t('deleteAccountError') || 'Không thể xóa tài khoản lúc này.');
+          }
         }
       },
       t('confirmDelete') || 'Xóa tài khoản',
-      t('cancel') || 'Hủy'
+      t('cancel') || 'Hủy',
+      true
     );
   };
 

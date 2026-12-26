@@ -1,0 +1,316 @@
+/* ==========================================================================
+   TIỆM NHÀ GỐM — EDITORIAL PRODUCT DETAIL (SCALEUP + CERAMIC GLAZE)
+   Canvas: Pure White (#FFFFFF) + Deep Fired Glaze (#1C120C) + Cream (#FAF4EB)
+   Typography: Anton + Inter Tight + Inter + JetBrains Mono
+   ========================================================================== */
+
+:root {
+    --pd-white: #FFFFFF;
+    --pd-cream: #FAF4EB;
+    --pd-sand: #E8CCB2;
+    --pd-terracotta: #9C7156;
+    --pd-clay: #4A2D1B;
+    --pd-ink: #2B1A10;
+    --pd-glaze: #1C120C;
+    --pd-line: rgba(43, 26, 16, 0.11);
+    --pd-display: 'Anton', sans-serif;
+    --pd-tight: 'Inter Tight', 'Inter', sans-serif;
+    --pd-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --pd-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+body.detail-v2-body {
+    background-color: var(--pd-white) !important;
+    color: var(--pd-ink) !important;
+    font-family: var(--pd-sans) !important;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Top Bar & Breadcrumb ---------- */
+body.detail-v2-body .v2-top-bar-container {
+    background: var(--pd-white) !important;
+    border-bottom: 1px solid var(--pd-line) !important;
+    padding: 12px 0 !important;
+}
+
+body.detail-v2-body .v2-btn-back {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px !important;
+    border-radius: 999px !important;
+    background: var(--pd-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    color: var(--pd-ink) !important;
+    font-family: var(--pd-mono) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.12em !important;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease !important;
+}
+
+body.detail-v2-body .v2-btn-back:hover {
+    background: var(--pd-glaze) !important;
+    border-color: var(--pd-glaze) !important;
+    color: var(--pd-cream) !important;
+}
+
+body.detail-v2-body .v2-breadcrumb {
+    font-family: var(--pd-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.06em;
+    color: rgba(43, 26, 16, 0.56) !important;
+}
+
+body.detail-v2-body .v2-breadcrumb a {
+    color: var(--pd-terracotta) !important;
+}
+
+body.detail-v2-body .v2-breadcrumb .current {
+    color: var(--pd-ink) !important;
+    font-weight: 500;
+}
+
+/* ---------- Gallery Stage ---------- */
+body.detail-v2-body .v2-main-img-box,
+body.detail-v2-body .v2-main-image-container {
+    background: #F8F6F2 !important;
+    border: 1px solid rgba(43, 26, 16, 0.08) !important;
+    border-radius: 26px !important;
+    overflow: hidden !important;
+}
+
+body.detail-v2-body .v2-thumb-item {
+    border-radius: 14px !important;
+    border: 1.5px solid rgba(43, 26, 16, 0.12) !important;
+    background: #F8F6F2 !important;
+    overflow: hidden !important;
+    transition: border-color 0.2s ease, transform 0.2s ease !important;
+}
+
+body.detail-v2-body .v2-thumb-item.active,
+body.detail-v2-body .v2-thumb-item:hover {
+    border-color: var(--pd-glaze) !important;
+}
+
+/* ---------- Purchase Panel Typography & Controls ---------- */
+body.detail-v2-body .v2-info-panel h1,
+body.detail-v2-body .v2-product-title {
+    font-family: var(--pd-tight) !important;
+    font-weight: 700 !important;
+    font-size: clamp(26px, 2.8vw, 38px) !important;
+    line-height: 1.18 !important;
+    letter-spacing: -0.025em !important;
+    color: var(--pd-glaze) !important;
+}
+
+body.detail-v2-body .v2-sku-badge,
+body.detail-v2-body .v2-cat-badge {
+    font-family: var(--pd-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.12em !important;
+    text-transform: uppercase !important;
+    color: var(--pd-terracotta) !important;
+}
+
+body.detail-v2-body .v2-price-current,
+body.detail-v2-body .v2-main-price {
+    font-family: var(--pd-tight) !important;
+    font-weight: 700 !important;
+    color: var(--pd-glaze) !important;
+}
+
+/* Variant & Quantity Pills */
+body.detail-v2-body .v2-variant-btn,
+body.detail-v2-body .v2-option-pill {
+    border-radius: 999px !important;
+    background: var(--pd-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.18) !important;
+    color: var(--pd-ink) !important;
+    font-family: var(--pd-sans) !important;
+    font-weight: 600 !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease !important;
+}
+
+body.detail-v2-body .v2-variant-btn:hover,
+body.detail-v2-body .v2-option-pill:hover {
+    background: var(--pd-cream) !important;
+    border-color: var(--pd-clay) !important;
+}
+
+body.detail-v2-body .v2-variant-btn.active,
+body.detail-v2-body .v2-option-pill.active {
+    background: var(--pd-glaze) !important;
+    border-color: var(--pd-glaze) !important;
+    color: var(--pd-cream) !important;
+}
+
+/* Primary CTA Buttons (Buy Now & Add to Cart) */
+body.detail-v2-body .v2-btn-buy-now,
+body.detail-v2-body .v2-sticky-btn-buy {
+    border-radius: 999px !important;
+    background: var(--pd-glaze) !important;
+    border: 1px solid var(--pd-glaze) !important;
+    color: var(--pd-cream) !important;
+    font-family: var(--pd-sans) !important;
+    font-weight: 600 !important;
+    box-shadow: 0 14px 28px -12px rgba(28, 18, 12, 0.42) !important;
+}
+
+body.detail-v2-body .v2-btn-buy-now:hover,
+body.detail-v2-body .v2-sticky-btn-buy:hover {
+    background: var(--pd-clay) !important;
+    border-color: var(--pd-clay) !important;
+    color: var(--pd-cream) !important;
+}
+
+body.detail-v2-body .v2-btn-add-cart,
+body.detail-v2-body .v2-sticky-btn-cart {
+    border-radius: 999px !important;
+    background: var(--pd-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.22) !important;
+    color: var(--pd-glaze) !important;
+    font-family: var(--pd-sans) !important;
+    font-weight: 600 !important;
+}
+
+body.detail-v2-body .v2-btn-add-cart:hover,
+body.detail-v2-body .v2-sticky-btn-cart:hover {
+    background: var(--pd-sand) !important;
+    border-color: var(--pd-clay) !important;
+    color: var(--pd-glaze) !important;
+}
+
+/* ---------- Middle Structured Tabs Section ---------- */
+body.detail-v2-body .v2-middle-section {
+    background: var(--pd-white) !important;
+    border-top: 1px solid var(--pd-line) !important;
+    padding: clamp(44px, 5vw, 72px) 0 !important;
+}
+
+body.detail-v2-body .v2-tabs-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px !important;
+    border-bottom: 1px solid var(--pd-line) !important;
+    padding-bottom: 16px !important;
+    margin-bottom: 28px !important;
+}
+
+body.detail-v2-body .v2-tab-btn {
+    border-radius: 999px !important;
+    padding: 10px 20px !important;
+    background: var(--pd-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    color: rgba(43, 26, 16, 0.72) !important;
+    font-family: var(--pd-sans) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease !important;
+}
+
+body.detail-v2-body .v2-tab-btn::after {
+    display: none !important;
+}
+
+body.detail-v2-body .v2-tab-btn:hover:not(.active) {
+    background: var(--pd-cream) !important;
+    color: var(--pd-ink) !important;
+}
+
+body.detail-v2-body .v2-tab-btn.active {
+    background: var(--pd-glaze) !important;
+    border-color: var(--pd-glaze) !important;
+    color: var(--pd-cream) !important;
+}
+
+/* Care Guide Cards */
+body.detail-v2-body .v2-care-card {
+    background: var(--pd-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.1) !important;
+    border-radius: 22px !important;
+    padding: 24px !important;
+}
+
+body.detail-v2-body .v2-care-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--pd-glaze) !important;
+    color: var(--pd-sand) !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+}
+
+body.detail-v2-body .v2-care-card h4 {
+    font-family: var(--pd-tight) !important;
+    font-weight: 700 !important;
+    color: var(--pd-glaze) !important;
+}
+
+/* ---------- Related & Recently Viewed Sections ---------- */
+body.detail-v2-body .v2-recommend-section {
+    background: var(--pd-white) !important;
+    border-top: 1px solid var(--pd-line) !important;
+    padding: clamp(44px, 5vw, 72px) 0 !important;
+}
+
+body.detail-v2-body .v2-section-heading {
+    text-align: center !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    margin-bottom: 32px !important;
+}
+
+body.detail-v2-body .v2-subheading {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: var(--pd-mono) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.2em !important;
+    text-transform: uppercase !important;
+    color: var(--pd-terracotta) !important;
+    margin-bottom: 10px !important;
+}
+
+body.detail-v2-body .v2-section-heading h2 {
+    font-family: var(--pd-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(28px, 3.2vw, 44px) !important;
+    line-height: 1.12 !important;
+    letter-spacing: 0.01em !important;
+    text-transform: uppercase !important;
+    color: var(--pd-glaze) !important;
+    margin: 0 !important;
+    padding: 2px 0 4px !important;
+    text-align: center !important;
+}
+
+body.detail-v2-body .v2-section-heading h2::after {
+    display: none !important;
+}
+
+/* ---------- Sticky Bottom Bar (Frosted Glass White) ---------- */
+body.detail-v2-body .v2-sticky-bar {
+    background: rgba(255, 255, 255, 0.92) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    border-top: 1px solid var(--pd-line) !important;
+    box-shadow: 0 -12px 32px -12px rgba(28, 18, 12, 0.14) !important;
+}
+
+body.detail-v2-body .v2-sticky-name {
+    font-family: var(--pd-tight) !important;
+    color: var(--pd-glaze) !important;
+}
+
+body.detail-v2-body .v2-sticky-price {
+    font-family: var(--pd-tight) !important;
+    color: var(--pd-clay) !important;
+}

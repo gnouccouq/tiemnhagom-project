@@ -5,7 +5,7 @@
 
 class NoelThemeEngine {
     constructor() {
-        this.isActive = true;
+        this.isActive = false;
         this.canvas = null;
         this.ctx = null;
         this.animationId = null;
@@ -34,8 +34,9 @@ class NoelThemeEngine {
         // 3. Khởi tạo Canvas Snow Engine
         this.setupSnowEngine();
 
-        // 4. Kích hoạt trạng thái Noel trên body và bắt đầu rơi tuyết
-        this.applyState(true);
+        // 4. Chỉ kích hoạt ngay nếu lần gần nhất Firestore bật Noel (tránh nháy giao diện Noel khi đã tắt)
+        const cachedActive = localStorage.getItem('tng_holiday_active') === '1';
+        this.applyState(cachedActive);
 
         // 5. Đăng ký các sự kiện resize và visibilitychange
         this.bindEvents();
@@ -605,6 +606,9 @@ class NoelThemeEngine {
             window.noelHolidaySettings = hs;
 
             if (hs.active !== undefined) {
+                try {
+                    localStorage.setItem('tng_holiday_active', hs.active ? '1' : '0');
+                } catch (_) {}
                 this.applyState(hs.active);
             }
             if (hs.snowDensity) {
@@ -612,7 +616,7 @@ class NoelThemeEngine {
                 this.setupSnowEngine();
                 if (this.isActive) this.startSnow();
             }
-            if (hs.showLights === false) {
+            if (hs.active === false || hs.showLights === false) {
                 const lights = document.querySelector('.noel-fairy-lights');
                 if (lights) lights.style.display = 'none';
                 const hat = document.querySelector('.noel-santa-hat');

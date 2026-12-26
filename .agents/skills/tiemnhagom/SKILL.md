@@ -77,7 +77,12 @@ Mọi Agent/AI khi làm việc trên bất kỳ máy tính hoặc thiết bị n
   * Dạng viên thuốc nhỏ gọn: `height: 38px - 44px`, `borderRadius: 19px - 22px`.
   * Nền trắng hoặc trong suốt viền mảnh `1px - 1.2px` tinh tế.
 * **Độ nảy & Phản hồi khi chạm (Micro-interactions):**
-  * Mọi nút bấm phải có phản hồi mượt: `activeOpacity={0.8 - 0.88}` hoặc sử dụng `ScalePressable`.
+  * Mọi nút bấm trên App phải có phản hồi mượt: `activeOpacity={0.8 - 0.88}` hoặc sử dụng `ScalePressable`.
+* **Hiệu ứng di chuột Magnetic Spring BẮT BUỘC cho toàn bộ Button trên Website (Chuẩn Scaleup):**
+  * **Mọi button & nút CTA trên toàn bộ Website** (Header, Footer, Social, Floating Widgets, Đăng nhập, Sản phẩm, Giỏ hàng, Thanh toán, Trang giới thiệu, Trang tải App...) bắt buộc có **hiệu ứng di chuột Magnetic Spring** đồng nhất giống các nút trên Header:
+    * Khi di chuột vào (`pointermove`, chỉ kích hoạt với `pointer: fine` và không `prefers-reduced-motion`): Nút hút nhẹ theo con trỏ chuột bằng `translate3d(dx, dy, 0)` với `transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)` (biên độ nhẹ `0.12–0.14` cho nút rộng toàn chiều ngang và `0.22–0.30` cho nút tròn/pill gọn).
+    * Khi rời chuột (`pointerleave` / `pointerout`): Nút bật đàn hồi mượt về vị trí gốc với `transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1)`.
+    * Đã được tích hợp tự động toàn trang qua bộ lắng nghe global trong `js/utils.js` (`window.__tngMagneticInit`); các nút có thể thêm class `.no-magnetic` nếu cần tắt riêng (ví dụ nút icon mắt ẩn/hiện mật khẩu bên trong ô input).
 
 ---
 
@@ -369,3 +374,30 @@ Giao diện Dark Mode phải được thiết kế rõ ràng, tương phản t�
   * Gỡ `badge: 'Mới nhất'` ở phiên bản cũ ngay bên dưới và gắn `badge: 'Mới nhất'` cho bản ghi mới nhất.
   * Quy ước mã `otaVersion`: định dạng `YYYYMMDD.XX` (ví dụ `20261207.01`, tăng `.02`, `.03` nếu có nhiều bản OTA trong cùng một ngày), kèm `releaseDate: 'DD/MM/YYYY'` đúng ngày hiện tại.
   * Tóm tắt ngắn gọn, rõ ràng bằng tiếng Việt thân thiện với người dùng (không dùng thuật ngữ kỹ thuật quá khô khan) tất cả tính năng mới, cải tiến UI/UX và bản vá lỗi có trong đợt cập nhật đó.
+
+
+---
+
+## 21. Quy chuẩn Thiết kế Web Landing & Showcase — Phong Cách 2 Màu Men Gốm Editorial
+Áp dụng cho các trang Landing / Showcase / Giới thiệu (chuẩn tham chiếu: `download.html` và `designs/demo-2color-web.html`) khi người dùng yêu cầu thiết kế web theo phong cách **Men Gốm 2 màu**:
+
+* **Kỷ luật 2 màu tuyệt đối (Không thêm màu thứ 3):**
+  * **Màu nền sáng (Kem Gốm Ấm):** `#FAF4EB` (`--mg-cream`).
+  * **Màu chữ / nền nhấn tối (Nâu Đất Nung Sâu):** `#633F28` (`--mg-brown`).
+  * Các section kế tiếp nhau **đảo ngược 2 màu xen kẽ** (`#FAF4EB` nền / `#633F28` chữ ↔ `#633F28` nền / `#FAF4EB` chữ) để tạo nhịp điệu thị giác sang trọng mà không cần thêm màu thứ 3.
+  * Thẻ nổi bật / VIP (như `Gốm Độc Bản`) dùng chính cơ chế đảo màu (`background: #633F28; color: #FAF4EB`) trên nền sáng `#FAF4EB`.
+  * Viền & đường kẻ dùng chính độ mờ của 2 màu chủ đạo (`rgba(99, 63, 40, 0.18–0.36)` trên nền sáng; `rgba(250, 244, 235, 0.16–0.32)` trên nền tối).
+* **Quy chuẩn Typography Tiêu đề Editorial Tiếng Việt (`Be Vietnam Pro`):**
+  * Font chính & tiêu đề: `'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif` (nạp đủ weights `400;500;600;700;800;900`).
+  * **Tiêu đề Display lớn** (`.os-hero-title`, `.os-h2`, `.story-text-slide h2`, `.os-final h2`, `.os-modal-title`):
+    * `font-weight: 900`, `text-transform: uppercase`, `letter-spacing: -0.025em`.
+    * **Bắt buộc `line-height: 1.18`** (tuyệt đối không nén dưới `1.15`) để dấu tiếng Việt in hoa (`Ộ`, `Ố`, `Ẩ`, `Ợ`) không bao giờ dính hoặc chạm hàng chữ bên dưới.
+  * **Tiêu đề thẻ Card / Bước cài đặt** (`.os-highlight-copy h3`, `.os-bento-top h3`, `.tier-top h3`, `.install-step h4`):
+    * `font-weight: 800`, `line-height: 1.26–1.28`, cỡ chữ vừa vặn (`clamp(1.3rem, 1.9vw, 1.78rem)` cho thẻ có footer cố định) để tuyệt đối không đè lên đoạn mô tả bên dưới.
+* **Nút bấm & Ảnh minh họa:**
+  * **Chuẩn nút bấm toàn Web Storefront** (đã đồng bộ trong `css/style.css`, bảo vệ riêng `body.admin-dashboard-layout`):
+    * Nút chính (`.btn-dark`, `.btn-primary`, `.btn-place-order`, `.v2-btn-buy-now`, `.profile-save-btn`...): dạng viên thuốc `border-radius: 999px`, nền `#633F28`, chữ `#FAF4EB`, viền `1.5px solid #633F28`, `font-weight: 600`; hover nổi nhẹ `translateY(-2px)` và đảo sang trong suốt chữ `#633F28`.
+    * Nút phụ (`.btn-outline`, `.btn-minimal`, `.v2-btn-add-cart`...): nền trong suốt, viền `1.5px solid #633F28`, chữ `#633F28`; hover đảo sang nền `#633F28` chữ `#FAF4EB`.
+    * Nút trạng thái *Sắp ra mắt* dùng viền nét đứt (`1.5px dashed rgba(99, 63, 40, 0.35)`).
+  * Ảnh focal trên Hero / Showcase có thể phủ lớp duotone 2 màu (`grayscale(100%)` + `mix-blend-mode: color` theo `--mg-brown`) và hiện màu men thật khi di chuột vào để bảo toàn kỷ luật 2 màu.
+  * Modal chi tiết trên trang phải luôn có quy tắc `.os-modal-backdrop:not(.open) { display: none; visibility: hidden; opacity: 0; pointer-events: none; }` để tránh lộ khung mờ khi chưa mở.

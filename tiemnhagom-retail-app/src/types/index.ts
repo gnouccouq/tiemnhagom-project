@@ -46,8 +46,10 @@ export interface Order {
   status: OrderStatus;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
-  source?: 'online' | 'pos' | 'app';
-  orderSource?: 'online' | 'pos' | 'app' | string;
+  source?: 'online' | 'pos' | 'app' | 'social';
+  orderSource?: 'online' | 'pos' | 'app' | 'social' | string;
+  channel?: string;
+  inStore?: boolean;
   cashierId?: string;
   staffId?: string;
   staffName?: string;

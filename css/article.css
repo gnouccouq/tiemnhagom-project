@@ -170,10 +170,10 @@
     display: inline-block;
     padding: 3px 10px;
     border-radius: 999px;
-    background: #18181b;
-    color: #ffffff;
+    background: #633F28;
+    color: #FAF4EB;
     font-size: 0.7rem;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0.08em;
     margin-bottom: 12px;
 }
@@ -204,34 +204,36 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 11px 16px;
-    border-radius: 8px;
+    padding: 11px 18px;
+    border-radius: 999px;
     font-size: 0.88rem;
-    font-weight: 600;
+    font-weight: 700;
     text-decoration: none;
     transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
 .article-cta-btn.is-primary {
-    background: #18181b;
-    color: #ffffff;
-    border: 1px solid #18181b;
+    background: #633F28;
+    color: #FAF4EB;
+    border: 1.5px solid #633F28;
 }
 
 .article-cta-btn.is-primary:hover {
-    background: #27272a;
+    background: #4A2D1B;
+    border-color: #4A2D1B;
     transform: translateY(-1px);
 }
 
 .article-cta-btn.is-outline {
-    background: #ffffff;
-    color: #18181b;
-    border: 1px solid #d4d4d8;
+    background: #FFFDF9;
+    color: #633F28;
+    border: 1.5px solid rgba(99, 63, 40, 0.3);
 }
 
 .article-cta-btn.is-outline:hover {
-    border-color: #18181b;
-    background: #f4f4f5;
+    border-color: #633F28;
+    background: #633F28;
+    color: #FAF4EB;
 }
 
 /* 4. Thẻ Chủ đề / Từ khóa (Tags) */

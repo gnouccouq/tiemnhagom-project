@@ -118,8 +118,10 @@ export const AnimatedBottomSheetModal: React.FC<AnimatedBottomSheetModalProps> =
           duration: 200,
           useNativeDriver: true,
         }),
-      ]).start(() => {
-        setIsRendered(false);
+      ]).start(({ finished }) => {
+        if (finished) {
+          setIsRendered(false);
+        }
       });
     }
   }, [visible]);

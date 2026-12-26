@@ -318,7 +318,7 @@ async function renderCart() {
                 </div>
                 <div class="summary-item-price">
                     <p>${new Intl.NumberFormat('vi-VN').format(subtotal)}đ</p>
-                    <button class="btn-remove-small" onclick="window.removeItem(${index})">Xóa</button>
+                    <button class="btn-remove-small" onclick="window.removeItem(${index})" title="Xóa sản phẩm" aria-label="Xóa sản phẩm"><i class="ti ti-trash"></i></button>
                 </div>
             </div>
         `;
@@ -389,12 +389,23 @@ async function renderCart() {
 
     priceBreakdownEl.innerHTML = `
         <div class="price-row"><span>Tạm tính (Gồm VAT)</span><span>${new Intl.NumberFormat('vi-VN').format(total)}đ</span></div>
-        <div class="price-row"><span>${shippingLabel}</span><span>${shippingFee > 0 ? `${new Intl.NumberFormat('vi-VN').format(shippingFee)}đ` : '<span style="color: #9C7156; font-weight: 600;">0đ (Miễn phí)</span>'}</span></div>
-        ${pkgInfo.option !== 'none' ? `<div class="price-row"><span>${pkgInfo.label}</span><span>${pkgInfo.fee > 0 ? `+${new Intl.NumberFormat('vi-VN').format(pkgInfo.fee)}đ` : '<span style="color: #9C7156; font-weight: 600;">0đ (Miễn phí)</span>'}</span></div>` : ''}
+        <div class="price-row"><span>${shippingLabel}</span><span>${shippingFee > 0 ? `${new Intl.NumberFormat('vi-VN').format(shippingFee)}đ` : '<span style="color: #633F28; font-weight: 700;">0đ (Miễn phí)</span>'}</span></div>
+        ${pkgInfo.option !== 'none' ? `<div class="price-row"><span>${pkgInfo.label}</span><span>${pkgInfo.fee > 0 ? `+${new Intl.NumberFormat('vi-VN').format(pkgInfo.fee)}đ` : '<span style="color: #633F28; font-weight: 700;">0đ (Miễn phí)</span>'}</span></div>` : ''}
         ${discountAmount > 0 ? `<div class="price-row discount"><span>Mã giảm giá</span><span>-${new Intl.NumberFormat('vi-VN').format(discountAmount)}đ</span></div>` : ''}
         ${membershipDiscountVal > 0 ? `<div class="price-row discount"><span>Ưu đãi hạng ${userTier.name}</span><span>-${new Intl.NumberFormat('vi-VN').format(membershipDiscountVal)}đ</span></div>` : ''}
         <div class="price-row total"><span>Tổng thanh toán</span><span>${new Intl.NumberFormat('vi-VN').format(finalTotal)}đ</span></div>
     `;
+
+    // Cập nhật số lượng sản phẩm trên tiêu đề & tổng tiền ngay trên nút Đặt hàng
+    const totalItemCount = cart.reduce((sum, i) => sum + (Number(i.quantity) || 1), 0);
+    const countBadgeEl = document.getElementById('cart-item-count-badge');
+    if (countBadgeEl) {
+        countBadgeEl.textContent = `(${totalItemCount} sản phẩm)`;
+    }
+    const placeOrderBtn = document.querySelector('.btn-place-order');
+    if (placeOrderBtn && !placeOrderBtn.disabled) {
+        placeOrderBtn.textContent = `Đặt hàng · ${new Intl.NumberFormat('vi-VN').format(finalTotal)}đ`;
+    }
 
     // Cập nhật giá hiển thị trên cụm chọn Gói quà / Túi giấy (nếu đã render)
     const bagFeeEl = document.getElementById('pkg-paper-bag-fee');
@@ -437,84 +448,73 @@ export function updateShippingMethodOptions() {
         newSelected = 'delivery';
     }
 
+    const svgTruck = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>`;
+    const svgBolt = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`;
+    const svgStore = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5"></path><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"></path><path d="M5 12v8h14v-8"></path><path d="M9 20v-6h6v6"></path></svg>`;
+
     if (isHCM) {
         group.innerHTML = `
-            <label class="shipping-method-option" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1.5px solid ${newSelected === 'delivery' ? '#c2410c' : '#e2e8f0'}; border-radius: 8px; margin-bottom: 8px; background: ${newSelected === 'delivery' ? '#fffaf5' : '#fff'}; cursor: pointer; transition: all 0.2s;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid ${newSelected === 'delivery' ? '#c2410c' : '#cbd5e1'}; background: ${newSelected === 'delivery' ? '#c2410c' : '#fff'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;">
-                        ${newSelected === 'delivery' ? '<span style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff;"></span>' : ''}
-                    </span>
-                    <div>
-                        <strong style="color: #1e293b; font-size: 0.92rem;"><i class="ti ti-truck-delivery"></i> Giao thông thường nội thành</strong>
-                        <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">Nhận hàng trong 1-2 ngày làm việc</div>
-                    </div>
-                </div>
-                <div style="font-weight: 700; color: #0284c7; white-space: nowrap; font-size: 0.95rem;">20.000đ</div>
-                <input type="radio" name="shipping-method" value="delivery" ${newSelected === 'delivery' ? 'checked' : ''} style="display: none;">
+            <label class="shipping-method-option cart-pay-card ${newSelected === 'delivery' ? 'is-selected' : ''}">
+                <input type="radio" name="shipping-method" value="delivery" ${newSelected === 'delivery' ? 'checked' : ''}>
+                <span class="cart-pay-radio"></span>
+                <span class="cart-pay-icon">${svgTruck}</span>
+                <span class="cart-pay-text">
+                    <strong>Giao thông thường nội thành</strong>
+                    <small>Nhận hàng trong 1-2 ngày làm việc</small>
+                </span>
+                <span class="cart-pay-price">20.000đ</span>
             </label>
 
-            <label class="shipping-method-option" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1.5px solid ${newSelected === 'express_2h' ? '#c2410c' : '#fed7aa'}; border-radius: 8px; margin-bottom: 8px; background: ${newSelected === 'express_2h' ? '#fff7ed' : '#fffaf5'}; cursor: pointer; transition: all 0.2s;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid ${newSelected === 'express_2h' ? '#c2410c' : '#cbd5e1'}; background: ${newSelected === 'express_2h' ? '#c2410c' : '#fff'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;">
-                        ${newSelected === 'express_2h' ? '<span style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff;"></span>' : ''}
-                    </span>
-                    <div>
-                        <strong style="color: #c2410c; font-size: 0.92rem;"><i class="ti ti-bolt-filled"></i> Giao nhanh 4 Giờ (Hỏa tốc)</strong>
-                        <div style="font-size: 0.78rem; color: #9a3412; margin-top: 2px;">Bán kính ≤ 6km từ 37 Nguyễn Duy: 30k · Hơn 6km: 40k (10h - 19h)</div>
-                    </div>
-                </div>
-                <div style="font-weight: 700; color: #c2410c; white-space: nowrap; font-size: 0.95rem;">${(() => {
+            <label class="shipping-method-option cart-pay-card ${newSelected === 'express_2h' ? 'is-selected' : ''}">
+                <input type="radio" name="shipping-method" value="express_2h" ${newSelected === 'express_2h' ? 'checked' : ''}>
+                <span class="cart-pay-radio"></span>
+                <span class="cart-pay-icon">${svgBolt}</span>
+                <span class="cart-pay-text">
+                    <strong>Giao nhanh 4 Giờ (Hỏa tốc)</strong>
+                    <small>Bán kính ≤ 6km từ 37 Nguyễn Duy: 30k · Hơn 6km: 40k (10h - 19h)</small>
+                </span>
+                <span class="cart-pay-price">${(() => {
                     const wEl = document.getElementById('cart-ward') || document.getElementById('ward');
                     const wName = wEl && wEl.selectedIndex >= 0 ? (wEl.options[wEl.selectedIndex]?.text || '') : '';
                     const aEl = document.getElementById('cart-address') || document.getElementById('address');
                     const fee = isWithinExpress6km(`${wName} ${aEl ? aEl.value : ''}`) ? 30000 : 40000;
                     return `${new Intl.NumberFormat('vi-VN').format(fee)}đ`;
-                })()}</div>
-                <input type="radio" name="shipping-method" value="express_2h" ${newSelected === 'express_2h' ? 'checked' : ''} style="display: none;">
+                })()}</span>
             </label>
 
-            <label class="shipping-method-option" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1.5px solid ${newSelected === 'pickup' ? '#c2410c' : '#e2e8f0'}; border-radius: 8px; background: ${newSelected === 'pickup' ? '#fffaf5' : '#fff'}; cursor: pointer; transition: all 0.2s;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid ${newSelected === 'pickup' ? '#c2410c' : '#cbd5e1'}; background: ${newSelected === 'pickup' ? '#c2410c' : '#fff'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;">
-                        ${newSelected === 'pickup' ? '<span style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff;"></span>' : ''}
-                    </span>
-                    <div>
-                        <strong style="color: #1e293b; font-size: 0.92rem;"><i class="ti ti-building-store"></i> Nhận tại cửa hàng</strong>
-                        <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">Số 37 Nguyễn Duy, P. Gia Định, TP.HCM</div>
-                    </div>
-                </div>
-                <div style="font-weight: 700; color: #16a34a; white-space: nowrap; font-size: 0.95rem;">0đ</div>
-                <input type="radio" name="shipping-method" value="pickup" ${newSelected === 'pickup' ? 'checked' : ''} style="display: none;">
+            <label class="shipping-method-option cart-pay-card ${newSelected === 'pickup' ? 'is-selected' : ''}">
+                <input type="radio" name="shipping-method" value="pickup" ${newSelected === 'pickup' ? 'checked' : ''}>
+                <span class="cart-pay-radio"></span>
+                <span class="cart-pay-icon">${svgStore}</span>
+                <span class="cart-pay-text">
+                    <strong>Nhận tại cửa hàng</strong>
+                    <small>Số 37 Nguyễn Duy, P. Gia Định, TP.HCM</small>
+                </span>
+                <span class="cart-pay-price">Miễn phí</span>
             </label>
         `;
     } else {
         group.innerHTML = `
-            <label class="shipping-method-option" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1.5px solid ${newSelected === 'delivery' ? '#c2410c' : '#e2e8f0'}; border-radius: 8px; margin-bottom: 8px; background: ${newSelected === 'delivery' ? '#fffaf5' : '#fff'}; cursor: pointer; transition: all 0.2s;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid ${newSelected === 'delivery' ? '#c2410c' : '#cbd5e1'}; background: ${newSelected === 'delivery' ? '#c2410c' : '#fff'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;">
-                        ${newSelected === 'delivery' ? '<span style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff;"></span>' : ''}
-                    </span>
-                    <div>
-                        <strong style="color: #1e293b; font-size: 0.92rem;"><i class="ti ti-truck-delivery"></i> Giao hàng tiêu chuẩn toàn quốc</strong>
-                        <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">Giao hàng tận nơi toàn quốc (3-5 ngày)</div>
-                    </div>
-                </div>
-                <div style="font-weight: 700; color: #0284c7; white-space: nowrap; font-size: 0.95rem;">40.000đ</div>
-                <input type="radio" name="shipping-method" value="delivery" ${newSelected === 'delivery' ? 'checked' : ''} style="display: none;">
+            <label class="shipping-method-option cart-pay-card ${newSelected === 'delivery' ? 'is-selected' : ''}">
+                <input type="radio" name="shipping-method" value="delivery" ${newSelected === 'delivery' ? 'checked' : ''}>
+                <span class="cart-pay-radio"></span>
+                <span class="cart-pay-icon">${svgTruck}</span>
+                <span class="cart-pay-text">
+                    <strong>Giao hàng tiêu chuẩn toàn quốc</strong>
+                    <small>Giao hàng tận nơi toàn quốc (3-5 ngày)</small>
+                </span>
+                <span class="cart-pay-price">40.000đ</span>
             </label>
 
-            <label class="shipping-method-option" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1.5px solid ${newSelected === 'pickup' ? '#c2410c' : '#e2e8f0'}; border-radius: 8px; background: ${newSelected === 'pickup' ? '#fffaf5' : '#fff'}; cursor: pointer; transition: all 0.2s;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid ${newSelected === 'pickup' ? '#c2410c' : '#cbd5e1'}; background: ${newSelected === 'pickup' ? '#c2410c' : '#fff'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box;">
-                        ${newSelected === 'pickup' ? '<span style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff;"></span>' : ''}
-                    </span>
-                    <div>
-                        <strong style="color: #1e293b; font-size: 0.92rem;"><i class="ti ti-building-store"></i> Nhận tại cửa hàng</strong>
-                        <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;">Số 37 Nguyễn Duy, P. Gia Định, TP.HCM</div>
-                    </div>
-                </div>
-                <div style="font-weight: 700; color: #16a34a; white-space: nowrap; font-size: 0.95rem;">0đ</div>
-                <input type="radio" name="shipping-method" value="pickup" ${newSelected === 'pickup' ? 'checked' : ''} style="display: none;">
+            <label class="shipping-method-option cart-pay-card ${newSelected === 'pickup' ? 'is-selected' : ''}">
+                <input type="radio" name="shipping-method" value="pickup" ${newSelected === 'pickup' ? 'checked' : ''}>
+                <span class="cart-pay-radio"></span>
+                <span class="cart-pay-icon">${svgStore}</span>
+                <span class="cart-pay-text">
+                    <strong>Nhận tại cửa hàng</strong>
+                    <small>Số 37 Nguyễn Duy, P. Gia Định, TP.HCM</small>
+                </span>
+                <span class="cart-pay-price">Miễn phí</span>
             </label>
         `;
     }
@@ -524,6 +524,29 @@ export function updateShippingMethodOptions() {
             updateShippingMethodOptions();
             renderCart();
         });
+    });
+
+    toggleShippingAddressVisibility(newSelected);
+}
+
+function toggleShippingAddressVisibility(method) {
+    const isPickup = method === 'pickup';
+    const addressFields = document.getElementById('shipping-address-fields');
+    const savedSelector = document.querySelector('.saved-addresses-selector');
+    const saveWrap = document.getElementById('save-address-wrap');
+
+    if (addressFields) addressFields.style.display = isPickup ? 'none' : '';
+    if (savedSelector) savedSelector.style.display = isPickup ? 'none' : '';
+    if (saveWrap) saveWrap.style.display = isPickup ? 'none' : '';
+
+    ['shipping-province', 'shipping-ward', 'shipping-address'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (isPickup) {
+            el.removeAttribute('required');
+        } else {
+            el.setAttribute('required', '');
+        }
     });
 }
 
@@ -622,50 +645,67 @@ async function renderCheckoutForm(container) {
                 <div class="form-group"><label>Email Address</label><input type="email" id="shipping-email" value="${userData.email}"></div>
             </div>
             <div class="form-group"><label>Phone Number *</label><input type="tel" id="shipping-phone" value="${userData.phone}" required></div>
-            <div class="form-group">
-                <label>Province / City | Tỉnh thành *</label>
-                <select id="shipping-province" required>
-                    <option value="">-- Chọn tỉnh thành --</option>
-                </select>
-            </div>
-            <div class="form-row">
+            <div id="shipping-address-fields">
                 <div class="form-group">
-                    <label>Ward | Phường / Xã *</label>
-                    <select id="shipping-ward" required disabled>
-                        <option value="">-- Chọn Phường/Xã --</option>
+                    <label>Province / City | Tỉnh thành *</label>
+                    <select id="shipping-province" required>
+                        <option value="">-- Chọn tỉnh thành --</option>
                     </select>
                 </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Ward | Phường / Xã *</label>
+                        <select id="shipping-ward" required disabled>
+                            <option value="">-- Chọn Phường/Xã --</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group"><label>Shipping Address | Địa chỉ nhận hàng *</label><input type="text" id="shipping-address" required></div>
             </div>
-            <div class="form-group"><label>Shipping Address | Địa chỉ nhận hàng *</label><input type="text" id="shipping-address" required></div>
             
-            <div id="cart-noel-giftwrap-box" style="margin-bottom: 14px; padding: 14px; border-radius: 14px; background: #FAF8F5; border: 1px solid #E8E1D8;">
-                <div style="font-weight: 700; font-size: 0.92rem; color: #2B2928; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+            <div id="cart-noel-giftwrap-box" style="margin-bottom: 16px;">
+                <div style="font-weight: 800; font-size: 0.92rem; color: #633F28; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
                     <i class="ti ti-gift"></i> Tùy chọn Đóng gói &amp; Gói quà
                 </div>
-                <div id="pkg-threshold-hint" style="font-size: 0.78rem; color: #6E665D; margin-bottom: 10px; line-height: 1.5;">
+                <div id="pkg-threshold-hint" style="font-size: 0.78rem; color: rgba(99, 63, 40, 0.74); margin-bottom: 10px; line-height: 1.5;">
                     Miễn phí gói hộp quà cao cấp + ruy băng &amp; thiệp cho đơn từ 120.000đ (hoặc hội viên Gốm Men / Gốm Độc Bản).
                 </div>
-                <div style="display: flex; flex-direction: column; gap: 8px;">
-                    <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #FFFFFF; border: 1px solid ${getSelectedPackagingOption() === 'none' ? '#111111' : '#E8E1D8'}; cursor: pointer; font-size: 0.85rem;">
-                        <span style="display:flex; align-items:center; gap:8px;">
-                            <input type="radio" name="cart-packaging-opt" value="none" ${getSelectedPackagingOption() === 'none' ? 'checked' : ''} onchange="window.setCartPackagingOption('none')">
-                            <span>Đóng gói chống sốc tiêu chuẩn</span>
+                <div class="cart-payment-cards">
+                    <label class="cart-pay-card ${getSelectedPackagingOption() === 'none' ? 'is-selected' : ''}">
+                        <input type="radio" name="cart-packaging-opt" value="none" ${getSelectedPackagingOption() === 'none' ? 'checked' : ''} onchange="window.setCartPackagingOption('none')">
+                        <span class="cart-pay-radio"></span>
+                        <span class="cart-pay-icon">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
                         </span>
-                        <strong style="color: #6E665D;">0đ</strong>
+                        <span class="cart-pay-text">
+                            <strong>Đóng gói chống sốc tiêu chuẩn</strong>
+                            <small>Bọc xốp bóng khí 5 lớp chuẩn gốm sứ</small>
+                        </span>
+                        <span class="cart-pay-price">0đ</span>
                     </label>
-                    <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #FFFFFF; border: 1px solid ${getSelectedPackagingOption() === 'paper_bag' ? '#111111' : '#E8E1D8'}; cursor: pointer; font-size: 0.85rem;">
-                        <span style="display:flex; align-items:center; gap:8px;">
-                            <input type="radio" name="cart-packaging-opt" value="paper_bag" ${getSelectedPackagingOption() === 'paper_bag' ? 'checked' : ''} onchange="window.setCartPackagingOption('paper_bag')">
-                            <span>Thêm túi giấy Tiệm Nhà Gốm</span>
+                    <label class="cart-pay-card ${getSelectedPackagingOption() === 'paper_bag' ? 'is-selected' : ''}">
+                        <input type="radio" name="cart-packaging-opt" value="paper_bag" ${getSelectedPackagingOption() === 'paper_bag' ? 'checked' : ''} onchange="window.setCartPackagingOption('paper_bag')">
+                        <span class="cart-pay-radio"></span>
+                        <span class="cart-pay-icon">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
                         </span>
-                        <strong id="pkg-paper-bag-fee" style="color: #2B2928;">${(window.__tngLastPkgInfo?.paperBagFee || 0) > 0 ? `+${new Intl.NumberFormat('vi-VN').format(window.__tngLastPkgInfo.paperBagFee)}đ` : 'Miễn phí'}</strong>
+                        <span class="cart-pay-text">
+                            <strong>Thêm túi giấy Tiệm Nhà Gốm</strong>
+                            <small>Túi giấy Kraft in logo Tiệm lịch sự</small>
+                        </span>
+                        <span id="pkg-paper-bag-fee" class="cart-pay-price">${(window.__tngLastPkgInfo?.paperBagFee || 0) > 0 ? `+${new Intl.NumberFormat('vi-VN').format(window.__tngLastPkgInfo.paperBagFee)}đ` : 'Miễn phí'}</span>
                     </label>
-                    <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #FFFFFF; border: 1px solid ${getSelectedPackagingOption() === 'gift_box' ? '#111111' : '#E8E1D8'}; cursor: pointer; font-size: 0.85rem;">
-                        <span style="display:flex; align-items:center; gap:8px;">
-                            <input type="radio" name="cart-packaging-opt" value="gift_box" ${getSelectedPackagingOption() === 'gift_box' ? 'checked' : ''} onchange="window.setCartPackagingOption('gift_box')">
-                            <span>Gói hộp quà cao cấp + giấy xịn, ruy băng &amp; thiệp</span>
+                    <label class="cart-pay-card ${getSelectedPackagingOption() === 'gift_box' ? 'is-selected' : ''}">
+                        <input type="radio" name="cart-packaging-opt" value="gift_box" ${getSelectedPackagingOption() === 'gift_box' ? 'checked' : ''} onchange="window.setCartPackagingOption('gift_box')">
+                        <span class="cart-pay-radio"></span>
+                        <span class="cart-pay-icon">
+                            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>
                         </span>
-                        <strong id="pkg-gift-box-fee" style="color: #2B2928;">${(window.__tngLastPkgInfo?.giftBoxFee || 0) > 0 ? `+${new Intl.NumberFormat('vi-VN').format(window.__tngLastPkgInfo.giftBoxFee)}đ` : 'Miễn phí'}</strong>
+                        <span class="cart-pay-text">
+                            <strong>Gói hộp quà cao cấp + giấy xịn, ruy băng &amp; thiệp</strong>
+                            <small>Kèm thiệp viết tay theo lời chúc của bạn</small>
+                        </span>
+                        <span id="pkg-gift-box-fee" class="cart-pay-price">${(window.__tngLastPkgInfo?.giftBoxFee || 0) > 0 ? `+${new Intl.NumberFormat('vi-VN').format(window.__tngLastPkgInfo.giftBoxFee)}đ` : 'Miễn phí'}</span>
                     </label>
                 </div>
             </div>
@@ -685,61 +725,57 @@ async function renderCheckoutForm(container) {
                 </div>
             </div>
             ${auth.currentUser ? `
-            <div class="form-group" style="margin-top: 15px;">
-                <label class="checkbox-container">Lưu địa chỉ này vào sổ địa chỉ để dùng lần sau
+            <div class="form-group" id="save-address-wrap" style="margin-top: 16px;">
+                <label for="save-address-checkbox" style="display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.88rem; font-weight: 600; color: #633F28; margin: 0;">
                     <input type="checkbox" id="save-address-checkbox">
-                    <span class="checkmark"></span>
+                    <span>Lưu địa chỉ này vào sổ địa chỉ để dùng lần sau</span>
                 </label>
             </div>` : ''}
         </div>
+    `;
 
+    const paymentSectionHtml = `
         <div class="checkout-section">
-            <h3 class="checkout-title">Payment method | Thanh toán</h3>
-            <div class="radio-group">
-                <label class="radio-container">Cash on Delivery ( COD )
+            <h3 class="checkout-title">Phương thức thanh toán</h3>
+            <div class="cart-payment-cards">
+                <label class="cart-pay-card is-selected">
                     <input type="radio" name="payment-method" value="COD" checked>
-                    <span class="radio-checkmark"></span>
+                    <span class="cart-pay-radio"></span>
+                    <span class="cart-pay-icon"><i class="ti ti-cash"></i></span>
+                    <span class="cart-pay-text">
+                        <strong>Thanh toán khi nhận hàng (COD)</strong>
+                        <small>Kiểm tra hàng trước khi thanh toán</small>
+                    </span>
                 </label>
-                <label class="radio-container">Bank transfer | Chuyển khoản
+                <label class="cart-pay-card">
                     <input type="radio" name="payment-method" value="bank_transfer">
-                    <span class="radio-checkmark"></span>
-                </label>
-                <!-- Tạm thời ẩn thanh toán VNPay -->
-                <label class="radio-container" style="display: none;">Thanh toán qua VNPay
-                    <input type="radio" name="payment-method" value="vnpay">
-                    <span class="radio-checkmark"></span>
-                </label>
-            </div>
-            <div id="bank-transfer-info" class="bank-transfer-card" style="display: none;">
-                <div class="bank-card-header">
-                    <span class="bank-badge">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                        Vietcombank (VCB)
+                    <span class="cart-pay-radio"></span>
+                    <span class="cart-pay-icon">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                            <path d="M14 14h3v3h-3z"></path>
+                            <path d="M17 17h4v4h-4z"></path>
+                            <path d="M21 14v.01"></path>
+                            <path d="M14 21v.01"></path>
+                        </svg>
                     </span>
-                    <span style="font-size: 0.78rem; color: #888; font-weight: 500;">Chuyển nhanh Napas 24/7</span>
-                </div>
-                <div class="bank-row">
-                    <span class="bank-row-label">Số tài khoản:</span>
-                    <span class="bank-row-val">
-                        <strong style="font-family: monospace; font-size: 1.05rem; letter-spacing: 0.5px; color: #000;">1059447798</strong>
-                        <button type="button" class="bank-copy-btn" onclick="window.copyBankAcc('1059447798', this)">Sao chép</button>
+                    <span class="cart-pay-text">
+                        <strong>Chuyển khoản ngân hàng (VietQR)</strong>
+                        <small>Quét mã tự động xác nhận 24/7</small>
                     </span>
-                </div>
-                <div class="bank-row">
-                    <span class="bank-row-label">Chủ tài khoản:</span>
-                    <span class="bank-row-val" style="font-size: 0.82rem;">HO KINH DOANH TIEM NHA GOM</span>
-                </div>
-                <div class="bank-row">
-                    <span class="bank-row-label">Chi nhánh:</span>
-                    <span class="bank-row-val" style="font-size: 0.8rem; color: #666;">VCB Tân Bình - PGD ETOWN</span>
-                </div>
-                <div class="bank-transfer-hint">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0; margin-top: 1px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                    <span>Khi nhấn "Đặt hàng", bạn sẽ được chuyển sang <strong>Cổng thanh toán ApiPay</strong> với mã VietQR tự động điền sẵn số tiền và mã đơn hàng. Đơn hàng sẽ tự động xác nhận ngay khi chuyển khoản thành công.</span>
-                </div>
+                </label>
             </div>
         </div>
     `;
+
+    const paymentTarget = document.getElementById('payment-method-container');
+    if (paymentTarget) {
+        paymentTarget.innerHTML = paymentSectionHtml;
+    } else {
+        container.insertAdjacentHTML('beforeend', paymentSectionHtml);
+    }
 
     // Render danh sách phương thức giao hàng ban đầu
     updateShippingMethodOptions();
@@ -761,11 +797,21 @@ async function renderCheckoutForm(container) {
 
         window.tsProvince = new TomSelect('#shipping-province', {
             create: false,
-            sortField: { field: "text", direction: "asc" }
+            sortField: { field: "text", direction: "asc" },
+            onItemAdd() {
+                this.setTextboxValue('');
+                this.close();
+                this.blur();
+            }
         });
         window.tsWard = new TomSelect('#shipping-ward', {
             create: false,
-            sortField: { field: "text", direction: "asc" }
+            sortField: { field: "text", direction: "asc" },
+            onItemAdd() {
+                this.setTextboxValue('');
+                this.close();
+                this.blur();
+            }
         });
 
         window.tsProvince.on('change', async (provinceId) => {
@@ -822,11 +868,12 @@ async function renderCheckoutForm(container) {
         renderCart(); // Cập nhật phí ship
     });
 
-    // Lắng nghe thay đổi phương thức thanh toán để hiện thông báo bank transfer
-    container.querySelectorAll('input[name="payment-method"]').forEach(radio => {
+    // Lắng nghe thay đổi phương thức thanh toán để cập nhật trạng thái thẻ trong cụm thanh toán
+    document.querySelectorAll('input[name="payment-method"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
-            const infoBox = document.getElementById('bank-transfer-info');
-            if (infoBox) infoBox.style.display = e.target.value === 'bank_transfer' ? 'block' : 'none';
+            const group = e.target.closest('.cart-payment-cards');
+            group?.querySelectorAll('.cart-pay-card').forEach(card => card.classList.remove('is-selected'));
+            e.target.closest('.cart-pay-card')?.classList.add('is-selected');
         });
     });
 }
@@ -896,16 +943,16 @@ async function fetchAvailableCoupons() {
             const isActive = appliedCoupon && appliedCoupon.code === c.id;
 
             return `
-                <div class="coupon-card ${isActive ? 'active' : ''}" onclick="window.selectCoupon('${c.id}')" style="display: flex; justify-content: space-between; align-items: center; padding: 10px; border-radius: 8px; border: 1px solid ${isActive ? 'var(--primary-color, #2c3e50)' : '#e0e0e0'}; background: ${isActive ? '#f4f6f8' : '#fff'}; cursor: pointer; transition: all 0.2s; text-align: left; margin-bottom: 5px;" onmouseover="this.style.borderColor='var(--primary-color, #2c3e50)';" onmouseout="this.style.borderColor='${isActive ? 'var(--primary-color, #2c3e50)' : '#e0e0e0'}';">
-                    <div class="coupon-info" style="flex: 1; padding-right: 10px;">
-                        <h5 style="margin: 0 0 4px 0; font-size: 0.85rem; font-weight: 600; color: #333;">${c.name || 'Mã giảm giá'}</h5>
-                        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
-                            <code style="font-family: monospace; font-size: 0.8rem; font-weight: 700; color: #2c3e50; background: #eef2f5; padding: 1px 5px; border-radius: 4px; border: 1px dashed #ced4da;">${c.id}</code>
+                <div class="coupon-card ${isActive ? 'active' : ''}" onclick="window.selectCoupon('${c.id}')" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid ${isActive ? '#633F28' : 'rgba(99, 63, 40, 0.18)'}; background: ${isActive ? '#F3E9DC' : '#FFFDF9'}; cursor: pointer; transition: all 0.2s; text-align: left; margin-bottom: 6px;" onmouseover="this.style.borderColor='#633F28';" onmouseout="this.style.borderColor='${isActive ? '#633F28' : 'rgba(99, 63, 40, 0.18)'}';">
+                    <div class="coupon-info" style="flex: 1; min-width: 0;">
+                        <h5 style="margin: 0 0 5px 0; font-size: 0.86rem; font-weight: 700; color: #633F28; line-height: 1.35;">${c.name || 'Mã giảm giá'}</h5>
+                        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+                            <code style="font-family: 'Be Vietnam Pro', monospace; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; color: #633F28; background: #FAF4EB; padding: 2px 8px; border-radius: 999px; border: 1px dashed rgba(99, 63, 40, 0.35);">${c.id}</code>
                         </div>
-                        <p style="font-size: 0.75rem; color: #666; margin: 3px 0 2px 0;">${summaryText}</p>
-                        ${c.expiryDate ? `<p style="color: #e74c3c; font-size: 0.65rem; margin: 0;">HSD: ${new Date(c.expiryDate).toLocaleDateString('vi-VN')}</p>` : '<p style="color: #27ae60; font-size: 0.65rem; margin: 0;">Không giới hạn HSD</p>'}
+                        <p style="font-size: 0.76rem; color: rgba(99, 63, 40, 0.76); margin: 3px 0 3px 0; line-height: 1.4;">${summaryText}</p>
+                        ${c.expiryDate ? `<p style="color: rgba(99, 63, 40, 0.62); font-size: 0.7rem; font-weight: 600; margin: 0;">HSD: ${new Date(c.expiryDate).toLocaleDateString('vi-VN')}</p>` : '<p style="color: rgba(99, 63, 40, 0.68); font-size: 0.7rem; font-weight: 600; margin: 0;">Không giới hạn HSD</p>'}
                     </div>
-                    <div class="btn-use-coupon" style="white-space: nowrap; font-size: 0.75rem; font-weight: 600; color: ${isActive ? '#fff' : '#2c3e50'}; background: ${isActive ? 'var(--primary-color, #2c3e50)' : '#f0f2f5'}; border: 1px solid ${isActive ? 'var(--primary-color, #2c3e50)' : '#e0e0e0'}; padding: 5px 12px; border-radius: 999px; transition: all 0.2s;">
+                    <div class="btn-use-coupon" style="white-space: nowrap; font-size: 0.76rem; font-weight: 700; color: ${isActive ? '#FAF4EB' : '#633F28'}; background: ${isActive ? '#633F28' : '#FAF4EB'}; border: 1.5px solid #633F28; padding: 6px 14px; border-radius: 999px; transition: all 0.2s; flex-shrink: 0;">
                         ${isActive ? 'Đang dùng' : 'Dùng ngay'}
                     </div>
                 </div>
@@ -1555,8 +1602,14 @@ window.placeOrder = async () => {
 
     const shippingMethod = document.querySelector('input[name="shipping-method"]:checked')?.value;
     const paymentMethod = document.querySelector('input[name="payment-method"]:checked')?.value;
+    const isPickup = shippingMethod === 'pickup';
 
-    if (!name || !formattedPhone || !address || !provinceId || !wardId) { // Kiểm tra SĐT đã chuẩn hóa
+    if (isPickup) {
+        if (!name || !formattedPhone) {
+            showToast("Vui lòng nhập họ tên và số điện thoại người nhận", "error");
+            return;
+        }
+    } else if (!name || !formattedPhone || !address || !provinceId || !wardId) { // Kiểm tra SĐT đã chuẩn hóa
         showToast("Vui lòng nhập đầy đủ thông tin giao hàng", "error");
         return;
     }
@@ -1644,11 +1697,13 @@ window.placeOrder = async () => {
             fullName: name,
             phone: formattedPhone, // Lưu SĐT đã chuẩn hóa
             email: email, // Added email to shipping address
-            provinceId: provinceId, // Store ID
-            province: provinceName, // Store Name
-            wardId: wardId, // Store ID
-            ward: wardName, // Store Name
-            address: `${address}, ${wardName}, ${provinceName}` // Full address string
+            provinceId: isPickup ? 'pickup' : provinceId, // Store ID
+            province: isPickup ? 'TP.HCM' : provinceName, // Store Name
+            wardId: isPickup ? 'pickup' : wardId, // Store ID
+            ward: isPickup ? 'P. Gia Định' : wardName, // Store Name
+            address: isPickup
+                ? 'Nhận tại cửa hàng - Số 37 Nguyễn Duy, P. Gia Định, TP.HCM'
+                : `${address}, ${wardName}, ${provinceName}` // Full address string
         },
         shippingMethod: shippingMethod,
         paymentMethod: paymentMethod || "COD",
@@ -2033,7 +2088,7 @@ window.placeOrder = async () => {
             }
 
             // 1.5 Lưu địa chỉ vào sổ địa chỉ nếu khách chọn "Lưu địa chỉ"
-            if (auth.currentUser && saveAddressChecked) {
+            if (auth.currentUser && saveAddressChecked && !isPickup) {
                 const userRef = doc(db, "users", auth.currentUser.uid);
                 const userSnap = await getDoc(userRef);
                 const currentAddresses = userSnap.exists() ? (userSnap.data().addresses || []) : [];

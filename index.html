@@ -38,12 +38,16 @@
         gtag('config', 'G-4FNKRZ13JC');
     </script>
 
-    <link rel="stylesheet" href="css/style.css?v=57">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css?v=58">
     <link rel="stylesheet" href="css/home-blog.css?v=3">
+    <link rel="stylesheet" href="css/home-editorial.css?v=14">
     <link rel="icon" type="image/png" href="Asset/icons/favicon.png">
     <link rel="apple-touch-icon" href="Asset/icons/favicon.png">
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#2c3e50">
+    <meta name="theme-color" content="#633F28">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
@@ -127,8 +131,8 @@
           {
             "@type": "OpeningHoursSpecification",
             "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-            "opens": "09:00",
-            "closes": "21:30"
+            "opens": "10:30",
+            "closes": "21:00"
           }
         ]
       }
@@ -159,6 +163,8 @@
         document.head.appendChild(specScript);
       }
     </script>
+
+    <!-- Editorial Homepage styles moved cleanly to css/home-editorial.css -->
 </head>
 
 <body class="home-page">
@@ -189,11 +195,26 @@
             <div class="carousel-dots" id="hero-carousel-dots"></div>
         </section>
 
+        <!-- Editorial Ceramic Marquee -->
+        <div class="tng-home-marquee" aria-hidden="true">
+            <div class="tng-home-marquee__track">
+                <span class="tng-home-marquee__item">Gốm Thủ Công Tuyển Chọn</span>
+                <span class="tng-home-marquee__item">430+ Tác Phẩm Độc Bản</span>
+                <span class="tng-home-marquee__item">Gốm-Membership Chiết Khấu Đến 5%</span>
+                <span class="tng-home-marquee__item">Giao Nhanh 4H Chống Sốc TP.HCM</span>
+                <span class="tng-home-marquee__item">Hoa Nhà Gốm &amp; Decor Sự Kiện</span>
+                <span class="tng-home-marquee__item">Gốm Thủ Công Tuyển Chọn</span>
+                <span class="tng-home-marquee__item">430+ Tác Phẩm Độc Bản</span>
+                <span class="tng-home-marquee__item">Gốm-Membership Chiết Khấu Đến 5%</span>
+                <span class="tng-home-marquee__item">Giao Nhanh 4H Chống Sốc TP.HCM</span>
+                <span class="tng-home-marquee__item">Hoa Nhà Gốm &amp; Decor Sự Kiện</span>
+            </div>
+        </div>
 
         <section class="home-categories-section reveal-on-scroll" id="home-categories-section">
             <div class="section-header tng-home-sec-header">
                 <div class="tng-sec-head-left">
-                    <span class="tng-sec-tag">DANH MỤC</span>
+                    <span class="tng-sec-tag">01 · DANH MỤC</span>
                     <h2 class="tng-sec-title">Danh mục sản phẩm</h2>
                     <p class="section-subtitle">Chọn dòng sản phẩm gốm sứ thủ công bạn đang tìm kiếm</p>
                 </div>
@@ -212,7 +233,7 @@
         <section class="collections-section reveal-on-scroll">
             <div class="section-header tng-home-sec-header">
                 <div class="tng-sec-head-left">
-                    <span class="tng-sec-tag">BỘ SƯU TẬP</span>
+                    <span class="tng-sec-tag">02 · BỘ SƯU TẬP</span>
                     <h2 class="tng-sec-title">Bộ sưu tập tâm đắc</h2>
                     <p class="section-subtitle">Khám phá các dòng gốm được Tiệm tuyển chọn theo chủ đề</p>
                 </div>
@@ -407,6 +428,7 @@
 
         <section class="flower-intro-section">
             <div class="flower-intro-content">
+                <span class="tng-ed-eyebrow">DỊCH VỤ ĐỘC BẢN · HOA &amp; GỐM</span>
                 <h2>Hoa Nhà Gốm</h2>
                 <p>Không chỉ có gốm, Tiệm mang đến những thiết kế hoa tươi tinh tế, giúp tô điểm thêm vẻ đẹp cho không
                     gian sống và những dịp đặc biệt của bạn.</p>
@@ -415,7 +437,7 @@
                     <span>Bó hoa tặng</span>
                     <span>Giỏ hoa thiết kế</span>
                 </div>
-                <a href="hoa-nha-gom/" class="btn-dark">Khám phá dịch vụ hoa</a>
+                <a href="hoa-nha-gom/" class="btn-dark">Khám phá dịch vụ hoa &#8599;</a>
             </div>
             <div class="flower-intro-image">
                 <img src="Asset/images/484397934_1826427484824769_5324677749728797257_n_11zon.webp" alt="Hoa Nhà Gốm"
@@ -429,6 +451,7 @@
                     alt="Trang trí Sự kiện" loading="lazy">
             </div>
             <div class="event-intro-content">
+                <span class="tng-ed-eyebrow">SETUP KHÔNG GIAN · NGHỆ THUẬT</span>
                 <h2>Trang trí Sự kiện</h2>
                 <p>Tiệm nhận thiết kế và setup không gian cho các buổi tiệc thân mật, workshop hay góc check-in nghệ
                     thuật, kết hợp tinh tế giữa hoa tươi và đồ gốm thủ công.</p>
@@ -437,11 +460,11 @@
                     <span>Workshop decor</span>
                     <span>Góc check-in</span>
                 </div>
-                <a href="trang-tri-su-kien/" class="btn-dark">Xem dịch vụ trang trí</a>
+                <a href="trang-tri-su-kien/" class="btn-dark">Xem dịch vụ trang trí &#8599;</a>
             </div>
         </section>
 
-        <section class="lookbook-intro-section reveal-on-scroll" style="background: #fbf7f4; padding: 60px 5%; margin: 2rem 0;">
+        <section class="lookbook-intro-section reveal-on-scroll" style="padding: 60px 5%; margin: 0;">
             <div class="section-header tng-home-sec-header theme-warm">
                 <div class="tng-sec-head-left">
                     <span class="tng-sec-watermark" aria-hidden="true">04</span>
@@ -457,54 +480,286 @@
                 </div>
             </div>
             <div class="lookbook-intro-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; width: 100%; padding: 0.5rem 5% 0 5%; box-sizing: border-box; margin: 0 auto;">
-                <a href="lookbook/" class="lookbook-preview-card" style="position: relative; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06); display: block; aspect-ratio: 16/10; text-decoration: none;">
-                    <img src="Asset/images/dining.jpg" alt="Bàn ăn ấm cúng" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease;" loading="lazy">
-                    <div style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 60%); display: flex; flex-direction: column; justify-content: flex-end; padding: 1.5rem; color: #fff;">
-                        <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85;">Không Gian Bàn Ăn</span>
-                        <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 4px 0 6px 0; color: #fff;">Mâm Cơm Chiều Ấm Áp</h3>
-                        <span style="font-size: 0.82rem; color: #e8d8c8; display: inline-flex; align-items: center; gap: 4px;">Khám phá các món gốm &rsaquo;</span>
+                <a href="lookbook/" class="lookbook-preview-card" style="position: relative; border-radius: 24px; overflow: hidden; display: block; aspect-ratio: 16/10; text-decoration: none;">
+                    <img src="Asset/images/dining.jpg" alt="Bàn ăn ấm cúng" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);" loading="lazy">
+                    <div style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(28,18,12,0.82) 0%, transparent 62%); display: flex; flex-direction: column; justify-content: flex-end; padding: 1.6rem; color: #FAF4EB;">
+                        <span class="tng-lb-kicker">Không Gian Bàn Ăn</span>
+                        <h3>Mâm Cơm Chiều Ấm Áp</h3>
+                        <span style="font-size: 0.82rem; color: #E8CCB2; display: inline-flex; align-items: center; gap: 4px;">Khám phá các món gốm &#8599;</span>
                     </div>
                 </a>
-                <a href="lookbook/" class="lookbook-preview-card" style="position: relative; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06); display: block; aspect-ratio: 16/10; text-decoration: none;">
-                    <img src="Asset/images/teatime.jpg" alt="Góc thưởng trà" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease;" loading="lazy">
-                    <div style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 60%); display: flex; flex-direction: column; justify-content: flex-end; padding: 1.5rem; color: #fff;">
-                        <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85;">Góc Trà Tĩnh Tại</span>
-                        <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 4px 0 6px 0; color: #fff;">Thưởng Trà Sớm Mai</h3>
-                        <span style="font-size: 0.82rem; color: #e8d8c8; display: inline-flex; align-items: center; gap: 4px;">Khám phá các món gốm &rsaquo;</span>
+                <a href="lookbook/" class="lookbook-preview-card" style="position: relative; border-radius: 24px; overflow: hidden; display: block; aspect-ratio: 16/10; text-decoration: none;">
+                    <img src="Asset/images/teatime.jpg" alt="Góc thưởng trà" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);" loading="lazy">
+                    <div style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(28,18,12,0.82) 0%, transparent 62%); display: flex; flex-direction: column; justify-content: flex-end; padding: 1.6rem; color: #FAF4EB;">
+                        <span class="tng-lb-kicker">Góc Trà Tĩnh Tại</span>
+                        <h3>Thưởng Trà Sớm Mai</h3>
+                        <span style="font-size: 0.82rem; color: #E8CCB2; display: inline-flex; align-items: center; gap: 4px;">Khám phá các món gốm &#8599;</span>
                     </div>
                 </a>
-                <a href="lookbook/" class="lookbook-preview-card" style="position: relative; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.06); display: block; aspect-ratio: 16/10; text-decoration: none;">
-                    <img src="Asset/images/homedecor.jpg" alt="Decor và bình hoa" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease;" loading="lazy">
-                    <div style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 60%); display: flex; flex-direction: column; justify-content: flex-end; padding: 1.5rem; color: #fff;">
-                        <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85;">Decor & Bình Hoa</span>
-                        <h3 style="font-family: var(--font-serif); font-size: 1.3rem; margin: 4px 0 6px 0; color: #fff;">Phòng Khách Tinh Tế</h3>
-                        <span style="font-size: 0.82rem; color: #e8d8c8; display: inline-flex; align-items: center; gap: 4px;">Khám phá các món gốm &rsaquo;</span>
+                <a href="lookbook/" class="lookbook-preview-card" style="position: relative; border-radius: 24px; overflow: hidden; display: block; aspect-ratio: 16/10; text-decoration: none;">
+                    <img src="Asset/images/homedecor.jpg" alt="Decor và bình hoa" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);" loading="lazy">
+                    <div style="position: absolute; inset: 0; background: linear-gradient(to top, rgba(28,18,12,0.82) 0%, transparent 62%); display: flex; flex-direction: column; justify-content: flex-end; padding: 1.6rem; color: #FAF4EB;">
+                        <span class="tng-lb-kicker">Decor &amp; Bình Hoa</span>
+                        <h3>Phòng Khách Tinh Tế</h3>
+                        <span style="font-size: 0.82rem; color: #E8CCB2; display: inline-flex; align-items: center; gap: 4px;">Khám phá các món gốm &#8599;</span>
                     </div>
                 </a>
             </div>
         </section>
 
-        <section class="story-section">
-            <div class="story-content">
-                <h2>Về Tiệm Nhà Gốm</h2>
-                <p>Tại Tiệm Nhà Gốm, chúng tôi tin rằng những vật dụng hàng ngày cũng có linh hồn. Từng chiếc tách, từng
-                    bình hoa đều được tạo tác thủ công với tất cả sự tỉ mỉ và tâm huyết, mang hơi thở của đất và lửa vào
-                    không gian sống của bạn.</p>
-                <a href="about/" class="btn-dark">Tìm hiểu thêm về chúng tôi</a>
-            </div>
-            <div class="story-image">
-                <img src="Asset/images/TNGHANDMADE.jpg" alt="Quy trình 1" class="story-slide active" loading="lazy">
-                <img src="Asset/images/484397934_1826427484824769_5324677749728797257_n_11zon.webp" alt="Quy trình 2"
-                    class="story-slide" loading="lazy">
-                <img src="Asset/images/_MG_2519.jpg"
-                    alt="Quy trình 3" class="story-slide" loading="lazy">
-                <div class="story-controls">
-                    <button type="button" id="btn-story-prev" class="story-nav-btn"
-                        aria-label="Ảnh trước">&#10094;</button>
-                    <button type="button" id="btn-story-next" class="story-nav-btn"
-                        aria-label="Ảnh sau">&#10095;</button>
+        <!-- Đánh giá khách hàng từ Google Maps (Scaleup Quote Slider Style) -->
+        <section class="tng-reviews-section" id="google-reviews-section" aria-label="Đánh giá từ khách hàng trên Google Maps">
+            <div class="tng-reviews-inner">
+                <div class="tng-reviews-grid">
+                    <!-- Cột trái: Điều hướng + Chỉ số Google Maps -->
+                    <div class="tng-reviews-aside">
+                        <div class="tng-reviews-nav">
+                            <div class="tng-reviews-arrows">
+                                <button type="button" id="tng-rev-prev" class="tng-rev-btn" aria-label="Đánh giá trước">&larr;</button>
+                                <button type="button" id="tng-rev-next" class="tng-rev-btn" aria-label="Đánh giá tiếp theo">&rarr;</button>
+                            </div>
+                            <span class="tng-rev-counter" id="tng-rev-counter">01/05</span>
+                        </div>
+
+                        <div class="tng-reviews-kpi">
+                            <div class="tng-rev-score">
+                                <span id="tng-rev-rating">5.0</span><span class="tng-rev-star-unit">&#9733;</span>
+                            </div>
+                            <p class="tng-rev-kpi-sub" id="tng-rev-kpi-sub">Đánh giá thực tế từ khách hàng ghé thăm Showroom trên Google Maps</p>
+                            <a href="https://maps.app.goo.gl/7MYhbU8KqPU9stVw7" target="_blank" rel="noopener noreferrer"
+                                class="tng-rev-maps-link">
+                                <img src="Asset/icons/logo-google.png" alt="Google" width="14" height="14">
+                                <span>Xem trên Google Maps &#8599;</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Cột phải: Nội dung đánh giá lớn + Tác giả + Thanh tiến trình -->
+                    <div class="tng-reviews-main">
+                        <blockquote class="tng-rev-quote" id="tng-rev-quote">
+                            “Không gian tiệm nhỏ xinh nhưng gốm mẫu nào cũng độc và dễ thương. Mình mua bộ ly trà làm quà tân gia, các bạn tư vấn rất nhiệt tình và gói quà cực kỳ chỉn chu.”
+                        </blockquote>
+
+                        <div class="tng-rev-footer">
+                            <div class="tng-rev-author">
+                                <div class="tng-rev-avatar" id="tng-rev-avatar">M</div>
+                                <div class="tng-rev-author-meta">
+                                    <strong id="tng-rev-author-name">Minh Anh Nguyễn</strong>
+                                    <span id="tng-rev-author-sub">&#9733;&#9733;&#9733;&#9733;&#9733; · Đánh giá trên Google Maps</span>
+                                </div>
+                            </div>
+                            <div class="tng-rev-progress" aria-hidden="true">
+                                <div class="tng-rev-progress-bar" id="tng-rev-progress-bar"></div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div class="story-dots" id="story-dots"></div>
+            </div>
+        </section>
+
+        <section class="story-section tng-story-scaleup">
+            <div class="tng-story-inner">
+                <div class="tng-story-grid">
+                    <!-- Cột trái hẹp: Label Mono + Ảnh dọc -->
+                    <div class="tng-story-aside">
+                        <span class="tng-story-kicker">Về Tiệm Nhà Gốm</span>
+                        <div class="story-image tng-story-portrait">
+                            <img src="Asset/images/TNGHANDMADE.jpg" alt="Không gian gốm thủ công Tiệm Nhà Gốm" class="story-slide active" loading="lazy">
+                            <img src="Asset/images/484397934_1826427484824769_5324677749728797257_n_11zon.webp" alt="Hoa Nhà Gốm & Gốm thủ công"
+                                class="story-slide" loading="lazy">
+                            <img src="Asset/images/homedecor.jpg"
+                                alt="Góc decor phòng khách Tiệm Nhà Gốm" class="story-slide" loading="lazy">
+                            <div class="story-controls">
+                                <button type="button" id="btn-story-prev" class="story-nav-btn"
+                                    aria-label="Ảnh trước">&#10094;</button>
+                                <button type="button" id="btn-story-next" class="story-nav-btn"
+                                    aria-label="Ảnh sau">&#10095;</button>
+                            </div>
+                            <div class="story-dots" id="story-dots"></div>
+                        </div>
+                    </div>
+
+                    <!-- Cột phải rộng: Manifesto + 2x2 Facts + Bảng Hành trình -->
+                    <div class="tng-story-main">
+                        <h2 class="tng-story-statement">
+                            Tại Tiệm Nhà Gốm — chúng tôi tin rằng những vật dụng hàng ngày cũng mang linh hồn. Từng chiếc tách, từng bình hoa đều được tuyển chọn và tạo tác thủ công với tất cả sự tỉ mỉ, mang hơi thở của đất và lửa vào không gian sống của bạn.
+                        </h2>
+
+                        <div class="tng-story-facts">
+                            <div>430+ tác phẩm gốm thủ công tuyển chọn</div>
+                            <div>Gốm-Membership tích điểm &amp; ưu đãi đến 5%</div>
+                            <div>Giao nhanh chống sốc trong 4 giờ tại TP.HCM</div>
+                            <div>Đồng hành cùng <a href="hoa-nha-gom/">Hoa Nhà Gốm</a> &amp; <a href="trang-tri-su-kien/">Decor Sự Kiện</a></div>
+                        </div>
+
+                        <div class="tng-story-table-wrap">
+                            <span class="tng-story-kicker">Hành trình. Dấu ấn.</span>
+                            <div class="tng-story-table">
+                                <div class="tng-story-row">
+                                    <span class="tng-sr-name">Tiệm Nhà Gốm Online</span>
+                                    <span class="tng-sr-year">09/2023</span>
+                                    <span class="tng-sr-role">Khởi nguồn từ tình yêu gốm mộc thủ công</span>
+                                    <span class="tng-sr-loc">TP. HCM</span>
+                                </div>
+                                <div class="tng-story-row">
+                                    <span class="tng-sr-name">Showroom 37 Nguyễn Duy</span>
+                                    <span class="tng-sr-year">05/2025</span>
+                                    <span class="tng-sr-role">Không gian trưng bày &amp; trải nghiệm gốm</span>
+                                    <span class="tng-sr-loc">P. Gia Định</span>
+                                </div>
+                                <div class="tng-story-row">
+                                    <span class="tng-sr-name">Joy Cooking Class</span>
+                                    <span class="tng-sr-year">07/2025</span>
+                                    <span class="tng-sr-role">Điểm ký gửi gốm tại 74/10A Hai Bà Trưng</span>
+                                    <span class="tng-sr-loc">P. Sài Gòn</span>
+                                </div>
+                                <div class="tng-story-row">
+                                    <span class="tng-sr-name">Hệ sinh thái Web &amp; App</span>
+                                    <span class="tng-sr-year">2026 — nay</span>
+                                    <span class="tng-sr-role">Đồng bộ mua sắm &amp; đặc quyền Gốm-Membership</span>
+                                    <span class="tng-sr-loc">Việt Nam</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tng-story-cta-row">
+                            <a href="about/" class="btn-dark">Khám phá câu chuyện Tiệm Nhà Gốm &#8599;</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PHẦN 2: HỆ SINH THÁI TIỆM NHÀ GỐM (4 THẺ NGHIÊNG NỐI DÂY SÓNG — PHƯƠNG ÁN 2) -->
+                <div class="tng-eco-block">
+                    <div class="tng-eco-head">
+                        <span class="tng-story-kicker">Hệ sinh thái Tiệm Nhà Gốm</span>
+                        <h3 class="tng-eco-title">Một không gian.<br>Trọn cảm hứng.</h3>
+                    </div>
+
+                    <div class="tng-eco-stage" data-eco-stage>
+                        <svg class="tng-eco-wave" viewBox="0 0 1440 600" fill="none" preserveAspectRatio="none" aria-hidden="true">
+                            <path d="M-20 70 C 70 60, 120 150, 190 210 S 330 280, 420 320 S 600 360, 700 300 S 900 210, 1010 260 S 1160 400, 1260 380 S 1400 300, 1470 330"
+                                fill="none" stroke="#FAF4EB" stroke-width="6.5" stroke-linecap="round" />
+                        </svg>
+
+                        <a href="products/" class="tng-eco-card tng-eco-card--1" style="--r:-3deg;--ty:0px;--i:0">
+                            <span class="tng-eco-pill" style="--sr:5deg">430+ mẫu</span>
+                            <span class="tng-eco-num">01</span>
+                            <div class="tng-eco-body">
+                                <h4>Gốm sứ &amp;<br>Decor</h4>
+                                <p>Bát đĩa, ấm trà, bình hoa và đồ bếp thủ công tuyển chọn tỉ mỉ từng chất men.</p>
+                            </div>
+                        </a>
+
+                        <a href="hoa-nha-gom/" class="tng-eco-card tng-eco-card--2" style="--r:2deg;--ty:90px;--i:1">
+                            <span class="tng-eco-num">02</span>
+                            <div class="tng-eco-body">
+                                <h4>Hoa Nhà<br>Gốm</h4>
+                                <p>Hoa tươi thiết kế, hoa cưới và bình hoa phối gốm mang nét mộc mạc tinh tế.</p>
+                            </div>
+                        </a>
+
+                        <a href="trang-tri-su-kien/" class="tng-eco-card tng-eco-card--3" style="--r:-2deg;--ty:20px;--i:2">
+                            <svg class="tng-eco-spark" viewBox="0 0 100 100" aria-hidden="true">
+                                <defs>
+                                    <linearGradient id="tng-eco-spark-grad" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0" stop-color="#FAF4EB" />
+                                        <stop offset=".55" stop-color="#E8CCB2" />
+                                        <stop offset="1" stop-color="#C49473" />
+                                    </linearGradient>
+                                </defs>
+                                <polygon points="50.0,0.0 59.9,40.1 100.0,50.0 59.9,59.9 50.0,100.0 40.1,59.9 0.0,50.0 40.1,40.1"
+                                    fill="url(#tng-eco-spark-grad)" stroke="#FAF4EB" stroke-width="3" stroke-linejoin="round" />
+                            </svg>
+                            <span class="tng-eco-num">03</span>
+                            <div class="tng-eco-body">
+                                <h4>Decor<br>Sự Kiện</h4>
+                                <p>Setup bàn tiệc thân mật, không gian workshop và góc check-in nghệ thuật.</p>
+                            </div>
+                        </a>
+
+                        <a href="products/?category=combo" class="tng-eco-card tng-eco-card--4" style="--r:3deg;--ty:110px;--i:3">
+                            <span class="tng-eco-pill tng-eco-pill--light" style="--sr:-6deg">Gói quà miễn phí</span>
+                            <span class="tng-eco-num">04</span>
+                            <div class="tng-eco-body">
+                                <h4>Quà Tặng<br>&amp; Combo</h4>
+                                <p>Set quà gốm gói sẵn, viết thiệp tay và đơn quà tặng tân gia, doanh nghiệp.</p>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- PHẦN 3: FAQ ACCORDION (SCALEUP 2-COLUMN EDITORIAL) -->
+                <div class="tng-faq-block">
+                    <div class="tng-faq-grid">
+                        <div class="tng-faq-left">
+                            <span class="tng-story-kicker">FAQ</span>
+                            <h3 class="tng-faq-title">Giải đáp những thắc mắc thường gặp — rõ ràng, minh bạch trước khi bạn chọn gốm.</h3>
+                            <a href="faq.html" class="tng-faq-more">Xem tất cả câu hỏi thường gặp &#8599;</a>
+                        </div>
+
+                        <div class="tng-faq-list" role="list">
+                            <div class="tng-faq-item">
+                                <button type="button" class="tng-faq-q no-magnetic" aria-expanded="false"
+                                    onclick="var it=this.closest('.tng-faq-item'),open=it.classList.toggle('is-open');this.setAttribute('aria-expanded',open);">
+                                    <span class="tng-faq-num">01</span>
+                                    <span class="tng-faq-text">Gốm tại Tiệm có an toàn với lò vi sóng và máy rửa chén không?</span>
+                                    <span class="tng-faq-plus" aria-hidden="true">+</span>
+                                </button>
+                                <div class="tng-faq-a">
+                                    <p>Phần lớn các dòng chén, bát, đĩa và ly sứ tại Tiệm đều được nung nhiệt độ cao, không chứa chì và sử dụng an toàn với lò vi sóng lẫn máy rửa chén. Riêng các mẫu có viền mạ vàng hoặc men rạn đặc biệt sẽ được ghi chú rõ ngay trong mô tả sản phẩm.</p>
+                                </div>
+                            </div>
+
+                            <div class="tng-faq-item">
+                                <button type="button" class="tng-faq-q no-magnetic" aria-expanded="false"
+                                    onclick="var it=this.closest('.tng-faq-item'),open=it.classList.toggle('is-open');this.setAttribute('aria-expanded',open);">
+                                    <span class="tng-faq-num">02</span>
+                                    <span class="tng-faq-text">Đặt giao xa đi tỉnh có lo bị bể vỡ không? Tiệm bảo hành thế nào?</span>
+                                    <span class="tng-faq-plus" aria-hidden="true">+</span>
+                                </button>
+                                <div class="tng-faq-a">
+                                    <p>Mỗi đơn hàng đều được bọc chống sốc nhiều lớp và đóng thùng carton cứng tiêu chuẩn. Nếu không may xảy ra nứt vỡ khi vận chuyển, bạn chỉ cần quay video mở hộp — Tiệm cam kết đổi mới 1-1 hoặc hoàn tiền 100% miễn phí ngay lập tức.</p>
+                                </div>
+                            </div>
+
+                            <div class="tng-faq-item">
+                                <button type="button" class="tng-faq-q no-magnetic" aria-expanded="false"
+                                    onclick="var it=this.closest('.tng-faq-item'),open=it.classList.toggle('is-open');this.setAttribute('aria-expanded',open);">
+                                    <span class="tng-faq-num">03</span>
+                                    <span class="tng-faq-text">Thời gian giao hàng tại TP.HCM và các tỉnh mất bao lâu?</span>
+                                    <span class="tng-faq-plus" aria-hidden="true">+</span>
+                                </button>
+                                <div class="tng-faq-a">
+                                    <p>Tại nội thành TP.HCM, Tiệm hỗ trợ giao hỏa tốc trong vòng 4 giờ (hoặc giao trong ngày theo khung giờ bạn chọn). Với các tỉnh thành khác trên toàn quốc, thời gian giao tiêu chuẩn từ 2–4 ngày làm việc.</p>
+                                </div>
+                            </div>
+
+                            <div class="tng-faq-item">
+                                <button type="button" class="tng-faq-q no-magnetic" aria-expanded="false"
+                                    onclick="var it=this.closest('.tng-faq-item'),open=it.classList.toggle('is-open');this.setAttribute('aria-expanded',open);">
+                                    <span class="tng-faq-num">04</span>
+                                    <span class="tng-faq-text">Tiệm có hỗ trợ gói quà tặng, viết thiệp tay và đơn doanh nghiệp không?</span>
+                                    <span class="tng-faq-plus" aria-hidden="true">+</span>
+                                </button>
+                                <div class="tng-faq-a">
+                                    <p>Có! Tiệm hỗ trợ gói quà thẩm mỹ và viết thiệp tay miễn phí cho mọi đơn quà tặng. Với đơn quà tân gia, cưới hỏi hoặc quà tặng doanh nghiệp số lượng lớn, Tiệm có chính sách chiết khấu riêng và hỗ trợ phối set theo ngân sách.</p>
+                                </div>
+                            </div>
+
+                            <div class="tng-faq-item">
+                                <button type="button" class="tng-faq-q no-magnetic" aria-expanded="false"
+                                    onclick="var it=this.closest('.tng-faq-item'),open=it.classList.toggle('is-open');this.setAttribute('aria-expanded',open);">
+                                    <span class="tng-faq-num">05</span>
+                                    <span class="tng-faq-text">Làm sao để tích Điểm Gốm và hưởng ưu đãi Gốm-Membership đến 5%?</span>
+                                    <span class="tng-faq-plus" aria-hidden="true">+</span>
+                                </button>
+                                <div class="tng-faq-a">
+                                    <p>Bạn chỉ cần đăng nhập tài khoản trên Website hoặc Ứng dụng Tiệm Nhà Gốm (hoặc đọc số điện thoại khi mua tại Showroom). Mọi đơn hàng đều tự động cộng dồn điểm để nâng hạng hội viên và nhận chiết khấu trực tiếp lên đến 5%.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -573,12 +828,39 @@
             </div>
         </section>
 
+        <!-- Giant Editorial Closing Billboard (Scaleup "XIN CHÀO" Style) -->
+        <section class="tng-hello-section" aria-label="Xin chào chúng mình là Tiệm Nhà Gốm">
+            <div class="tng-hello-stage">
+                <span class="tng-hello-sticker tng-hello-sticker--tl" data-drag style="--r:-8deg">Mở cửa 10:30 – 21:00</span>
+                <span class="tng-hello-sticker tng-hello-sticker--tr" data-drag style="--r:7deg">ghé tiệm!</span>
+                <span class="tng-hello-sticker tng-hello-sticker--bc" data-drag style="--r:-4deg">37 Nguyễn Duy · TP.HCM</span>
+                <span class="tng-hello-star" data-drag style="--r:12deg">
+                    <svg viewBox="0 0 100 100">
+                        <defs>
+                            <linearGradient id="tng-hello-star-g" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0" stop-color="#FAF4EB" />
+                                <stop offset=".5" stop-color="#E8CCB2" />
+                                <stop offset="1" stop-color="#9C7156" />
+                            </linearGradient>
+                        </defs>
+                        <polygon points="50.0,0.0 62.9,32.2 97.6,34.5 70.9,56.8 79.4,90.5 50.0,72.0 20.6,90.5 29.1,56.8 2.4,34.5 37.1,32.2"
+                            fill="url(#tng-hello-star-g)" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round" />
+                    </svg>
+                </span>
+
+                <h2 class="tng-hello-word">
+                    <span class="tng-hello-l1">XIN CHÀO</span>
+                    <span class="tng-hello-l2">CHÚNG MÌNH LÀ TIỆM NHÀ GỐM</span>
+                </h2>
+            </div>
+        </section>
+
     </main>
 
     <div id="footer-placeholder"></div>
 
     <!-- Firebase SDKs -->
-    <script type="module" src="js/main.js?v=17"></script>
+    <script type="module" src="js/main.js?v=27"></script>
 </body>
 
 </html>

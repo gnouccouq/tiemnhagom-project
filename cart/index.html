@@ -7,37 +7,658 @@
     <meta name="description" content="Xem giỏ hàng của bạn tại Tiệm Nhà Gốm. Quản lý sản phẩm đã chọn, áp dụng mã ưu đãi và tiến hành thanh toán nhanh chóng để sở hữu những món đồ gốm thủ công tinh xảo và hoa tươi nghệ thuật.">
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
     <link rel="canonical" href="https://tiemnhagom.vn/cart/">
-    <link rel="stylesheet" href="../css/style.css?v=57">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css?v=58">
+    <link rel="stylesheet" href="../css/account-editorial.css?v=1">
     <link rel="icon" type="image/png" href="../Asset/icons/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
     
     <!-- Tom Select cho dropdown tìm kiếm -->
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
     <style>
+        body.cart-page-mg {
+            background-color: #FAF4EB;
+            color: #633F28;
+        }
+        body.cart-page-mg main.cart-container {
+            max-width: 1320px !important;
+            width: 92% !important;
+            margin: 1.5rem auto 5rem !important;
+            padding: 0 !important;
+        }
+        /* Top Breadcrumb + Title (giống ảnh mẫu) */
+        .cart-page-head {
+            margin-bottom: 1.75rem;
+        }
+        .cart-breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.86rem;
+            color: rgba(99, 63, 40, 0.62);
+            margin-bottom: 0.65rem;
+        }
+        .cart-breadcrumb a {
+            color: rgba(99, 63, 40, 0.68);
+            text-decoration: none;
+            transition: color 0.18s ease;
+        }
+        .cart-breadcrumb a:hover {
+            color: #633F28;
+        }
+        .cart-breadcrumb .current {
+            color: #633F28;
+            font-weight: 700;
+        }
+        .cart-page-title-row {
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .cart-page-title {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            font-weight: 900 !important;
+            font-size: clamp(1.65rem, 3vw, 2.25rem) !important;
+            text-transform: uppercase !important;
+            line-height: 1.18 !important;
+            letter-spacing: -0.02em !important;
+            color: #633F28 !important;
+            margin: 0 !important;
+        }
+        .cart-page-count {
+            font-size: 1rem;
+            font-weight: 500;
+            color: rgba(99, 63, 40, 0.62);
+        }
+
+        /* 2-Column Split Grid (Phương án 1): Trái = Sản phẩm + Thông tin giao hàng | Phải = Tóm tắt & Đặt hàng (Sticky gọn) */
+        .cart-two-col-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.88fr);
+            gap: 32px;
+            align-items: start;
+        }
+        .cart-col-products {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            min-width: 0;
+        }
+        .cart-col-checkout {
+            position: sticky;
+            top: 96px;
+            min-width: 0;
+        }
+
+        /* Product Cards (Thẻ ngang thoáng giống ảnh mẫu) */
+        body.cart-page-mg #cart-items-summary {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+        }
+        body.cart-page-mg #cart-items-summary .summary-item {
+            display: flex !important;
+            align-items: center !important;
+            gap: 18px !important;
+            background: #FFFDF9 !important;
+            border: 1.5px solid rgba(99, 63, 40, 0.14) !important;
+            border-radius: 20px !important;
+            padding: 18px 22px !important;
+            margin: 0 !important;
+            box-shadow: 0 8px 24px rgba(99, 63, 40, 0.04) !important;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        body.cart-page-mg #cart-items-summary .summary-item:hover {
+            border-color: rgba(99, 63, 40, 0.3) !important;
+            box-shadow: 0 12px 28px rgba(99, 63, 40, 0.07) !important;
+        }
+        body.cart-page-mg #cart-items-summary .summary-item-img {
+            width: 86px !important;
+            height: 86px !important;
+            border-radius: 14px !important;
+            object-fit: cover !important;
+            border: 1px solid rgba(99, 63, 40, 0.12) !important;
+            flex-shrink: 0;
+        }
+        body.cart-page-mg #cart-items-summary .summary-item-details {
+            flex: 1;
+            min-width: 0;
+        }
+        body.cart-page-mg #cart-items-summary .summary-item-details h4 {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            font-size: 1rem !important;
+            font-weight: 700 !important;
+            color: #633F28 !important;
+            margin: 0 0 4px 0 !important;
+            line-height: 1.35 !important;
+        }
+        body.cart-page-mg #cart-items-summary .summary-item-variant {
+            font-size: 0.84rem !important;
+            color: rgba(99, 63, 40, 0.65) !important;
+            margin: 0 0 12px 0 !important;
+        }
+        body.cart-page-mg #cart-items-summary .quantity-controls {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 2px !important;
+            background: #FAF4EB !important;
+            border: 1px solid rgba(99, 63, 40, 0.2) !important;
+            border-radius: 999px !important;
+            padding: 3px 6px !important;
+        }
+        body.cart-page-mg #cart-items-summary .q-btn {
+            width: 28px !important;
+            height: 28px !important;
+            border-radius: 50% !important;
+            border: none !important;
+            background: transparent !important;
+            color: #633F28 !important;
+            font-weight: 700 !important;
+            font-size: 1rem !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        body.cart-page-mg #cart-items-summary .q-btn:hover:not(:disabled) {
+            background: rgba(99, 63, 40, 0.12) !important;
+        }
+        body.cart-page-mg #cart-items-summary .qty-value {
+            min-width: 28px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: #633F28;
+        }
+        body.cart-page-mg #cart-items-summary .summary-item-price {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: flex-end !important;
+            justify-content: space-between !important;
+            align-self: stretch !important;
+            gap: 10px !important;
+            flex-shrink: 0;
+        }
+        body.cart-page-mg #cart-items-summary .summary-item-price p {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            font-size: 1.08rem !important;
+            font-weight: 800 !important;
+            color: #633F28 !important;
+            margin: 0 !important;
+            order: 2;
+            white-space: nowrap;
+        }
+        body.cart-page-mg #cart-items-summary .btn-remove-small {
+            order: 1;
+            background: transparent !important;
+            border: none !important;
+            color: rgba(99, 63, 40, 0.45) !important;
+            font-size: 0.82rem !important;
+            font-weight: 600 !important;
+            padding: 4px 8px !important;
+            border-radius: 999px !important;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.18s ease;
+        }
+        body.cart-page-mg #cart-items-summary .btn-remove-small:hover {
+            background: #F3E9DC !important;
+            color: #633F28 !important;
+        }
+
+        .cart-continue-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            color: #633F28;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-decoration: none;
+            margin-top: 6px;
+            width: fit-content;
+            padding: 6px 2px;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+        .cart-continue-link:hover {
+            opacity: 0.75;
+            transform: translateX(-3px);
+        }
+
+        /* Right Column: Unified Checkout Card */
+        body.cart-page-mg .order-summary-box {
+            background: #FFFDF9 !important;
+            border: 1.5px solid rgba(99, 63, 40, 0.16) !important;
+            border-radius: 24px !important;
+            padding: 28px 28px 26px !important;
+            color: #633F28 !important;
+            box-shadow: 0 14px 36px rgba(99, 63, 40, 0.06) !important;
+            position: static !important;
+        }
+        body.cart-page-mg .summary-title {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            font-weight: 900 !important;
+            font-size: 1.18rem !important;
+            text-transform: uppercase !important;
+            line-height: 1.18 !important;
+            letter-spacing: -0.01em !important;
+            color: #633F28 !important;
+            margin: 0 0 16px 0 !important;
+            padding-bottom: 14px !important;
+            border-bottom: 1.5px solid rgba(99, 63, 40, 0.12) !important;
+        }
+        body.cart-page-mg .price-breakdown {
+            margin: 0 0 18px 0 !important;
+            padding: 0 0 14px 0 !important;
+            border-top: none !important;
+            border-bottom: 1.5px solid rgba(99, 63, 40, 0.12) !important;
+        }
+        body.cart-page-mg .price-row {
+            color: rgba(99, 63, 40, 0.8);
+            font-size: 0.92rem;
+        }
+        body.cart-page-mg .price-row.total {
+            color: #633F28 !important;
+            font-weight: 800 !important;
+            font-size: 1.12rem !important;
+            padding-top: 10px;
+            margin-top: 8px;
+            border-top: 1px dashed rgba(99, 63, 40, 0.18);
+        }
+
+        /* Form thông tin giao hàng & thanh toán bên cột trái (đóng khung gọn) */
+        body.cart-page-mg #checkout-form-container {
+            margin: 8px 0 0 0;
+            padding: 26px 28px;
+            background: #FFFDF9;
+            border: 1.5px solid rgba(99, 63, 40, 0.16);
+            border-radius: 22px;
+            box-shadow: 0 10px 28px rgba(99, 63, 40, 0.04);
+        }
+        body.cart-page-mg #checkout-form-container .checkout-section {
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            margin: 0 0 22px 0 !important;
+        }
+        body.cart-page-mg #checkout-form-container .checkout-section:last-child {
+            margin-bottom: 0 !important;
+        }
+        body.cart-page-mg #checkout-form-container .checkout-section h2,
+        body.cart-page-mg #checkout-form-container .checkout-section h3 {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            font-weight: 900 !important;
+            font-size: 1rem !important;
+            text-transform: uppercase !important;
+            letter-spacing: -0.01em !important;
+            color: #633F28 !important;
+            margin: 0 0 14px 0 !important;
+            padding-bottom: 10px !important;
+            border-bottom: 1.5px solid rgba(99, 63, 40, 0.12) !important;
+        }
+        body.cart-page-mg #checkout-form-container input:not([type="radio"]):not([type="checkbox"]):not([role="combobox"]),
+        body.cart-page-mg #checkout-form-container select,
+        body.cart-page-mg #checkout-form-container textarea {
+            border-radius: 14px !important;
+            border: 1.5px solid rgba(99, 63, 40, 0.2) !important;
+            background: #FAF4EB !important;
+            color: #633F28 !important;
+            font-size: 0.9rem !important;
+        }
+        body.cart-page-mg #checkout-form-container input:not([type="radio"]):not([type="checkbox"]):not([role="combobox"]):focus,
+        body.cart-page-mg #checkout-form-container select:focus,
+        body.cart-page-mg #checkout-form-container textarea:focus {
+            border-color: #633F28 !important;
+            background: #FFFDF9 !important;
+            box-shadow: 0 0 0 3px rgba(99, 63, 40, 0.08) !important;
+        }
+
+        body.cart-page-mg .coupon-section {
+            display: flex;
+            gap: 8px;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            background: transparent !important;
+        }
+        body.cart-page-mg .coupon-section input {
+            flex: 1;
+            height: 44px;
+            border-radius: 999px !important;
+            border: 1.5px solid rgba(99, 63, 40, 0.22) !important;
+            background: #FAF4EB !important;
+            color: #633F28 !important;
+            padding: 0 18px !important;
+            margin: 0 !important;
+        }
+        body.cart-page-mg .coupon-section input:focus {
+            background: #FFFDF9 !important;
+            border-color: #633F28 !important;
+        }
+        body.cart-page-mg .coupon-section .btn-minimal {
+            height: 44px;
+            padding: 0 20px !important;
+            border-radius: 999px !important;
+            border: 1.5px solid rgba(99, 63, 40, 0.28) !important;
+            color: #633F28 !important;
+            background: #FFFDF9 !important;
+            font-weight: 700 !important;
+            white-space: nowrap;
+        }
+        body.cart-page-mg .coupon-section .btn-minimal:hover {
+            background: #633F28 !important;
+            border-color: #633F28 !important;
+            color: #FAF4EB !important;
+        }
+        body.cart-page-mg input[type="radio"],
+        body.cart-page-mg input[type="checkbox"] {
+            accent-color: #633F28 !important;
+        }
+        body.cart-page-mg .checkbox-container .checkmark,
+        body.cart-page-mg .radio-container .radio-checkmark {
+            border-color: rgba(99, 63, 40, 0.35) !important;
+            background-color: #FAF4EB !important;
+        }
+        body.cart-page-mg .checkbox-container input:checked ~ .checkmark,
+        body.cart-page-mg .radio-container input:checked ~ .radio-checkmark {
+            background-color: #633F28 !important;
+            border-color: #633F28 !important;
+        }
+        body.cart-page-mg #terms-agreement,
+        body.cart-page-mg #save-address-checkbox {
+            width: 18px !important;
+            height: 18px !important;
+            min-width: 18px !important;
+            max-width: 18px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            flex-shrink: 0 !important;
+            accent-color: #633F28 !important;
+            cursor: pointer !important;
+            display: inline-block !important;
+        }
+        body.cart-page-mg #terms-agreement {
+            margin-top: 2px !important;
+        }
+        body.cart-page-mg .btn-place-order {
+            width: 100% !important;
+            height: 52px !important;
+            border-radius: 999px !important;
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            font-size: 0.96rem !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.01em !important;
+        }
+        /* Cụm Phương thức thanh toán bên cột phải */
+        .cart-payment-right {
+            margin-top: 18px;
+            padding-top: 18px;
+            border-top: 1.5px solid rgba(99, 63, 40, 0.12);
+        }
+        .cart-payment-right .checkout-section {
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        .cart-payment-right .checkout-title {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            font-weight: 900 !important;
+            font-size: 0.92rem !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.01em !important;
+            color: #633F28 !important;
+            margin: 0 0 12px 0 !important;
+            padding: 0 !important;
+            border: none !important;
+        }
+        .cart-payment-cards,
+        #shipping-methods-group {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 10px !important;
+        }
+        .cart-pay-card,
+        #shipping-methods-group .cart-pay-card {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            gap: 12px !important;
+            padding: 13px 15px !important;
+            border-radius: 14px !important;
+            border: 1.5px solid rgba(99, 63, 40, 0.18) !important;
+            background: #FFFDF9 !important;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+            margin: 0 !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        .cart-pay-card:hover,
+        #shipping-methods-group .cart-pay-card:hover {
+            border-color: rgba(99, 63, 40, 0.45) !important;
+        }
+        .cart-pay-card:has(input:checked),
+        #shipping-methods-group .cart-pay-card:has(input:checked) {
+            border-color: #633F28 !important;
+            background: #FAF4EB !important;
+        }
+        .cart-pay-card input[type="radio"] {
+            display: none !important;
+        }
+        .cart-pay-radio {
+            width: 18px !important;
+            height: 18px !important;
+            min-width: 18px !important;
+            border-radius: 50%;
+            border: 2px solid rgba(99, 63, 40, 0.34);
+            background: #FFFDF9;
+            flex-shrink: 0 !important;
+            position: relative;
+            box-sizing: border-box;
+            transition: all 0.18s ease;
+        }
+        .cart-pay-card:has(input:checked) .cart-pay-radio {
+            border-color: #633F28;
+            background: #633F28;
+        }
+        .cart-pay-card:has(input:checked) .cart-pay-radio::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #FAF4EB;
+            transform: translate(-50%, -50%);
+        }
+        .cart-pay-icon {
+            width: 36px !important;
+            height: 36px !important;
+            min-width: 36px !important;
+            border-radius: 10px;
+            background: #F3E9DC;
+            color: #633F28;
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            flex-shrink: 0 !important;
+        }
+        .cart-pay-card:has(input:checked) .cart-pay-icon {
+            background: #633F28;
+            color: #FAF4EB;
+        }
+        .cart-pay-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            flex: 1;
+            min-width: 0;
+        }
+        .cart-pay-price {
+            font-weight: 800;
+            font-size: 0.92rem;
+            color: #633F28;
+            white-space: nowrap;
+            flex-shrink: 0;
+            margin-left: 8px;
+        }
+        .cart-pay-text strong {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #633F28;
+            line-height: 1.3;
+        }
+        .cart-pay-text small {
+            font-size: 0.77rem;
+            color: rgba(99, 63, 40, 0.7);
+            line-height: 1.35;
+        }
+        .cart-payment-right .bank-transfer-card {
+            margin-top: 12px;
+            background: #FAF4EB !important;
+            border: 1px solid rgba(99, 63, 40, 0.18) !important;
+            border-radius: 14px !important;
+        }
+        .cart-micro-trust {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: rgba(99, 63, 40, 0.72);
+        }
+        .cart-micro-trust span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        body.cart-page-mg .tng-empty-cart-title {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            font-weight: 900 !important;
+            text-transform: uppercase !important;
+            line-height: 1.18 !important;
+            color: #633F28 !important;
+        }
+        body.cart-page-mg .tng-empty-cart-icon {
+            background: #F3E9DC !important;
+            color: #633F28 !important;
+            border: 1.5px solid rgba(99, 63, 40, 0.16) !important;
+        }
+        body.cart-page-mg .tng-empty-cart-desc {
+            color: rgba(99, 63, 40, 0.78) !important;
+        }
+        body.cart-page-mg .tng-empty-cart-btn {
+            background: #633F28 !important;
+            color: #FAF4EB !important;
+            border: 1.5px solid #633F28 !important;
+            border-radius: 999px !important;
+        }
+        body.cart-page-mg .tng-empty-cart-btn:hover {
+            background: #4A2D1B !important;
+            border-color: #4A2D1B !important;
+        }
         .ts-control {
-            padding: 0.7rem !important;
-            border: 1px solid #ccc !important;
-            border-radius: 4px !important;
+            padding: 0.7rem 1rem !important;
+            border: 1.5px solid rgba(99, 63, 40, 0.2) !important;
+            border-radius: 14px !important;
             font-family: inherit !important;
             font-size: 0.9rem !important;
             box-shadow: none !important;
-            background-color: #fff !important;
-            color: #333 !important;
-            min-height: 42px; /* Ensure same height as standard inputs */
+            background-color: #FAF4EB !important;
+            color: #633F28 !important;
+            min-height: 44px;
             display: flex;
             align-items: center;
+            flex-wrap: nowrap !important;
+        }
+        body.cart-page-mg #checkout-form-container .ts-wrapper .ts-control > input,
+        body.cart-page-mg #checkout-form-container .ts-wrapper .ts-control > input:focus {
+            border: none !important;
+            outline: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            min-height: 0 !important;
+            height: auto !important;
+            width: auto !important;
+            min-width: 4px !important;
+            flex: 1 1 auto !important;
+            color: #633F28 !important;
+        }
+        body.cart-page-mg #checkout-form-container .ts-wrapper.single.has-items:not(.input-active) .ts-control > input {
+            width: 0 !important;
+            min-width: 0 !important;
+            flex: 0 0 0 !important;
+            opacity: 0 !important;
+            position: absolute !important;
+            pointer-events: none !important;
         }
         .ts-control.focus {
-            border-color: #888 !important;
-            box-shadow: none !important;
+            border-color: #633F28 !important;
+            background-color: #FFFDF9 !important;
+            box-shadow: 0 0 0 3px rgba(99, 63, 40, 0.08) !important;
         }
         .ts-wrapper.single .ts-control:after {
             right: 15px !important;
+            border-color: #633F28 transparent transparent transparent !important;
         }
         .ts-dropdown {
             font-size: 0.9rem;
             font-family: inherit;
+            background: #FFFDF9 !important;
+            border: 1.5px solid rgba(99, 63, 40, 0.22) !important;
+            border-radius: 14px !important;
+            color: #633F28 !important;
+            overflow: hidden;
+        }
+        .ts-dropdown .active {
+            background: #F3E9DC !important;
+            color: #633F28 !important;
+        }
+
+        @media (max-width: 960px) {
+            .cart-two-col-grid {
+                grid-template-columns: 1fr;
+                gap: 24px;
+            }
+            .cart-col-checkout {
+                position: static;
+            }
+            body.cart-page-mg #checkout-form-container,
+            body.cart-page-mg .order-summary-box {
+                padding: 22px 18px !important;
+            }
+        }
+        @media (max-width: 560px) {
+            body.cart-page-mg #cart-items-summary .summary-item {
+                padding: 14px 14px !important;
+                gap: 12px !important;
+            }
+            body.cart-page-mg #cart-items-summary .summary-item-img {
+                width: 68px !important;
+                height: 68px !important;
+            }
         }
     </style>
 
@@ -50,62 +671,87 @@
       gtag('config', 'G-4FNKRZ13JC');
     </script>
 </head>
-<body>
+<body class="cart-page-mg">
     <div id="header-placeholder"></div>
 
     <main class="cart-container">
-        <div id="cart-content" class="checkout-layout" style="display: none;">
-            <!-- Cột trái: Billing & Payment -->
-            <div class="checkout-col-left" id="checkout-form-container">
-                <!-- Rendered by JS -->
+        <div id="cart-content" style="display: none;">
+            <!-- Đầu trang: Breadcrumb + Tiêu đề lớn -->
+            <div class="cart-page-head">
+                <nav class="cart-breadcrumb" aria-label="Đường dẫn">
+                    <a href="../">Trang chủ</a>
+                    <span>&rsaquo;</span>
+                    <a href="../products/">Cửa hàng</a>
+                    <span>&rsaquo;</span>
+                    <span class="current">Giỏ hàng</span>
+                </nav>
+                <div class="cart-page-title-row">
+                    <h1 class="cart-page-title">GIỎ HÀNG CỦA BẠN</h1>
+                    <span id="cart-item-count-badge" class="cart-page-count">(0 sản phẩm)</span>
+                </div>
             </div>
 
-            <!-- Cột phải: Order Summary -->
-            <div class="checkout-col-right">
-                <div class="order-summary-box">
-                    <h3 class="summary-title">Order Summary | Tóm tắt đơn hàng</h3>
+            <!-- Bố cục 2 cột cân đối: Trái = Sản phẩm + Thông tin giao hàng | Phải = Tóm tắt & Đặt hàng (Sticky) -->
+            <div class="cart-two-col-grid">
+                <!-- Cột trái: Danh sách sản phẩm + Form thông tin giao hàng & thanh toán -->
+                <div class="cart-col-products">
                     <div id="cart-items-summary">
                         <!-- Sản phẩm render ở đây -->
                     </div>
-                    
-                    <div class="coupon-section">
-                        <input type="text" id="coupon-input" placeholder="Mã ưu đãi...">
-                        <button onclick="applyCoupon()" class="btn-minimal">Áp dụng</button>
-                    </div>
 
-                    <!-- Container hiển thị danh sách voucher khả dụng -->
-                    <div id="available-coupons-container" style="margin-top: 1rem; display: none; padding: 12px; background: #fff; border: 1px dashed #ced4da; border-radius: 8px;">
-                        <h4 style="font-size: 0.8rem; text-transform: uppercase; font-family: var(--font-serif); letter-spacing: 0.5px; color: #2c3e50; margin: 0 0 8px 0; display: flex; align-items: center; gap: 4px;">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
-                            Mã ưu đãi khả dụng
-                        </h4>
-                        <div id="coupons-list-render" style="display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; padding-right: 2px;">
-                            <!-- Render bởi JS -->
+                    <a href="../products/" class="cart-continue-link">
+                        <span>&larr;</span>
+                        <span>Tiếp tục mua sắm</span>
+                    </a>
+
+                    <!-- Form thông tin khách hàng, địa chỉ, vận chuyển, gói quà & thanh toán (Render bởi JS) -->
+                    <div id="checkout-form-container">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+                <!-- Cột phải (Sticky gọn gàng): Tóm tắt đơn hàng, Mã ưu đãi & Nút đặt hàng -->
+                <div class="cart-col-checkout">
+                    <div class="order-summary-box">
+                        <h3 class="summary-title">Thông tin đơn hàng</h3>
+
+                        <div id="price-breakdown" class="price-breakdown">
+                            <!-- Chi tiết tiền render ở đây -->
                         </div>
-                    </div>
 
-                    <div id="price-breakdown" class="price-breakdown">
-                        <!-- Chi tiết tiền render ở đây -->
-                    </div>
-
-                    <div class="terms-agreement" style="margin: 1rem 0 1.1rem 0;">
-                        <label for="terms-agreement" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 0.85rem; line-height: 1.5; color: #3f3f46; font-weight: 400; margin: 0;">
-                            <input type="checkbox" id="terms-agreement" style="width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: #9C7156; cursor: pointer;">
-                            <span>Tôi đã đọc và đồng ý với <a href="/chinh-sach/terms-of-service.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Điều khoản sử dụng</a>, <a href="/chinh-sach/return-refund-policy.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Chính sách đổi trả</a> và <a href="/chinh-sach/privacy-policy.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Chính sách bảo mật</a> của Tiệm Nhà Gốm.</span>
-                        </label>
-                    </div>
-
-                    <button onclick="placeOrder()" class="btn-dark btn-place-order">Đặt hàng ngay</button>
-
-                    <div class="cart-trust-badge" style="margin-top: 1.2rem; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.78rem; color: #475569;">
-                        <div style="font-weight: 600; color: #0f172a; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                            An tâm khi đặt hàng tại Tiệm Nhà Gốm
+                        <div style="margin-bottom: 6px; font-size: 0.84rem; font-weight: 700; color: #633F28;">Mã giảm giá</div>
+                        <div class="coupon-section">
+                            <input type="text" id="coupon-input" placeholder="Nhập mã ưu đãi...">
+                            <button onclick="applyCoupon()" class="btn-minimal">Áp dụng</button>
                         </div>
-                        <div style="display: flex; flex-direction: column; gap: 4px; line-height: 1.4;">
-                            <div><i class="ti ti-shield-check"></i> <strong>Bảo hiểm bể vỡ 100%:</strong> Đổi mới ngay lập tức nếu nứt vỡ khi nhận.</div>
-                            <div><i class="ti ti-package"></i> <strong>Đóng gói 5 lớp chuẩn gốm:</strong> Xốp bóng khí & định hình dày.</div>
-                            <div><i class="ti ti-search"></i> <strong>Đồng kiểm khi nhận:</strong> Mở kiểm tra hàng trước khi thanh toán.</div>
+
+                        <!-- Container hiển thị danh sách voucher khả dụng -->
+                        <div id="available-coupons-container" style="margin-top: 0.9rem; display: none; padding: 12px; background: #FAF4EB; border: 1px dashed rgba(99, 63, 40, 0.28); border-radius: 14px;">
+                            <h4 style="font-size: 0.78rem; text-transform: uppercase; font-family: var(--font-serif); letter-spacing: 0.5px; color: #633F28; margin: 0 0 8px 0; display: flex; align-items: center; gap: 4px;">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                                Mã ưu đãi khả dụng
+                            </h4>
+                            <div id="coupons-list-render" style="display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; padding-right: 2px;">
+                                <!-- Render bởi JS -->
+                            </div>
+                        </div>
+
+                        <!-- Phương thức thanh toán (Render bởi JS) -->
+                        <div id="payment-method-container" class="cart-payment-right"></div>
+
+                        <div class="terms-agreement" style="margin: 1.1rem 0 1.15rem 0;">
+                            <label for="terms-agreement" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 0.83rem; line-height: 1.5; color: rgba(99, 63, 40, 0.84); font-weight: 400; margin: 0;">
+                                <input type="checkbox" id="terms-agreement">
+                                <span>Tôi đã đọc và đồng ý với <a href="/chinh-sach/terms-of-service.html" target="_blank" rel="noopener" style="color: #633F28; font-weight: 700; text-decoration: underline;">Điều khoản sử dụng</a>, <a href="/chinh-sach/return-refund-policy.html" target="_blank" rel="noopener" style="color: #633F28; font-weight: 700; text-decoration: underline;">Chính sách đổi trả</a> và <a href="/chinh-sach/privacy-policy.html" target="_blank" rel="noopener" style="color: #633F28; font-weight: 700; text-decoration: underline;">Chính sách bảo mật</a> của Tiệm Nhà Gốm.</span>
+                            </label>
+                        </div>
+
+                        <button onclick="placeOrder()" class="btn-dark btn-place-order">Đặt hàng ngay</button>
+
+                        <div class="cart-micro-trust">
+                            <span><i class="ti ti-shield-check"></i> Bảo hiểm bể vỡ 100%</span>
+                            <span><i class="ti ti-package"></i> Đóng gói 5 lớp</span>
+                            <span><i class="ti ti-search"></i> Đồng kiểm</span>
                         </div>
                     </div>
                 </div>
@@ -136,6 +782,6 @@
 
     <div id="footer-placeholder"></div>
 
-    <script type="module" src="../js/cart.js?v=7"></script>
+    <script type="module" src="../js/cart.js?v=19"></script>
 </body>
 </html>

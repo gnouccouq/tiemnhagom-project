@@ -1,0 +1,983 @@
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+    --hdr-surface: #faf6f0;
+    --hdr-ink: #2b1a10;
+    --hdr-ink-2: #634938;
+    --hdr-ink-3: #967c6a;
+    --hdr-line: rgba(99, 63, 40, 0.15);
+    --hdr-dark: #1c120c;
+    --hdr-dark-card: #261912;
+    --hdr-dark-line: rgba(232, 204, 178, 0.14);
+    --hdr-clay: #633f28;
+    --hdr-clay-deep: #4a2d1b;
+    --hdr-terracotta: #9c7156;
+    --hdr-sand: #e8ccb2;
+    --hdr-cream: #faf4eb;
+    --hdr-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.tng-fs-open {
+    overflow: hidden !important;
+}
+
+body.tng-fs-open header.tng-hdr2-root {
+    z-index: 999999 !important;
+}
+
+body.tng-fs-open .floating-widgets,
+body.tng-fs-open .gemini-chat-widget,
+body.tng-fs-open #gemini-fab-btn,
+body.tng-fs-open .contact-fab-group {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+header.tng-hdr2-root {
+    position: relative;
+    z-index: 3000;
+}
+
+header.tng-hdr2-root .noel-fairy-lights {
+    pointer-events: none !important;
+}
+
+header.tng-hdr2-root .navbar.tng-hdr2 {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 82px !important;
+    padding: 14px clamp(16px, 2.4vw, 36px) 18px !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.78) 60%, rgba(255, 255, 255, 0) 100%) !important;
+    border: 0 !important;
+    border-bottom: 0 !important;
+    box-shadow: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    z-index: 3000 !important;
+    transition: background 0.35s ease !important;
+}
+
+header.tng-hdr2-root .navbar.tng-hdr2.transparent {
+    background: linear-gradient(180deg, rgba(28, 18, 12, 0.42) 0%, rgba(28, 18, 12, 0.14) 65%, rgba(28, 18, 12, 0) 100%) !important;
+}
+
+.tng-hdr2__inner {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    display: grid !important;
+    grid-template-columns: 1fr auto 1fr !important;
+    align-items: center !important;
+    gap: 16px !important;
+}
+
+/* Logo ngang */
+.tng-hdr2__logo {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    flex-shrink: 0;
+    text-decoration: none;
+}
+
+.tng-hdr2__logo img {
+    height: 52px !important;
+    width: auto !important;
+    max-width: 260px !important;
+    object-fit: contain;
+    display: block;
+    filter: brightness(0) saturate(100%) invert(18%) sepia(28%) saturate(920%) hue-rotate(344deg) brightness(92%) contrast(94%);
+    transition: opacity 0.25s ease, filter 0.3s ease;
+}
+
+.tng-hdr2__logo:hover img {
+    opacity: 0.82;
+}
+
+header.tng-hdr2-root .navbar.tng-hdr2.transparent .tng-hdr2__logo img {
+    filter: brightness(0) invert(1) !important;
+}
+
+/* Search Pill */
+.tng-hdr2__search-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    width: min(370px, 38vw);
+    height: 42px;
+    padding: 0 10px 0 16px;
+    border-radius: 999px;
+    background: rgba(250, 246, 240, 0.9);
+    border: 1px solid var(--hdr-line);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    color: var(--hdr-ink-2);
+    font: 500 13.5px/1 'Inter', system-ui, sans-serif;
+    cursor: pointer;
+    transition: border-color 0.25s, background-color 0.25s, box-shadow 0.25s;
+}
+
+.tng-hdr2__search-pill:hover {
+    background: #ffffff;
+    border-color: var(--hdr-terracotta);
+    box-shadow: 0 10px 26px -14px rgba(43, 26, 16, 0.24);
+}
+
+.tng-hdr2__search-pill span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tng-hdr2__search-pill kbd {
+    margin-left: auto;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid var(--hdr-line);
+    font: 500 11px/1 'JetBrains Mono', monospace;
+    color: var(--hdr-ink-3);
+    flex-shrink: 0;
+}
+
+/* Right actions */
+.tng-hdr2__right {
+    display: flex;
+    align-items: center;
+    justify-self: end;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+header.tng-hdr2-root .tng-hdr2__right .nav-icon-btn,
+header.tng-hdr2-root .navbar.tng-hdr2.transparent .tng-hdr2__right .nav-icon-btn {
+    position: relative !important;
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 50% !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    border: 1px solid rgba(99, 63, 40, 0.14) !important;
+    color: var(--hdr-ink) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    box-shadow: 0 4px 14px -8px rgba(43, 26, 16, 0.24);
+    will-change: transform;
+    transition: background-color 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+
+header.tng-hdr2-root .navbar.tng-hdr2.transparent .tng-hdr2__right .nav-icon-btn svg {
+    color: var(--hdr-ink) !important;
+    stroke: var(--hdr-ink) !important;
+}
+
+header.tng-hdr2-root .tng-hdr2__right .nav-icon-btn:hover {
+    background: #ffffff !important;
+    border-color: var(--hdr-clay) !important;
+    box-shadow: 0 10px 24px -10px rgba(43, 26, 16, 0.3);
+}
+
+header.tng-hdr2-root .tng-hdr2__right .nav-icon-btn svg {
+    width: 19px !important;
+    height: 19px !important;
+    stroke: currentColor !important;
+}
+
+header.tng-hdr2-root .tng-hdr2__right .badge {
+    background: var(--hdr-terracotta) !important;
+    color: #ffffff !important;
+    border: 2px solid #ffffff !important;
+}
+
+header.tng-hdr2-root .tng-hdr2__right .nav-icon-btn.tng-hdr2__search-mobile {
+    display: none !important;
+}
+
+header.tng-hdr2-root #auth-section {
+    display: inline-flex !important;
+    align-items: center !important;
+}
+
+header.tng-hdr2-root #auth-section .user-icon-link,
+header.tng-hdr2-root #auth-section .user-avatar-btn,
+header.tng-hdr2-root #auth-section .user-profile-trigger {
+    width: 42px !important;
+    height: 42px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+    flex-shrink: 0 !important;
+}
+
+header.tng-hdr2-root #auth-section img {
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    min-height: 42px !important;
+    border-radius: 50% !important;
+    object-fit: cover !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.92) !important;
+    box-shadow: 0 4px 14px -8px rgba(43, 26, 16, 0.28);
+    display: block !important;
+}
+
+header.tng-hdr2-root #auth-section .header-login-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 7px !important;
+    height: 42px !important;
+    padding: 0 18px !important;
+    border-radius: 999px !important;
+    background: rgba(250, 246, 240, 0.92) !important;
+    border: 1px solid var(--hdr-line) !important;
+    color: var(--hdr-ink) !important;
+    font: 600 13.5px/1 'Inter', system-ui, sans-serif !important;
+    text-decoration: none !important;
+    white-space: nowrap !important;
+    transition: border-color 0.25s, background-color 0.25s !important;
+}
+
+header.tng-hdr2-root #auth-section .header-login-btn:hover {
+    background: #ffffff !important;
+    border-color: var(--hdr-clay) !important;
+}
+
+header.tng-hdr2-root #auth-section .header-login-btn svg,
+header.tng-hdr2-root .navbar.tng-hdr2.transparent #auth-section .header-login-btn svg {
+    color: var(--hdr-ink) !important;
+    stroke: var(--hdr-ink) !important;
+    fill: none !important;
+}
+
+/* Fix tương phản nút Đăng xuất trong User Dropdown */
+header.tng-hdr2-root .user-dropdown-menu li button#btn-logout-header {
+    background: transparent !important;
+    color: #4A2D1B !important;
+    border-radius: 999px !important;
+    transition: background-color 0.2s ease, color 0.2s ease !important;
+}
+
+header.tng-hdr2-root .user-dropdown-menu li button#btn-logout-header svg {
+    color: #633F28 !important;
+    stroke: currentColor !important;
+    transition: color 0.2s ease, transform 0.2s ease !important;
+}
+
+header.tng-hdr2-root .user-dropdown-menu li button#btn-logout-header:hover {
+    background-color: #4A2D1B !important;
+    color: #FAF4EB !important;
+}
+
+header.tng-hdr2-root .user-dropdown-menu li button#btn-logout-header:hover svg {
+    color: #FAF4EB !important;
+    stroke: #FAF4EB !important;
+}
+
+.tng-hdr2__menu-btn {
+    position: relative !important;
+    z-index: 20 !important;
+    pointer-events: auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    height: 42px !important;
+    padding: 0 20px !important;
+    border-radius: 999px !important;
+    background: var(--hdr-clay-deep) !important;
+    color: var(--hdr-cream) !important;
+    border: 1px solid transparent !important;
+    font: 600 14px/1 'Inter Tight', 'Inter', system-ui, sans-serif !important;
+    letter-spacing: -0.01em !important;
+    cursor: pointer !important;
+    box-shadow: 0 10px 24px -12px rgba(43, 26, 16, 0.5);
+    will-change: transform;
+    transition: background-color 0.25s, color 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+
+.tng-hdr2__menu-btn:hover {
+    background: var(--hdr-clay) !important;
+    box-shadow: 0 14px 28px -12px rgba(43, 26, 16, 0.62);
+}
+
+/* Trên banner tối: nút Menu dùng sắc Men Kem Ấm #E8CCB2 chữ nâu đậm để nổi bật sang trọng */
+header.tng-hdr2-root .navbar.tng-hdr2.transparent .tng-hdr2__menu-btn {
+    background: var(--hdr-sand) !important;
+    color: var(--hdr-ink) !important;
+    border-color: rgba(255, 255, 255, 0.4) !important;
+    box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.45);
+}
+
+header.tng-hdr2-root .navbar.tng-hdr2.transparent .tng-hdr2__menu-btn:hover {
+    background: var(--hdr-cream) !important;
+}
+
+.tng-hdr2__menu-bars {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    width: 16px;
+}
+
+.tng-hdr2__menu-bars i {
+    display: block;
+    height: 1.75px;
+    border-radius: 99px;
+    background: currentColor;
+    transition: width 0.3s var(--hdr-ease);
+}
+
+.tng-hdr2__menu-bars i:first-child { width: 16px; }
+.tng-hdr2__menu-bars i:last-child { width: 11px; }
+.tng-hdr2__menu-btn:hover .tng-hdr2__menu-bars i:last-child { width: 16px; }
+
+.tng-hdr2__menu-btn:active {
+    transform: scale(0.95);
+}
+
+/* ==========================================================================
+   FULL-SCREEN GLAZE MENU OVERLAY (#tng-fs-menu)
+   ========================================================================== */
+.tng-fs-menu {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 99999 !important;
+    background: var(--hdr-dark) !important;
+    color: var(--hdr-cream) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    padding: 14px clamp(16px, 2.4vw, 36px) 28px !important;
+    clip-path: inset(0 0 100% 0);
+    transition: clip-path 0.65s var(--hdr-ease);
+    pointer-events: none;
+    overflow-y: auto;
+}
+
+.tng-fs-menu.is-open {
+    clip-path: inset(0 0 0 0) !important;
+    pointer-events: auto !important;
+}
+
+.tng-fs-menu__top {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.tng-fs-menu__logo img {
+    height: 52px !important;
+    width: auto !important;
+    filter: brightness(0) invert(1) !important;
+    opacity: 0.94;
+    display: block;
+}
+
+.tng-fs-menu__close {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    height: 42px !important;
+    padding: 0 20px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    background: var(--hdr-sand) !important;
+    color: var(--hdr-ink) !important;
+    font: 600 14px/1 'Inter Tight', 'Inter', system-ui, sans-serif !important;
+    letter-spacing: -0.01em !important;
+    cursor: pointer !important;
+    box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.45);
+    will-change: transform;
+    transition: background-color 0.25s, color 0.25s, box-shadow 0.25s;
+}
+
+.tng-fs-menu__close:hover {
+    background: var(--hdr-cream) !important;
+}
+
+.tng-fs-menu__close svg {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.4s var(--hdr-ease);
+}
+
+.tng-fs-menu__close:hover svg {
+    transform: rotate(90deg);
+}
+
+.tng-fs-menu__body {
+    display: grid !important;
+    grid-template-columns: 1.35fr 0.65fr !important;
+    align-items: center !important;
+    gap: clamp(28px, 4vw, 64px) !important;
+    max-width: 1380px !important;
+    width: 100% !important;
+    margin: auto !important;
+    padding: 20px 0 !important;
+}
+
+.tng-fs-menu__body.is-mega-open {
+    grid-template-columns: 1.35fr 0.65fr !important;
+}
+
+.tng-fs-menu__links {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 2px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+}
+
+.tng-fs-menu__item {
+    display: block !important;
+    width: 100% !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    border-bottom: 1px solid var(--hdr-dark-line) !important;
+}
+
+.tng-fs-menu__link {
+    display: flex !important;
+    align-items: baseline !important;
+    gap: 16px !important;
+    padding: 10px 0 !important;
+    text-decoration: none !important;
+    color: var(--hdr-cream) !important;
+    background: none !important;
+    -webkit-text-fill-color: unset !important;
+    transition: padding-left 0.4s var(--hdr-ease) !important;
+}
+
+.tng-fs-menu__link .fs-num {
+    font: 500 12px/1 'JetBrains Mono', monospace;
+    color: var(--hdr-sand);
+    opacity: 0.65;
+    flex-shrink: 0;
+}
+
+.tng-fs-menu__link b {
+    font: 400 clamp(32px, 4.2vw, 58px)/1.02 'Anton', 'Be Vietnam Pro', sans-serif;
+    text-transform: uppercase;
+    color: rgba(250, 244, 235, 0.64);
+    letter-spacing: 0.005em;
+    transition: color 0.25s;
+}
+
+.tng-fs-menu__link .fs-arrow {
+    margin-left: auto;
+    font: 500 14px/1 'JetBrains Mono', monospace;
+    color: var(--hdr-sand);
+    opacity: 0.55;
+    transition: transform 0.35s var(--hdr-ease), opacity 0.25s;
+}
+
+.tng-fs-menu__link:hover,
+.tng-fs-menu__link.is-active {
+    padding-left: 14px !important;
+}
+
+.tng-fs-menu__link:hover b,
+.tng-fs-menu__link.is-active b {
+    color: var(--hdr-cream);
+}
+
+.tng-fs-menu__link.is-active .fs-num,
+.tng-fs-menu__link.is-active .fs-arrow {
+    opacity: 1;
+}
+
+.tng-fs-menu__body.is-mega-open [data-fs-key="products"] .fs-arrow {
+    opacity: 1;
+    transform: rotate(180deg);
+}
+
+/* Mega Menu Accordion xổ ngay bên dưới "01 Sản phẩm gốm" */
+.tng-fs-mega-wrap {
+    display: grid !important;
+    grid-template-rows: 0fr !important;
+    transition: grid-template-rows 0.5s var(--hdr-ease) !important;
+}
+
+.tng-fs-menu__body.is-mega-open .tng-fs-mega-wrap {
+    grid-template-rows: 1fr !important;
+}
+
+.tng-fs-mega-inner {
+    overflow: hidden;
+    min-height: 0;
+}
+
+.tng-fs-mega {
+    margin: 8px 0 22px 28px;
+    padding: 20px 24px 18px;
+    border-radius: 22px;
+    background: rgba(250, 244, 235, 0.035);
+    border: 1px solid rgba(232, 204, 178, 0.14);
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: opacity 0.35s var(--hdr-ease), transform 0.4s var(--hdr-ease);
+}
+
+.tng-fs-menu__body.is-mega-open .tng-fs-mega {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.tng-fs-mega #mega-menu-categories {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 22px 28px !important;
+    padding: 0 !important;
+}
+
+.tng-fs-mega #mega-menu-categories .mega-col {
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+.tng-fs-mega #mega-menu-categories .mega-group-link {
+    display: inline-block !important;
+    text-decoration: none !important;
+    margin: 0 0 10px !important;
+    padding: 0 !important;
+    border: 0 !important;
+}
+
+.tng-fs-mega #mega-menu-categories .mega-col h4 {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-bottom: 0 !important;
+    font-family: 'Anton', 'Be Vietnam Pro', sans-serif !important;
+    font-weight: 400 !important;
+    font-size: 21px !important;
+    line-height: 1.15 !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--hdr-cream) !important;
+    transition: color 0.25s ease, transform 0.3s var(--hdr-ease);
+}
+
+.tng-fs-mega #mega-menu-categories .mega-col h4::after {
+    display: none !important;
+}
+
+.tng-fs-mega #mega-menu-categories .mega-group-link:hover h4 {
+    color: var(--hdr-sand) !important;
+    transform: translateX(4px);
+}
+
+.tng-fs-mega #mega-menu-categories .mega-col > a:not(.mega-group-link) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 3.5px 0 !important;
+    font-family: 'Inter', system-ui, sans-serif !important;
+    font-size: 13.5px !important;
+    font-weight: 400 !important;
+    line-height: 1.45 !important;
+    color: rgba(250, 244, 235, 0.68) !important;
+    text-decoration: none !important;
+    transition: color 0.2s ease, transform 0.3s var(--hdr-ease);
+}
+
+.tng-fs-mega #mega-menu-categories .mega-col > a:not(.mega-group-link):hover {
+    color: var(--hdr-sand) !important;
+    transform: translateX(5px);
+}
+
+.tng-fs-mega__foot {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--hdr-dark-line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tng-fs-mega__foot a {
+    padding: 6px 13px;
+    border-radius: 999px;
+    font: 500 12px/1 'Inter', sans-serif;
+    color: var(--hdr-sand);
+    background: rgba(250, 244, 235, 0.06);
+    border: 1px solid rgba(232, 204, 178, 0.18);
+    text-decoration: none;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.tng-fs-mega__foot a:hover {
+    background: var(--hdr-sand);
+    color: var(--hdr-ink);
+}
+
+/* Preview Column */
+.tng-fs-menu__preview {
+    display: block !important;
+    position: relative !important;
+    aspect-ratio: 4 / 5 !important;
+    max-height: 420px !important;
+    width: 100% !important;
+    border-radius: 24px !important;
+    overflow: hidden !important;
+    border: 1px solid var(--hdr-dark-line) !important;
+    background: var(--hdr-dark-card) !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+.tng-fs-menu__preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.tng-fs-menu__cap {
+    position: absolute;
+    inset: auto 14px 14px 14px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(28, 18, 12, 0.76);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(232, 204, 178, 0.2);
+    font-size: 12.5px;
+    color: var(--hdr-cream);
+}
+
+/* Footer inside Full-Screen Menu */
+.tng-fs-menu__foot {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding-top: 18px;
+    border-top: 1px solid var(--hdr-dark-line);
+    font-size: 13px;
+    color: rgba(250, 244, 235, 0.68);
+}
+
+.tng-fs-menu__foot a {
+    color: var(--hdr-sand);
+    text-decoration: none;
+}
+
+.tng-fs-menu__foot a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 960px) {
+    .tng-hdr2__inner { grid-template-columns: auto 1fr !important; }
+    .tng-hdr2__search-pill { display: none !important; }
+    header.tng-hdr2-root .tng-hdr2__right .nav-icon-btn.tng-hdr2__search-mobile { display: inline-flex !important; }
+    .tng-fs-menu__body,
+    .tng-fs-menu__body.is-mega-open {
+        grid-template-columns: 1fr !important;
+        gap: 20px;
+        margin: 12px auto !important;
+    }
+    .tng-fs-menu__preview { display: none !important; }
+    .tng-fs-mega { margin: 4px 0 14px 0; padding: 14px; }
+    .tng-fs-mega #mega-menu-categories { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+@media (max-width: 600px) {
+    .tng-fs-mega #mega-menu-categories { grid-template-columns: 1fr !important; }
+    header.tng-hdr2-root .navbar.tng-hdr2 { min-height: 60px !important; padding: 10px 14px 12px !important; }
+    .tng-hdr2__logo img { height: 34px !important; max-width: 150px !important; }
+    .tng-hdr2__right { gap: 8px !important; }
+    header.tng-hdr2-root .tng-hdr2__right .nav-icon-btn,
+    header.tng-hdr2-root .navbar.tng-hdr2.transparent .tng-hdr2__right .nav-icon-btn {
+        width: 36px !important;
+        height: 36px !important;
+    }
+    header.tng-hdr2-root .tng-hdr2__right .nav-icon-btn svg { width: 17px !important; height: 17px !important; }
+    header.tng-hdr2-root .navbar.tng-hdr2 .tng-hdr2__right .tng-hide-xs { display: none !important; }
+    header.tng-hdr2-root #auth-section .header-login-btn span { display: none !important; }
+    header.tng-hdr2-root #auth-section .user-icon-link,
+    header.tng-hdr2-root #auth-section .user-avatar-btn,
+    header.tng-hdr2-root #auth-section .user-profile-trigger,
+    header.tng-hdr2-root #auth-section .header-login-btn {
+        width: 36px !important;
+        height: 36px !important;
+        padding: 0 !important;
+        justify-content: center !important;
+    }
+    header.tng-hdr2-root #auth-section img {
+        width: 36px !important;
+        height: 36px !important;
+        min-width: 36px !important;
+        min-height: 36px !important;
+    }
+    .tng-hdr2__menu-btn,
+    .tng-fs-menu__close { height: 36px !important; padding: 0 13px !important; font-size: 13px !important; gap: 6px !important; }
+    .tng-fs-menu__logo img { height: 36px !important; }
+}
+
+/* ==========================================================================
+   EDITORIAL CERAMIC COMMAND PALETTE SEARCH MODAL (#tng-search-backdrop)
+   ========================================================================== */
+#tng-search-backdrop {
+    background: rgba(28, 18, 12, 0.54) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+}
+
+#tng-search-backdrop .tng-search-modal {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    border-radius: 28px !important;
+    box-shadow: 0 36px 90px -24px rgba(28, 18, 12, 0.45) !important;
+    overflow: hidden !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+#tng-search-backdrop .tng-search-header {
+    padding: 18px 22px !important;
+    border-bottom: 1px solid rgba(43, 26, 16, 0.1) !important;
+    background: #FFFFFF !important;
+    gap: 12px !important;
+}
+
+#tng-search-backdrop .tng-search-icon {
+    color: #9C7156 !important;
+}
+
+#tng-search-backdrop #tng-search-input {
+    font-family: 'Inter Tight', 'Inter', sans-serif !important;
+    font-size: 17px !important;
+    font-weight: 500 !important;
+    color: #1C120C !important;
+}
+
+#tng-search-backdrop #tng-search-input::placeholder {
+    color: rgba(43, 26, 16, 0.4) !important;
+}
+
+#tng-search-backdrop #tng-search-close-btn {
+    padding: 6px 14px !important;
+    border-radius: 999px !important;
+    background: #FAF4EB !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    color: #2B1A10 !important;
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease !important;
+}
+
+#tng-search-backdrop #tng-search-close-btn:hover {
+    background: #1C120C !important;
+    border-color: #1C120C !important;
+    color: #FAF4EB !important;
+}
+
+#tng-search-backdrop .tng-search-body {
+    padding: 20px 24px 24px !important;
+    background: #FFFFFF !important;
+}
+
+#tng-search-backdrop .tng-search-section-title {
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    font-size: 10.5px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.18em !important;
+    text-transform: uppercase !important;
+    color: #9C7156 !important;
+    margin: 18px 0 12px !important;
+}
+
+#tng-search-backdrop .tng-search-section-title:first-child {
+    margin-top: 2px !important;
+}
+
+#tng-search-backdrop .tng-search-clear-all-btn {
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    font-size: 10.5px !important;
+    color: #9C7156 !important;
+}
+
+#tng-search-backdrop .tng-search-clear-all-btn:hover {
+    color: #1C120C !important;
+}
+
+#tng-search-backdrop .tng-search-chip {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    border-radius: 999px !important;
+    padding: 8px 15px !important;
+    font-family: 'Inter', sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    color: #2B1A10 !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.25s ease !important;
+}
+
+#tng-search-backdrop .tng-search-chip:hover {
+    background: #1C120C !important;
+    border-color: #1C120C !important;
+    color: #FAF4EB !important;
+    transform: translateY(-1px);
+}
+
+#tng-search-backdrop .tng-search-cats-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)) !important;
+    gap: 10px !important;
+}
+
+#tng-search-backdrop .tng-search-cat-item {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(43, 26, 16, 0.12) !important;
+    border-radius: 18px !important;
+    padding: 12px 14px !important;
+    color: #2B1A10 !important;
+    font-family: 'Inter Tight', 'Inter', sans-serif !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    gap: 11px !important;
+    transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease, transform 0.25s ease !important;
+}
+
+#tng-search-backdrop .tng-search-cat-icon {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 50% !important;
+    background: #FAF4EB !important;
+    color: #4A2D1B !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0;
+    transition: background-color 0.22s ease, color 0.22s ease !important;
+}
+
+#tng-search-backdrop .tng-search-cat-item:hover {
+    background: #1C120C !important;
+    border-color: #1C120C !important;
+    color: #FAF4EB !important;
+    transform: translateY(-2px);
+}
+
+#tng-search-backdrop .tng-search-cat-item:hover .tng-search-cat-icon {
+    background: #E8CCB2 !important;
+    color: #1C120C !important;
+}
+
+/* Search Results Items */
+#tng-search-backdrop .tng-search-item {
+    border-radius: 16px !important;
+    border: 1px solid transparent !important;
+    transition: background-color 0.18s ease, border-color 0.18s ease !important;
+}
+
+#tng-search-backdrop .tng-search-item:hover,
+#tng-search-backdrop .tng-search-item.highlighted {
+    background: #FAF4EB !important;
+    border-color: rgba(43, 26, 16, 0.12) !important;
+}
+
+#tng-search-backdrop .tng-search-item-title {
+    font-family: 'Inter Tight', 'Inter', sans-serif !important;
+    color: #1C120C !important;
+}
+
+#tng-search-backdrop .tng-search-item-price {
+    font-family: 'Inter Tight', 'Inter', sans-serif !important;
+    color: #4A2D1B !important;
+    font-weight: 700 !important;
+}
+
+/* Footer Keyboard Hints */
+#tng-search-backdrop .tng-search-footer {
+    background: #FAF4EB !important;
+    border-top: 1px solid rgba(43, 26, 16, 0.1) !important;
+    padding: 12px 24px !important;
+    color: rgba(43, 26, 16, 0.65) !important;
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+    font-size: 11px !important;
+}
+
+#tng-search-backdrop .tng-search-footer kbd {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(43, 26, 16, 0.16) !important;
+    color: #2B1A10 !important;
+    border-radius: 7px !important;
+    box-shadow: 0 1px 0 rgba(43, 26, 16, 0.12) !important;
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+}
+
+#tng-search-backdrop #tng-search-view-all {
+    color: #4A2D1B !important;
+    font-weight: 600 !important;
+}
+
+/* ==========================================================================
+   GLOBAL FLOATING CURSOR BUBBLE ("Xem" — SCALEUP CERAMIC GLAZE STYLE)
+   ========================================================================== */
+.tng-cursor-bubble {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 82px;
+    height: 82px;
+    margin-left: -41px;
+    margin-top: -41px;
+    border-radius: 50%;
+    background: #E8CCB2;
+    color: #1C120C;
+    border: 1.5px solid rgba(250, 244, 235, 0.85);
+    box-shadow: 0 18px 38px -12px rgba(28, 18, 12, 0.38);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Inter Tight', 'Inter', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    pointer-events: none;
+    z-index: 999998;
+    opacity: 0;
+    scale: 0.25;
+    will-change: transform, opacity, scale;
+    transition: opacity 0.24s ease, scale 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.tng-cursor-bubble.is-visible {
+    opacity: 1;
+    scale: 1;
+}
+
+@media (hover: none), (pointer: coarse) {
+    .tng-cursor-bubble {
+        display: none !important;
+    }
+}

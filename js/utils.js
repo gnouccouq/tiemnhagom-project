@@ -10,11 +10,11 @@ import {
 import {
     signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged,
     signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
-    RecaptchaVerifier, signInWithPhoneNumber
+    RecaptchaVerifier, signInWithPhoneNumber, OAuthProvider
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 import * as emailjs from 'https://cdn.jsdelivr.net/npm/@emailjs/browser@4/+esm';
 import { initGeminiAssistant } from "./gemini-assistant.js";
-import { initNoelTheme, noelEngine } from "./noel-theme.js?v=12";
+import { initNoelTheme, noelEngine } from "./noel-theme.js?v=13";
 export { initNoelTheme, noelEngine };
 import { initWebNotifications } from "./notifications.js";
 export { initWebNotifications };
@@ -1657,7 +1657,32 @@ export async function loginWithGoogle() {
         return true;
     } catch (error) {
         console.error(error);
-        showToast("Lỗi đăng nhập: " + error.message, "error");
+        if (error?.code !== 'auth/popup-closed-by-user') {
+            showToast("Lỗi đăng nhập Google: " + error.message, "error");
+        }
+        return false;
+    }
+}
+
+export async function loginWithApple() {
+    try {
+        const appleProvider = new OAuthProvider('apple.com');
+        appleProvider.addScope('email');
+        appleProvider.addScope('name');
+        await signInWithPopup(auth, appleProvider);
+        showToast("Đăng nhập Apple thành công!");
+        await new Promise(r => setTimeout(r, 500));
+        return true;
+    } catch (error) {
+        console.error(error);
+        if (error?.code === 'auth/popup-closed-by-user' || error?.code === 'auth/cancelled-popup-request') {
+            return false;
+        }
+        if (error?.code === 'auth/operation-not-allowed') {
+            showToast("Đăng nhập Apple trên Web chưa được bật trong Firebase Console.", "error");
+        } else {
+            showToast("Lỗi đăng nhập Apple: " + (error?.message || "Vui lòng thử lại."), "error");
+        }
         return false;
     }
 }
@@ -2617,7 +2642,10 @@ export function renderProductCard(product, id, favsList = [], linkBase = 'produc
                 <div class="rating-mini" style="display: none;">${starsHtml}</div>
             </div>
             <div class="product-price-block">
-                ${priceHtml}
+                <div class="product-price-foot">
+                    ${priceHtml}
+                    <a href="${linkUrl}" class="tng-pc-arrow" aria-label="Xem ${displayName}">&#8599;</a>
+                </div>
                 ${flashSaleBarHtml}
                 ${memPriceHtml}
             </div>
@@ -3527,7 +3555,10 @@ export async function loadSharedComponents(pathPrefix = './') {
             // Tự động điều chỉnh đường dẫn dựa trên vị trí trang
             return html
                 .replace(/src="Asset\//g, `src="${pathPrefix}Asset/`)
+                .replace(/data-preview="Asset\//g, `data-preview="${pathPrefix}Asset/`)
+                .replace(/href="css\//g, `href="${pathPrefix}css/`)
                 .replace(/href="\.\/"/g, `href="${pathPrefix}"`)
+                .replace(/href="login\//g, `href="${pathPrefix}login/`)
                 .replace(/href="products\//g, `href="${pathPrefix}products/`)
                 .replace(/href="collections\//g, `href="${pathPrefix}collections/`)
                 .replace(/href="about\//g, `href="${pathPrefix}about/`)
@@ -3642,12 +3673,197 @@ export async function loadSharedComponents(pathPrefix = './') {
                 }
             });
 
-            // Kích hoạt menu mobile sau khi load xong HTML
-            const menuToggle = document.getElementById('menu-toggle');
+            // Kích hoạt Full-Screen Glaze Menu (Phương án 2) nếu có
+            const fsMenu = document.getElementById('tng-fs-menu');
+            const fsBody = document.getElementById('tng-fs-body');
+            const fsClose = document.getElementById('tng-fs-close');
+            const fsPreviewImg = document.getElementById('tng-fs-preview-img');
+            const fsPreviewCap = document.getElementById('tng-fs-preview-cap');
+            const menuToggle = document.getElementById('tng-fs-open') || document.getElementById('menu-toggle');
             const bottomMenuToggle = document.getElementById('mobile-bottom-menu-toggle');
             const navLinks = document.getElementById('nav-links');
 
-            if (navLinks) {
+            if (fsMenu) {
+                const fsLinks = Array.from(fsMenu.querySelectorAll('[data-fs-key]'));
+                const openFsMenu = () => {
+                    if (fsBody) fsBody.classList.remove('is-mega-open');
+                    fsLinks.forEach(a => a.classList.remove('is-active'));
+                    fsMenu.classList.add('is-open');
+                    fsMenu.setAttribute('aria-hidden', 'false');
+                    document.body.classList.add('tng-fs-open');
+                    if (menuToggle) menuToggle.setAttribute('aria-expanded', 'true');
+                };
+                const closeFsMenu = () => {
+                    fsMenu.classList.remove('is-open');
+                    fsMenu.setAttribute('aria-hidden', 'true');
+                    document.body.classList.remove('tng-fs-open');
+                    if (menuToggle) menuToggle.setAttribute('aria-expanded', 'false');
+                };
+                if (menuToggle) menuToggle.onclick = () => fsMenu.classList.contains('is-open') ? closeFsMenu() : openFsMenu();
+                if (bottomMenuToggle) bottomMenuToggle.onclick = () => fsMenu.classList.contains('is-open') ? closeFsMenu() : openFsMenu();
+                if (fsClose) fsClose.onclick = closeFsMenu;
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && fsMenu.classList.contains('is-open')) closeFsMenu();
+                });
+
+                // Hiệu ứng Magnetic Spring toàn trang (giống scaleupvn.com) cho toàn bộ Button & CTA
+                const isFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+                const isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (isFinePointer && !isReducedMotion && !window.__tngMagneticInit) {
+                    window.__tngMagneticInit = true;
+                    const MAG_SEL = [
+                        'button:not(:disabled):not(.auth-pw-toggle-btn):not(.no-magnetic):not(.btn-minimal)',
+                        '.btn:not(:disabled):not(.no-magnetic)',
+                        '.btn-dark:not(:disabled)',
+                        '.btn-google:not(:disabled)',
+                        '.tng-sec-cta',
+                        '.tng-hdr2__search-pill',
+                        '.tng-hdr2__right .nav-icon-btn',
+                        '.tng-hdr2__menu-btn',
+                        '.tng-fs-menu__close',
+                        '#auth-section .header-login-btn',
+                        '#auth-section .user-icon-link',
+                        '#auth-section .user-avatar-btn',
+                        '#auth-section .user-profile-trigger',
+                        '.tng-ft__social-btn',
+                        '.tng-ft__app-btn',
+                        '.tng-ft__pill',
+                        '.float-btn'
+                    ].join(', ');
+                    let activeMag = null;
+                    const resetMag = (el) => {
+                        if (!el) return;
+                        el.style.transition = 'transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease';
+                        el.style.transform = '';
+                    };
+                    document.addEventListener('pointermove', (e) => {
+                        if (e.pointerType !== 'mouse') return;
+                        const target = e.target && e.target.closest ? e.target.closest(MAG_SEL) : null;
+                        if (activeMag && activeMag !== target) resetMag(activeMag);
+                        activeMag = target;
+                        if (!target || target.closest('.user-dropdown-menu, .contact-fab-menu, .tng-fs-mega')) {
+                            if (activeMag) { resetMag(activeMag); activeMag = null; }
+                            return;
+                        }
+                        const r = target.getBoundingClientRect();
+                        const isWide = r.width > 180;
+                        const factorX = isWide ? 0.06 : 0.22;
+                        const factorY = isWide ? 0.16 : 0.3;
+                        const dx = Math.max(-10, Math.min(10, (e.clientX - r.left - r.width / 2) * factorX));
+                        const dy = Math.max(-7, Math.min(7, (e.clientY - r.top - r.height / 2) * factorY));
+                        target.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease';
+                        target.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+                    }, { passive: true });
+                    document.addEventListener('pointerleave', () => {
+                        resetMag(activeMag);
+                        activeMag = null;
+                    });
+                    document.addEventListener('pointerout', (e) => {
+                        if (activeMag && !activeMag.contains(e.relatedTarget)) {
+                            resetMag(activeMag);
+                            activeMag = null;
+                        }
+                    });
+
+                    // Bong bóng con trỏ "Xem" toàn trang (60fps lerp mượt, không giật)
+                    if (!document.getElementById('tng-cursor-bubble') && !document.body.classList.contains('admin-dashboard-layout')) {
+                        const bubble = document.createElement('div');
+                        bubble.id = 'tng-cursor-bubble';
+                        bubble.className = 'tng-cursor-bubble';
+                        bubble.setAttribute('aria-hidden', 'true');
+                        bubble.textContent = 'Xem';
+                        document.body.appendChild(bubble);
+
+                        const CURSOR_SEL = [
+                            '[data-cursor]',
+                            '.product-card-image',
+                            '.collection-banner',
+                            '.collection-card',
+                            '.lookbook-preview-card',
+                            '.tng-eco-card',
+                            '.home-blog-card .home-blog-img-wrapper',
+                            '.flw-card-media',
+                            '[data-drag]'
+                        ].join(', ');
+
+                        let cx = -200, cy = -200, tx = -200, ty = -200;
+                        let bubbleVisible = false;
+                        let bubbleRaf = 0;
+
+                        const tickBubble = () => {
+                            cx += (tx - cx) * 0.18;
+                            cy += (ty - cy) * 0.18;
+                            bubble.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0)`;
+                            if (bubbleVisible || Math.abs(tx - cx) > 0.2 || Math.abs(ty - cy) > 0.2) {
+                                bubbleRaf = requestAnimationFrame(tickBubble);
+                            } else {
+                                bubbleRaf = 0;
+                            }
+                        };
+
+                        const getCursorLabel = (el) => {
+                            if (el.dataset && el.dataset.cursor && el.dataset.cursor !== 'view') return el.dataset.cursor;
+                            if (el.matches('[data-drag]')) return 'Kéo';
+                            if (el.matches('.home-blog-img-wrapper')) return 'Đọc';
+                            return 'Xem';
+                        };
+
+                        document.addEventListener('pointermove', (e) => {
+                            if (e.pointerType !== 'mouse') return;
+                            tx = e.clientX;
+                            ty = e.clientY;
+
+                            const hit = e.target && e.target.closest ? e.target.closest(CURSOR_SEL) : null;
+                            const blocked = e.target && e.target.closest && e.target.closest('#tng-fs-menu, #tng-search-backdrop, button');
+                            if (hit && !blocked) {
+                                const lbl = getCursorLabel(hit);
+                                if (bubble.textContent !== lbl) bubble.textContent = lbl;
+                                if (!bubbleVisible) {
+                                    // Snap nhẹ gần vị trí vào để không bay ngang từ mép cũ
+                                    cx = tx;
+                                    cy = ty;
+                                    bubble.style.transform = `translate3d(${cx.toFixed(2)}px, ${cy.toFixed(2)}px, 0)`;
+                                    bubbleVisible = true;
+                                    bubble.classList.add('is-visible');
+                                }
+                                if (!bubbleRaf) bubbleRaf = requestAnimationFrame(tickBubble);
+                            } else if (bubbleVisible) {
+                                bubbleVisible = false;
+                                bubble.classList.remove('is-visible');
+                            }
+                        }, { passive: true });
+
+                        document.addEventListener('pointerleave', () => {
+                            bubbleVisible = false;
+                            bubble.classList.remove('is-visible');
+                        });
+                    }
+                }
+
+                fsLinks.forEach(link => {
+                    link.addEventListener('pointerenter', () => {
+                        if (window.innerWidth <= 960) return;
+                        const key = link.dataset.fsKey;
+                        fsLinks.forEach(a => a.classList.toggle('is-active', a === link));
+                        if (fsPreviewImg && link.dataset.preview) fsPreviewImg.src = link.dataset.preview;
+                        if (fsPreviewCap && link.dataset.cap) fsPreviewCap.textContent = link.dataset.cap;
+                        if (fsBody) fsBody.classList.toggle('is-mega-open', key === 'products');
+                    });
+                    if (link.dataset.fsKey === 'products') {
+                        link.addEventListener('click', (e) => {
+                            if (window.innerWidth <= 960 && fsBody) {
+                                const willOpen = !fsBody.classList.contains('is-mega-open');
+                                if (willOpen) {
+                                    e.preventDefault();
+                                    fsBody.classList.add('is-mega-open');
+                                    link.classList.add('is-active');
+                                }
+                            }
+                        });
+                    }
+                });
+            } else if (navLinks) {
                 const navbar = document.querySelector('.navbar');
                 const toggleMenu = () => {
                     const isActive = navLinks.classList.toggle('active');
@@ -3720,6 +3936,17 @@ export async function loadSharedComponents(pathPrefix = './') {
                     document.body.appendChild(floatingWidgets);
                 }
                 setupScrollToTop();
+                const contactFab = document.getElementById('contact-fab-group');
+                if (contactFab && !window.__tngContactFabBound) {
+                    window.__tngContactFabBound = true;
+                    document.addEventListener('click', (e) => {
+                        const fab = document.getElementById('contact-fab-group');
+                        if (fab && fab.classList.contains('is-open') && !fab.contains(e.target)) {
+                            fab.classList.remove('is-open');
+                            fab.querySelector('.contact-fab-trigger')?.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+                }
             }
         }
 

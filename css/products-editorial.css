@@ -1,0 +1,310 @@
+/* ==========================================================================
+   TIỆM NHÀ GỐM — EDITORIAL PRODUCTS LISTING (SCALEUP + CERAMIC GLAZE)
+   Canvas: Pure White (#FFFFFF) + Deep Fired Glaze (#1C120C) + Cream (#FAF4EB)
+   Typography: Anton + Inter Tight + Inter + JetBrains Mono
+   ========================================================================== */
+
+:root {
+    --pr-white: #FFFFFF;
+    --pr-cream: #FAF4EB;
+    --pr-sand: #E8CCB2;
+    --pr-terracotta: #9C7156;
+    --pr-clay: #4A2D1B;
+    --pr-ink: #2B1A10;
+    --pr-glaze: #1C120C;
+    --pr-line: rgba(43, 26, 16, 0.11);
+    --pr-display: 'Anton', sans-serif;
+    --pr-tight: 'Inter Tight', 'Inter', sans-serif;
+    --pr-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --pr-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+body.products-page {
+    background-color: var(--pr-white) !important;
+    color: var(--pr-ink) !important;
+    font-family: var(--pr-sans) !important;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+}
+
+/* ---------- Editorial Rounded Dark Glaze Banner ---------- */
+body.products-page #col-hero {
+    position: relative !important;
+    width: auto !important;
+    max-width: 1480px !important;
+    height: clamp(190px, 22vw, 280px) !important;
+    min-height: 190px !important;
+    margin: 12px clamp(16px, 3vw, 44px) 28px !important;
+    border-radius: 32px !important;
+    overflow: hidden !important;
+    background-color: var(--pr-glaze) !important;
+    background-size: cover !important;
+    background-position: center 55% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    border: 1px solid rgba(232, 204, 178, 0.16) !important;
+    box-shadow: 0 26px 60px -28px rgba(28, 18, 12, 0.38) !important;
+}
+
+@media (min-width: 1568px) {
+    body.products-page #col-hero {
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+}
+
+body.products-page #col-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, rgba(28, 18, 12, 0.62) 0%, rgba(28, 18, 12, 0.84) 100%);
+    pointer-events: none;
+    z-index: 1;
+}
+
+body.products-page .tng-pr-kicker {
+    position: relative;
+    z-index: 2;
+    font-family: var(--pr-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--pr-sand);
+}
+
+body.products-page #hero-banner-title {
+    position: relative !important;
+    z-index: 2 !important;
+    font-family: var(--pr-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(38px, 5vw, 72px) !important;
+    line-height: 1.08 !important;
+    letter-spacing: 0.015em !important;
+    text-transform: uppercase !important;
+    color: var(--pr-cream) !important;
+    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.35) !important;
+    margin: 0 !important;
+    padding: 2px 20px 4px !important;
+    text-align: center !important;
+}
+
+/* ---------- Container & Category Pills ---------- */
+body.products-page .products-page-container {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 0 clamp(16px, 3vw, 44px) 48px !important;
+    box-sizing: border-box;
+}
+
+body.products-page .category-grid-section {
+    padding: 0 !important;
+    margin-bottom: 22px !important;
+}
+
+body.products-page .minimal-category-list {
+    justify-content: flex-start !important;
+    gap: 8px !important;
+}
+
+body.products-page .minimal-cat-item {
+    font-family: var(--pr-sans) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    color: var(--pr-ink) !important;
+    background: var(--pr-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.16) !important;
+    padding: 9px 18px !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease !important;
+}
+
+body.products-page .minimal-cat-item .cat-count {
+    font-family: var(--pr-mono) !important;
+    font-size: 11px !important;
+    color: var(--pr-terracotta) !important;
+    opacity: 0.9 !important;
+}
+
+body.products-page .minimal-cat-item:hover:not(.active) {
+    background: var(--pr-cream) !important;
+    border-color: var(--pr-clay) !important;
+}
+
+body.products-page .minimal-cat-item.active {
+    background: var(--pr-glaze) !important;
+    border-color: var(--pr-glaze) !important;
+    color: var(--pr-cream) !important;
+    box-shadow: 0 8px 20px -10px rgba(28, 18, 12, 0.45) !important;
+}
+
+body.products-page .minimal-cat-item.active .cat-count {
+    color: var(--pr-sand) !important;
+}
+
+body.products-page .sub-category-list {
+    justify-content: flex-start !important;
+    border-top: 1px solid var(--pr-line) !important;
+    padding-top: 14px !important;
+    margin-top: 14px !important;
+    gap: 7px !important;
+}
+
+body.products-page .minimal-subcat-item {
+    font-family: var(--pr-sans) !important;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    color: var(--pr-ink) !important;
+    background: var(--pr-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.1) !important;
+    padding: 6px 14px !important;
+    border-radius: 999px !important;
+}
+
+body.products-page .minimal-subcat-item.active {
+    background: var(--pr-clay) !important;
+    border-color: var(--pr-clay) !important;
+    color: var(--pr-cream) !important;
+}
+
+/* ---------- Editorial Filter & Sort Toolbar ---------- */
+body.products-page .app-listing-toolbar {
+    padding: 16px 0 !important;
+    margin-bottom: 26px !important;
+    border-top: 1px solid var(--pr-line);
+    border-bottom: 1px solid var(--pr-line);
+    gap: 12px !important;
+}
+
+body.products-page .app-search-pill-input {
+    background: var(--pr-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    color: var(--pr-ink) !important;
+    font-family: var(--pr-sans) !important;
+    font-size: 13.5px !important;
+    box-shadow: none !important;
+}
+
+body.products-page .app-search-pill-input:focus {
+    background: var(--pr-white) !important;
+    border-color: var(--pr-clay) !important;
+    box-shadow: 0 0 0 3px rgba(74, 45, 27, 0.08) !important;
+}
+
+body.products-page .app-filter-trigger-chip,
+body.products-page .app-sort-chip {
+    background: var(--pr-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.16) !important;
+    color: var(--pr-ink) !important;
+    font-family: var(--pr-sans) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+
+body.products-page .app-filter-trigger-chip:hover,
+body.products-page .app-sort-chip:hover:not(.active) {
+    background: var(--pr-cream) !important;
+    border-color: var(--pr-clay) !important;
+}
+
+body.products-page .app-filter-trigger-chip.has-active,
+body.products-page .app-sort-chip.active {
+    background: var(--pr-glaze) !important;
+    border-color: var(--pr-glaze) !important;
+    color: var(--pr-cream) !important;
+}
+
+body.products-page .app-sort-chip.active .app-sort-dot {
+    background: var(--pr-sand) !important;
+}
+
+/* ---------- Load More Button ---------- */
+body.products-page #load-more-btn.btn-dark {
+    height: 48px !important;
+    padding: 0 32px !important;
+    border-radius: 999px !important;
+    background: var(--pr-glaze) !important;
+    border: 1px solid var(--pr-glaze) !important;
+    color: var(--pr-cream) !important;
+    font-family: var(--pr-sans) !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+}
+
+body.products-page #load-more-btn.btn-dark:hover {
+    background: var(--pr-clay) !important;
+    border-color: var(--pr-clay) !important;
+    color: var(--pr-cream) !important;
+}
+
+/* ---------- Editorial Filter Modal ---------- */
+body.products-page .app-filter-modal-card {
+    background: var(--pr-white) !important;
+    border-radius: 26px !important;
+    border: 1px solid rgba(43, 26, 16, 0.12) !important;
+}
+
+body.products-page .app-filter-modal-head h3 {
+    font-family: var(--pr-display) !important;
+    font-weight: 400 !important;
+    font-size: 24px !important;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--pr-glaze) !important;
+}
+
+body.products-page .app-filter-sec-label {
+    font-family: var(--pr-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.16em !important;
+    text-transform: uppercase !important;
+    color: var(--pr-terracotta) !important;
+}
+
+body.products-page .app-modal-pill {
+    border-radius: 999px !important;
+    background: var(--pr-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.16) !important;
+    color: var(--pr-ink) !important;
+    font-family: var(--pr-sans) !important;
+}
+
+body.products-page .app-modal-pill.active {
+    background: var(--pr-glaze) !important;
+    border-color: var(--pr-glaze) !important;
+    color: var(--pr-cream) !important;
+}
+
+body.products-page .app-filter-btn-apply {
+    background: var(--pr-glaze) !important;
+    border-color: var(--pr-glaze) !important;
+    color: var(--pr-cream) !important;
+}
+
+body.products-page .app-filter-btn-apply:hover {
+    background: var(--pr-clay) !important;
+    border-color: var(--pr-clay) !important;
+    color: var(--pr-cream) !important;
+}
+
+body.products-page .app-filter-btn-reset {
+    border-color: rgba(43, 26, 16, 0.2) !important;
+    color: var(--pr-ink) !important;
+}
+
+@media (max-width: 768px) {
+    body.products-page #col-hero {
+        margin: 8px 14px 20px !important;
+        border-radius: 24px !important;
+        height: 165px !important;
+        min-height: 165px !important;
+    }
+    body.products-page .products-page-container {
+        padding: 0 14px 36px !important;
+    }
+}

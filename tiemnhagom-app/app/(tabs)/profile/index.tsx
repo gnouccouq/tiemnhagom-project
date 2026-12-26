@@ -21,6 +21,7 @@ import { CeramicPointIcon } from '../../../src/components/CeramicPointIcon';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeColor } from '../../../src/constants/theme';
+import { useLazyTabMount } from '../../../src/hooks/useLazyTabMount';
 import { useAuth } from '../../../src/context/AuthContext';
 import { useCart } from '../../../src/context/CartContext';
 import { useWishlist } from '../../../src/context/WishlistContext';
@@ -115,6 +116,15 @@ const formatD = (amount?: number | null) => `${new Intl.NumberFormat('vi-VN').fo
 const formatNumberOnly = (amount?: number | null) => new Intl.NumberFormat('vi-VN').format(Math.round(amount || 0));
 
 export default function ProfileScreen() {
+  const mounted = useLazyTabMount();
+  const Colors = useThemeColor();
+  if (!mounted) {
+    return <View style={{ flex: 1, backgroundColor: Colors.background }} />;
+  }
+  return <ProfileScreenContent />;
+}
+
+function ProfileScreenContent() {
   const router = useRouter();
   const Colors = useThemeColor();
   const isDark = Colors.cardBackground !== '#FFFFFF';

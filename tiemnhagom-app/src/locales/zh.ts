@@ -355,6 +355,8 @@ export const zh = {
   linkGoogleUsePrimaryAccount: '请直接登录主账号以关联 Google。',
   linkAppleTitle: '关联 Apple ID',
   linkAppleIosOnly: 'Apple ID 关联功能仅在 iOS 设备上可用。',
+  linkAppleSuccess: 'Apple ID 关联成功！',
+  linkAppleErrorMsg: '无法关联 Apple ID。',
 
   // Home Screen
   featuredThemes: '特色主题',

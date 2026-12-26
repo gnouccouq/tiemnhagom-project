@@ -1,229 +1,160 @@
-<header>
-    <nav class="navbar">
-        <!-- 1. Cột trái: Menu & Logo -->
-        <div class="header-col-left">
-            <button class="menu-toggle" id="menu-toggle" aria-label="Mở menu">
-                <span></span><span></span><span></span>
-            </button>
-            <a href="./" class="logo">
-                <img src="Asset/images/logo.webp" alt="Tiệm Nhà Gốm">
-                <span class="noel-santa-hat" aria-hidden="true"></span>
-            </a>
-        </div>
+<header class="tng-hdr2-root">
+<link rel="stylesheet" href="/css/header-editorial.css?v=17">
+<link rel="stylesheet" href="/css/product-card-editorial.css?v=6">
 
-        <!-- 2. Cột giữa: Navigation Links -->
-        <div class="header-col-center">
-            <ul class="nav-links" id="nav-links">
-                <li class="mobile-only"><a href="./" class="nav-item">trang chủ</a></li>
-                <li class="dropdown">
-                    <a href="products/" class="nav-item">sản phẩm <svg width="10" height="10" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" stroke-width="3">
-                            <path d="M6 9l6 6 6-6" />
-                        </svg></a>
-                    <div class="dropdown-menu mega-menu">
-                        <!-- Các danh mục sẽ được JavaScript inject vào đây -->
-                        <div id="mega-menu-categories">
-                        </div>
-                    </div>
-                </li>
-                <li><a href="collections/" class="nav-item">collections</a></li>
-                <!-- Tạm thời ẩn Lookbook trên header -->
-                <li style="display: none;"><a href="lookbook/" class="nav-item">lookbook</a></li>
-                <li class="noel-nav-item"><a href="noel/" class="nav-item noel-nav-link"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align: -1px; margin-right: 4px; opacity: 0.9;"><path d="M12 2L6.5 10h3L4 16h5.5v3h5v-3H20l-5.5-6h3L12 2z"/></svg>gốm giáng sinh</a></li>
-                <li><a href="flash-sale/" class="nav-item flash-sale-link">flash sale</a></li>
-                <li><a href="hoa-nha-gom/" class="nav-item">hoa nhà gốm</a></li>
-                <li><a href="trang-tri-su-kien/" class="nav-item">decor sự kiện</a></li>
-                <li><a href="about/" class="nav-item">về tiệm nhà gốm</a></li>
-                <li class="mobile-menu-footer">
-                    <div class="mobile-contact-info">
-                        <h4>Liên hệ</h4>
-                        <p><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
-                                stroke-width="2">
-                                <path
-                                    d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l2.28-2.28a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
-                                </path>
-                            </svg> Hotline: 0777709662</p>
-                        <p><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
-                                stroke-width="2">
-                                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z">
-                                </path>
-                                <polyline points="22,6 12,13 2,6"></polyline>
-                            </svg> Mail: tiemnhagom.contact@gmail.com</p>
-                    </div>
-                    <div class="mobile-store-info">
-                        <h4>Cửa hàng</h4>
-                        <p>HCM:</p>
-                        <p style="font-weight:normal;">Số 37 Nguyễn Duy, Phường Gia Định, Tp.Hồ Chí Minh</p>
-                    </div>
-                </li>
-            </ul>
-        </div>
+<nav class="navbar tng-hdr2">
+  <div class="tng-hdr2__inner">
+    <a href="./" class="logo tng-hdr2__logo" aria-label="Tiệm Nhà Gốm — Trang chủ">
+      <img src="Asset/images/logo.webp" alt="Tiệm Nhà Gốm">
+      <span class="noel-santa-hat" aria-hidden="true"></span>
+    </a>
 
-        <!-- 3. Cột phải: Icons -->
-        <div class="header-col-right">
-            <button id="btn-open-search" class="nav-icon-btn" title="Tìm kiếm (Ctrl + K)" aria-label="Mở tìm kiếm" onclick="if(window.openSearchModal)window.openSearchModal();">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                </svg>
-            </button>
+    <button type="button" id="btn-open-search" class="tng-hdr2__search-pill" title="Tìm kiếm (Ctrl + K)" aria-label="Mở tìm kiếm" onclick="if(window.openSearchModal)window.openSearchModal();">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Tìm gốm thủ công, chất men...</span>
+      <kbd>⌘K</kbd>
+    </button>
 
-            <!-- Nút Thông Báo (Chuẩn Web & Đồng bộ Mobile App) -->
-            <div class="header-notif-wrapper" id="header-notif-wrapper">
-                <button id="btn-open-notifications" class="nav-icon-btn btn-notifications" title="Thông báo" aria-label="Mở thông báo" aria-expanded="false">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M10 5a2 2 0 0 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"></path>
-                        <path d="M9 17v1a3 3 0 0 0 6 0v-1"></path>
-                    </svg>
-                    <span class="badge notif-count-badge" id="notif-count-badge" style="display: none;">0</span>
-                </button>
+    <div class="header-col-right tng-hdr2__right">
+      <div class="header-notif-wrapper tng-hide-xs" id="header-notif-wrapper">
+        <button id="btn-open-notifications" class="nav-icon-btn btn-notifications" title="Thông báo" aria-label="Mở thông báo" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5a2 2 0 0 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg>
+          <span class="badge notif-count-badge" id="notif-count-badge" style="display:none">0</span>
+        </button>
+        <div class="notification-dropdown" id="notification-dropdown" style="display:none"></div>
+      </div>
 
-                <!-- Dropdown Trung Tâm Thông Báo (Flyout) -->
-                <div class="notification-dropdown" id="notification-dropdown" style="display: none;">
-                    <!-- Sẽ được nạp tự động bởi js/notifications.js -->
-                </div>
-            </div>
+      <a href="profile/#favs" class="nav-icon-btn tng-hide-xs" title="Yêu thích" aria-label="Yêu thích">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.82-8.82 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        <span class="badge fav-count-badge" style="display:none">0</span>
+      </a>
 
-            <a href="profile/#favs" class="nav-icon-btn" title="Yêu thích">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-                    <path
-                        d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l8.82-8.82 1.06-1.06a5.5 5.5 0 0 0 0-7.78z">
-                    </path>
-                </svg>
-                <span class="badge fav-count-badge" style="display: none;">0</span>
-            </a>
+      <a href="cart/" id="btn-open-cart" class="nav-icon-btn" title="Giỏ hàng" aria-label="Giỏ hàng">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span class="badge cart-count-badge" style="display:none">0</span>
+      </a>
 
-            <a href="cart/" id="btn-open-cart" class="nav-icon-btn" title="Giỏ hàng">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path>
-                    <line x1="3" y1="6" x2="21" y2="6"></line>
-                    <path d="M16 10a4 4 0 0 1-8 0"></path>
-                </svg>
-                <span class="badge cart-count-badge" style="display: none;">0</span>
-            </a>
+      <div id="auth-section">
+        <a href="login/" class="header-login-btn" title="Đăng nhập">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Đăng nhập</span>
+        </a>
+      </div>
 
-            <div id="auth-section">
-                <a href="login/" class="header-login-btn" title="Đăng nhập">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                        <circle cx="12" cy="7" r="4"></circle>
-                    </svg>
-                    <span>Đăng nhập</span>
-                </a>
-            </div>
-
-            <!-- Custom Language Dropdown (Tạm thời ẩn) -->
-            <div class="dropdown lang-dropdown" style="display: none !important; margin-left: 5px; align-items: center;">
-                <button id="custom-lang-toggle" class="nav-icon-btn"
-                    style="width: auto; padding: 0 5px; gap: 4px; cursor: pointer;" title="Ngôn ngữ / Language">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="2" y1="12" x2="22" y2="12"></line>
-                        <path
-                            d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
-                        </path>
-                    </svg>
-                    <span id="custom-lang-text" style="font-size: 14px; font-weight: 600;">VI</span>
-                </button>
-                <ul class="dropdown-menu"
-                    style="position: absolute !important; background-color: #fff !important; box-shadow: 0 5px 15px rgba(0,0,0,0.1) !important; min-width: 150px; left: auto; right: 0; transform: translateY(10px) !important; border-radius: 8px;">
-                    <li><a href="#" class="lang-option" data-lang="vi">Tiếng Việt (VI)</a></li>
-                    <li><a href="#" class="lang-option" data-lang="en">English (EN)</a></li>
-                </ul>
-            </div>
-            <div id="google_translate_element" style="display:none;"></div>
-        </div>
-
-        <!-- Dây đèn Noel trang trí thanh Navbar -->
-        <div class="noel-fairy-lights" aria-hidden="true">
-            <span class="noel-light-bulb b-red"></span>
-            <span class="noel-light-bulb b-gold"></span>
-            <span class="noel-light-bulb b-green"></span>
-            <span class="noel-light-bulb b-blue"></span>
-            <span class="noel-light-bulb b-warm"></span>
-            <span class="noel-light-bulb b-red"></span>
-            <span class="noel-light-bulb b-gold"></span>
-            <span class="noel-light-bulb b-green"></span>
-            <span class="noel-light-bulb b-blue"></span>
-            <span class="noel-light-bulb b-warm"></span>
-            <span class="noel-light-bulb b-red"></span>
-            <span class="noel-light-bulb b-gold"></span>
-            <span class="noel-light-bulb b-green"></span>
-            <span class="noel-light-bulb b-blue"></span>
-            <span class="noel-light-bulb b-warm"></span>
-            <span class="noel-light-bulb b-red"></span>
-            <span class="noel-light-bulb b-gold"></span>
-            <span class="noel-light-bulb b-green"></span>
-            <span class="noel-light-bulb b-blue"></span>
-            <span class="noel-light-bulb b-warm"></span>
-            <span class="noel-light-bulb b-red"></span>
-            <span class="noel-light-bulb b-gold"></span>
-            <span class="noel-light-bulb b-green"></span>
-            <span class="noel-light-bulb b-blue"></span>
-        </div>
-    </nav>
-
-    <!-- Command Palette Search Modal UI (Apple / Zara Style) -->
-    <div id="tng-search-backdrop" class="tng-search-backdrop" aria-hidden="true" role="dialog" aria-modal="true">
-        <div class="tng-search-dialog">
-            <!-- Search Bar Header -->
-            <div class="tng-search-bar">
-                <div class="tng-search-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                </div>
-                <input type="text" id="tng-search-input" class="tng-search-input" placeholder="Tìm sản phẩm, chất liệu men, bộ sưu tập... (Ctrl + K)" autocomplete="off" spellcheck="false">
-                <button type="button" id="tng-search-clear" class="tng-search-clear" title="Xóa nội dung" aria-label="Xóa nội dung">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                </button>
-                <button type="button" id="tng-search-close-btn" class="tng-search-close-btn" title="Đóng tìm kiếm">
-                    <span>Đóng</span>
-                </button>
-            </div>
-
-            <!-- Scrollable Search Body -->
-            <div id="tng-search-body" class="tng-search-body">
-                <!-- Nội dung được nạp động bởi js/search-modal.js -->
-            </div>
-
-            <!-- Search Footer -->
-            <div class="tng-search-footer">
-                <div class="tng-search-shortcuts">
-                    <span class="tng-search-shortcut-item"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> Chọn</span>
-                    <span class="tng-search-shortcut-item"><kbd>&crarr;</kbd> Mở</span>
-                    <span class="tng-search-shortcut-item"><kbd>ESC</kbd> Đóng</span>
-                </div>
-                <a href="#" id="tng-search-view-all" class="tng-search-view-all-link" style="display: none;">
-                    Xem tất cả kết quả &rarr;
-                </a>
-            </div>
-        </div>
+      <button type="button" class="tng-hdr2__menu-btn" id="tng-fs-open" aria-label="Mở menu điều hướng" aria-expanded="false" aria-controls="tng-fs-menu"
+        onclick="var m=document.getElementById('tng-fs-menu');if(m){var o=m.classList.toggle('is-open');m.setAttribute('aria-hidden',String(!o));document.body.classList.toggle('tng-fs-open',o);}">
+        <span>Menu</span>
+        <span class="tng-hdr2__menu-bars" aria-hidden="true"><i></i><i></i></span>
+      </button>
     </div>
 
-    <!-- Drawer Cart UI -->
-    <div id="drawer-cart-overlay" class="drawer-cart-overlay"></div>
-    <div id="drawer-cart" class="drawer-cart">
-        <div class="drawer-cart-header">
-            <h3>Giỏ hàng của bạn</h3>
-            <button id="btn-close-cart" class="btn-close-drawer">&times;</button>
-        </div>
-        <div class="drawer-cart-body" id="drawer-cart-items">
-            <!-- Items rendered via JS -->
-        </div>
-        <div class="drawer-cart-footer">
-            <div id="drawer-noel-giftwrap"></div>
-            <div class="drawer-cart-total">
-                <span>Tạm tính:</span>
-                <span id="drawer-cart-total-amount">0đ</span>
+    <div class="dropdown lang-dropdown" style="display:none!important"></div>
+    <div id="google_translate_element" style="display:none"></div>
+  </div>
+  <div class="noel-fairy-lights" aria-hidden="true"></div>
+</nav>
+
+<div class="tng-fs-menu" id="tng-fs-menu" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Menu điều hướng Tiệm Nhà Gốm">
+  <div class="tng-fs-menu__top">
+    <a href="./" class="tng-fs-menu__logo" aria-label="Tiệm Nhà Gốm — Trang chủ"><img src="Asset/images/logo.webp" alt="Tiệm Nhà Gốm"></a>
+    <button type="button" class="tng-fs-menu__close" id="tng-fs-close" aria-label="Đóng menu"
+      onclick="var m=document.getElementById('tng-fs-menu');if(m){m.classList.remove('is-open');m.setAttribute('aria-hidden','true');}document.body.classList.remove('tng-fs-open');">
+      <span>Đóng</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+
+  <div class="tng-fs-menu__body" id="tng-fs-body"
+    onmouseover="if(window.innerWidth>960){var a=event.target.closest&&event.target.closest('[data-fs-key]');if(!a)return;var m=document.getElementById('tng-fs-menu'),im=document.getElementById('tng-fs-preview-img'),cp=document.getElementById('tng-fs-preview-cap');m.querySelectorAll('[data-fs-key]').forEach(function(el){el.classList.toggle('is-active',el===a)});if(im&&a.dataset.preview)im.src=a.dataset.preview;if(cp&&a.dataset.cap)cp.textContent=a.dataset.cap;this.classList.toggle('is-mega-open',a.dataset.fsKey==='products')}">
+    <div class="tng-fs-menu__links" role="navigation" aria-label="Danh mục chính">
+      <div class="tng-fs-menu__item tng-fs-menu__item--products"
+        onmouseleave="if(window.innerWidth>960){var bd=document.getElementById('tng-fs-body');if(bd)bd.classList.remove('is-mega-open');var a=this.querySelector('[data-fs-key]');if(a)a.classList.remove('is-active');}">
+        <a href="products/" class="tng-fs-menu__link" data-fs-key="products" data-preview="Asset/images/777851631_122111399475333721_1439163081020734019_n.jpg" data-cap="400+ tác phẩm gốm thủ công"
+          onclick="if(window.innerWidth<=960){var bd=document.getElementById('tng-fs-body');if(bd&&!bd.classList.contains('is-mega-open')){event.preventDefault();bd.classList.add('is-mega-open');this.classList.add('is-active')}}">
+          <span class="fs-num">01</span><b>Sản phẩm gốm</b><span class="fs-arrow" aria-hidden="true">↓</span>
+        </a>
+        <!-- Danh mục sổ mượt ngay bên dưới "01 Sản phẩm gốm" -->
+        <div class="tng-fs-mega-wrap">
+          <div class="tng-fs-mega-inner">
+            <div class="tng-fs-mega" id="tng-fs-mega">
+              <div id="mega-menu-categories"></div>
+              <div class="tng-fs-mega__foot">
+                <a href="products/">Xem tất cả sản phẩm →</a>
+              </div>
             </div>
-            <a href="cart/" class="btn btn-primary"
-                style="width: 100%; display: block; text-align: center; margin-top: 15px;">Xem giỏ hàng</a>
+          </div>
         </div>
+      </div>
+      <div class="tng-fs-menu__item">
+        <a href="collections/" class="tng-fs-menu__link" data-fs-key="collections" data-preview="Asset/images/TNGHANDMADE.jpg" data-cap="Bộ sưu tập & thiết kế riêng Tiệm Nhà Gốm">
+          <span class="fs-num">02</span><b>Collections</b>
+        </a>
+      </div>
+      <div class="tng-fs-menu__item">
+        <a href="flash-sale/" class="tng-fs-menu__link" data-fs-key="sale" data-preview="Asset/images/homedecor.jpg" data-cap="Flash Sale · Ưu đãi giới hạn mỗi ngày">
+          <span class="fs-num">03</span><b>Flash Sale</b>
+        </a>
+      </div>
+      <div class="tng-fs-menu__item">
+        <a href="hoa-nha-gom/" class="tng-fs-menu__link" data-fs-key="flowers" data-preview="Asset/images/backdropTNG.jpg" data-cap="Hoa Nhà Gốm · Giảm thêm 5% cho hội viên">
+          <span class="fs-num">04</span><b>Hoa Nhà Gốm</b>
+        </a>
+      </div>
+      <div class="tng-fs-menu__item">
+        <a href="trang-tri-su-kien/" class="tng-fs-menu__link" data-fs-key="decor" data-preview="Asset/images/banner_decor.jpg" data-cap="Album Decor sự kiện & Cho thuê đồ setup tiệc">
+          <span class="fs-num">05</span><b>Decor &amp; Sự kiện</b>
+        </a>
+      </div>
+      <div class="tng-fs-menu__item">
+        <a href="about/" class="tng-fs-menu__link" data-fs-key="about" data-preview="Asset/images/TNGWINDOWS.jpg" data-cap="Câu chuyện của Đất, Nước & Lửa · Từ 09/2023">
+          <span class="fs-num">06</span><b>Về Tiệm Nhà Gốm</b>
+        </a>
+      </div>
     </div>
 
+    <div class="tng-fs-menu__preview">
+      <img id="tng-fs-preview-img" src="Asset/images/777851631_122111399475333721_1439163081020734019_n.jpg" alt="Không gian Tiệm Nhà Gốm">
+      <div class="tng-fs-menu__cap" id="tng-fs-preview-cap">400+ tác phẩm gốm thủ công</div>
+    </div>
+  </div>
+
+  <div class="tng-fs-menu__foot">
+    <span>Showroom: Số 37 Nguyễn Duy, P. Gia Định, TP. Hồ Chí Minh</span>
+    <span>Hotline: <a href="tel:0777709662">0777 709 662</a> · <a href="mailto:tiemnhagom.contact@gmail.com">tiemnhagom.contact@gmail.com</a> · <a href="download.html">Tải ứng dụng App</a></span>
+  </div>
+</div>
+
+<div id="tng-search-backdrop" class="tng-search-backdrop" aria-hidden="true" role="dialog" aria-modal="true">
+  <div class="tng-search-dialog">
+    <div class="tng-search-bar">
+      <div class="tng-search-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+      <input type="text" id="tng-search-input" class="tng-search-input" placeholder="Tìm sản phẩm, chất liệu men, bộ sưu tập... (Ctrl + K)" autocomplete="off" spellcheck="false">
+      <button type="button" id="tng-search-clear" class="tng-search-clear" title="Xóa nội dung" aria-label="Xóa nội dung"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      <button type="button" id="tng-search-close-btn" class="tng-search-close-btn" title="Đóng tìm kiếm"><span>Đóng</span></button>
+    </div>
+    <div id="tng-search-body" class="tng-search-body"></div>
+    <div class="tng-search-footer">
+      <div class="tng-search-shortcuts">
+        <span class="tng-search-shortcut-item"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> Chọn</span>
+        <span class="tng-search-shortcut-item"><kbd>&crarr;</kbd> Mở</span>
+        <span class="tng-search-shortcut-item"><kbd>ESC</kbd> Đóng</span>
+      </div>
+      <a href="#" id="tng-search-view-all" class="tng-search-view-all-link" style="display:none">Xem tất cả kết quả &rarr;</a>
+    </div>
+  </div>
+</div>
+
+<div id="drawer-cart-overlay" class="drawer-cart-overlay"></div>
+<div id="drawer-cart" class="drawer-cart">
+  <div class="drawer-cart-header">
+    <h3>Giỏ hàng của bạn</h3>
+    <button id="btn-close-cart" class="btn-close-drawer">&times;</button>
+  </div>
+  <div class="drawer-cart-body" id="drawer-cart-items"></div>
+  <div class="drawer-cart-footer">
+    <div id="drawer-noel-giftwrap"></div>
+    <div class="drawer-cart-total"><span>Tạm tính:</span><span id="drawer-cart-total-amount">0đ</span></div>
+    <a href="cart/" class="btn btn-primary" style="width:100%;display:block;text-align:center;margin-top:15px">Xem giỏ hàng</a>
+  </div>
+</div>
 </header>

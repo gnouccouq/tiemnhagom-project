@@ -4,63 +4,74 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chi tiết dự án | Tiệm Nhà Gốm</title>
-    <link rel="stylesheet" href="../css/style.css?v=16">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css?v=58">
+    <link rel="stylesheet" href="../css/content-editorial.css?v=1">
     <link rel="icon" type="image/png" href="../Asset/icons/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
     <style>
+        body.event-detail-mg {
+            background-color: #FAF4EB;
+            color: #633F28;
+        }
         #col-hero { 
-            background-attachment: scroll; /* Bỏ fixed để cuộn tự nhiên giống mẫu */
+            background-attachment: scroll;
             background-position: center; 
             background-size: cover;
             width: 100%;
-            height: 100vh; /* Ảnh full màn hình ban đầu */
-            margin-top: -80px; /* Bù đắp padding-top của body để ảnh dính sát mép trên */
+            height: 82vh;
+            min-height: 460px;
+            margin-top: -80px;
+            background-color: #633F28;
         }
         
         .split-layout-container {
             display: flex;
-            gap: 60px;
-            padding: 5rem 5%;
-            max-width: 1600px;
+            gap: 56px;
+            padding: 4.5rem 5%;
+            max-width: 1500px;
             margin: 0 auto;
             align-items: flex-start;
         }
 
         .left-album {
-            flex: 1.2; /* Cột trái to hơn một chút */
+            flex: 1.2;
             display: flex;
             flex-direction: column;
-            gap: 30px;
+            gap: 24px;
         }
 
         .left-album img {
             width: 100%;
             height: auto;
             display: block;
-            border-radius: 4px;
+            border-radius: 18px;
+            border: 1px solid rgba(99, 63, 40, 0.14);
         }
 
         .right-products {
             flex: 1;
             position: sticky;
-            top: 100px; /* Dính lại khi cuộn */
+            top: 100px;
         }
 
         .right-products p.story-text {
-            font-size: 1.1rem;
-            color: #555;
-            margin-bottom: 3rem;
+            font-size: 1.04rem;
+            color: rgba(99, 63, 40, 0.85);
+            margin-bottom: 2.5rem;
             line-height: 1.8;
             font-family: var(--font-serif);
         }
 
         .right-products h3.featured-title {
-            font-size: 0.85rem;
+            font-family: 'Be Vietnam Pro', sans-serif;
+            font-size: 0.82rem;
             text-transform: uppercase;
-            letter-spacing: 2px;
-            color: #888;
+            letter-spacing: 0.16em;
+            color: #633F28;
             margin-bottom: 2rem;
-            font-weight: 600;
+            font-weight: 800;
         }
 
         .product-split-grid {
@@ -72,19 +83,26 @@
         .album-navigation {
             display: flex;
             justify-content: flex-end;
-            gap: 20px;
-            margin-top: 4rem;
-            font-size: 0.9rem;
-            color: #999;
+            gap: 12px;
+            margin-top: 3.5rem;
+            font-size: 0.86rem;
         }
 
         .album-navigation span {
             cursor: pointer;
-            transition: color 0.3s;
+            padding: 8px 18px;
+            border-radius: 999px;
+            border: 1.5px solid rgba(99, 63, 40, 0.25);
+            background: #FFFDF9;
+            color: #633F28;
+            font-weight: 600;
+            transition: all 0.2s ease;
         }
 
         .album-navigation span:hover {
-            color: #333;
+            background: #633F28;
+            border-color: #633F28;
+            color: #FAF4EB;
         }
 
         @media (max-width: 992px) {
@@ -107,7 +125,7 @@
         }
     </style>
 </head>
-<body class="home-page">
+<body class="home-page event-detail-mg">
     <div id="header-placeholder"></div>
 
     <main id="event-detail-page" style="display: none;">
@@ -126,9 +144,9 @@
             <div class="right-products">
                 <p id="col-description" class="story-text">Đang tải mô tả dự án...</p>
                 
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #eee; padding-bottom: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 10px; border-bottom: 1.5px solid rgba(99, 63, 40, 0.16); padding-bottom: 12px;">
                     <h3 class="featured-title" style="margin-bottom: 0;">Sản Phẩm Trong Dự Án</h3>
-                    <button type="button" id="btn-apply-detail-concept" style="background: #2b2b2b; color: #fff; border: 1px solid #2b2b2b; padding: 10px 20px; border-radius: 0px; font-weight: 600; font-size: 0.8rem; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; display: none; align-items: center; justify-content: center; transition: all 0.25s ease;" onmouseover="this.style.background='#fff'; this.style.color='#2b2b2b';" onmouseout="this.style.background='#2b2b2b'; this.style.color='#fff';">
+                    <button type="button" id="btn-apply-detail-concept" style="background: #633F28; color: #FAF4EB; border: 1.5px solid #633F28; padding: 10px 22px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; display: none; align-items: center; justify-content: center; transition: all 0.25s ease;" onmouseover="this.style.background='#4A2D1B'; this.style.borderColor='#4A2D1B';" onmouseout="this.style.background='#633F28'; this.style.borderColor='#633F28';">
                         Thuê Trọn Bộ Theo Dự Án Này
                     </button>
                 </div>
@@ -204,7 +222,7 @@
                                 </div>
                                 <div>
                                     <p style="margin-bottom: 8px; color: #2b2b2b; font-weight: 700; font-size: 0.95rem;">${formatPrice(rentalPrice)}đ <span style="font-size: 0.8rem; font-weight: 400; color: #777;">/ ngày</span></p>
-                                    <button type="button" onclick="window.location.href='./index.html?concept=${d.id}:1'" style="width: 100%; border: 1px solid #2b2b2b; background: #2b2b2b; color: white; padding: 8px 0; border-radius: 4px; font-weight: 600; font-size: 0.85rem; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='#fff'; this.style.color='#2b2b2b';" onmouseout="this.style.background='#2b2b2b'; this.style.color='#fff';">Chọn Thuê</button>
+                                    <button type="button" onclick="window.location.href='./index.html?concept=${d.id}:1'" style="width: 100%; border: 1.5px solid #633F28; background: #633F28; color: #FAF4EB; padding: 9px 0; border-radius: 999px; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='#4A2D1B'; this.style.borderColor='#4A2D1B';" onmouseout="this.style.background='#633F28'; this.style.borderColor='#633F28';">Chọn Thuê</button>
                                 </div>
                             </div>
                         `;

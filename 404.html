@@ -4,18 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>404 - Không tìm thấy trang | Tiệm Nhà Gốm</title>
-    <link rel="stylesheet" href="css/style.css?v=16">
+    <link rel="stylesheet" href="css/style.css?v=58">
+    <link rel="stylesheet" href="css/support-editorial.css?v=1">
     <link rel="icon" type="image/png" href="Asset/icons/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
     <style>
+        body.error-page-mg {
+            background-color: #FAF4EB;
+            color: #633F28;
+        }
         .error-container {
-            height: 70vh;
+            min-height: 72vh;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             text-align: center;
-            padding: 0 20px;
+            padding: 3rem 20px;
             position: relative;
         }
         /* Hiệu ứng bình gốm vỡ */
@@ -26,10 +30,11 @@
             margin-bottom: 1rem;
         }
         .error-code {
-            font-family: var(--font-serif);
+            font-family: 'Be Vietnam Pro', sans-serif;
+            font-weight: 900;
             font-size: 8rem;
             line-height: 1;
-            color: #eceae6; /* Màu nhạt hơn để làm nền sau bình */
+            color: rgba(99, 63, 40, 0.12);
             position: absolute;
             top: 50%;
             left: 50%;
@@ -41,17 +46,17 @@
             height: 100%;
             position: relative;
             z-index: 2;
-            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.05));
+            filter: drop-shadow(0 10px 15px rgba(99, 63, 40, 0.1));
         }
         .vase-part {
-            fill: url(#vaseGradient); /* Sử dụng gradient để tạo độ bóng */
-            stroke: #5a8f79;
+            fill: url(#vaseGradient);
+            stroke: #4A2D1B;
             stroke-width: 0.5;
             transition: all 0.5s ease;
         }
         .vase-gloss-line {
             fill: none;
-            stroke: rgba(255, 255, 255, 0.4);
+            stroke: rgba(250, 244, 235, 0.45);
             stroke-width: 2.5;
             stroke-linecap: round;
             pointer-events: none;
@@ -59,13 +64,13 @@
         /* Các mảnh vỡ nhỏ */
         .vase-shard {
             fill: url(#vaseGradient);
-            stroke: #5a8f79;
+            stroke: #4A2D1B;
             stroke-width: 0.2;
             opacity: 0;
         }
         /* Hiệu ứng bụi mờ (smoke) */
         .vase-smoke {
-            fill: #d1d1d1;
+            fill: rgba(99, 63, 40, 0.22);
             opacity: 0;
         }
         .smoke-1 { animation: smoke-rise 2s ease-out forwards; animation-delay: 1.2s; }
@@ -133,10 +138,16 @@
         }
 
         .error-message {
-            font-family: var(--font-serif);
-            font-size: 1.5rem;
+            font-family: 'Be Vietnam Pro', sans-serif;
+            font-weight: 900;
+            text-transform: uppercase;
+            line-height: 1.22;
+            letter-spacing: -0.02em;
+            font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+            color: #633F28;
+            max-width: 640px;
             margin-top: 1rem;
-            margin-bottom: 1.5rem;
+            margin-bottom: 1rem;
             z-index: 3;
         }
     </style>
@@ -148,7 +159,7 @@
         }, 5000);
     </script>
 </head>
-<body>
+<body class="error-page-mg">
     <div id="header-placeholder"></div>
 
     <main class="error-container">
@@ -156,11 +167,11 @@
             <div class="error-code">404</div>
             <svg class="broken-vase" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
                 <defs>
-                    <!-- Định nghĩa dải màu tạo khối cho bình -->
+                    <!-- Định nghĩa dải màu đất nung Men Gốm cho bình -->
                     <linearGradient id="vaseGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" style="stop-color:#8ec6ad" />
-                        <stop offset="40%" style="stop-color:#72b095" />
-                        <stop offset="100%" style="stop-color:#5a8f79" />
+                        <stop offset="0%" style="stop-color:#8C6248" />
+                        <stop offset="45%" style="stop-color:#633F28" />
+                        <stop offset="100%" style="stop-color:#4A2D1B" />
                     </linearGradient>
                 </defs>
 
@@ -184,7 +195,7 @@
             </svg>
         </div>
         <h1 class="error-message">Rất tiếc, trang bạn tìm kiếm không tồn tại hoặc đã được di chuyển.</h1>
-        <p style="color: #888; margin-bottom: 2rem;">Bạn sẽ được tự động đưa về trang chủ sau vài giây...</p>
+        <p style="color: rgba(99, 63, 40, 0.75); margin-bottom: 2rem;">Bạn sẽ được tự động đưa về trang chủ sau vài giây...</p>
         <a href="./" class="btn-dark">Quay về trang chủ ngay</a>
     </main>
 

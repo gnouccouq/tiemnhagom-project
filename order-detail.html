@@ -8,17 +8,24 @@
     <meta name="robots" content="noindex, nofollow">
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
     <link rel="canonical" href="https://tiemnhagom.vn/order-detail.html">
-    <link rel="stylesheet" href="./css/style.css?v=22">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/style.css?v=58">
+    <link rel="stylesheet" href="./css/account-editorial.css?v=1">
     <link rel="icon" type="image/png" href="./Asset/icons/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        body:has(.od-page-wrap) {
+            background-color: #FAF4EB;
+            color: #633F28;
+        }
         .od-page-wrap {
             max-width: 1260px;
             width: 94%;
             margin: 0 auto;
             padding: 2.2rem 0 5rem 0;
             font-family: var(--font-serif);
-            color: #18181b;
+            color: #633F28;
             min-height: 70vh;
             box-sizing: border-box;
         }
@@ -34,28 +41,28 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 8px;
-            font-size: 0.92rem;
-            color: #71717a;
+            font-size: 0.9rem;
+            color: rgba(99, 63, 40, 0.65);
             margin-bottom: 1.5rem;
         }
 
         .od-breadcrumb a {
-            color: #71717a;
+            color: rgba(99, 63, 40, 0.65);
             text-decoration: none;
             transition: color 0.18s ease;
         }
 
         .od-breadcrumb a:hover {
-            color: #18181b;
+            color: #633F28;
         }
 
         .od-breadcrumb-sep {
-            color: #a1a1aa;
+            color: rgba(99, 63, 40, 0.45);
             font-size: 0.85rem;
         }
 
         .od-breadcrumb-current {
-            color: #18181b;
+            color: #633F28;
             font-weight: 700;
         }
 
@@ -84,12 +91,13 @@
 
         /* Base Card */
         .od-card {
-            background: #ffffff;
-            border: 1px solid #e4e4e7;
-            border-radius: 16px;
+            background: #FFFDF9;
+            border: 1.5px solid rgba(99, 63, 40, 0.16);
+            border-radius: 22px;
             padding: 24px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+            box-shadow: 0 10px 28px rgba(99, 63, 40, 0.05);
             box-sizing: border-box;
+            color: #633F28;
         }
 
         /* 1. Status Banner Card */
@@ -99,16 +107,16 @@
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 16px;
-            padding: 20px 24px;
-            border-radius: 16px;
-            background: #faf7f2;
-            border: 1px solid #e6dfd5;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
+            padding: 22px 24px;
+            border-radius: 22px;
+            background: #F3E9DC;
+            border: 1.5px solid rgba(99, 63, 40, 0.2);
+            box-shadow: 0 8px 22px rgba(99, 63, 40, 0.05);
         }
 
         .od-status-banner.is-cancelled {
-            background: #fef2f2;
-            border-color: #fecaca;
+            background: #F3E9DC;
+            border-color: rgba(99, 63, 40, 0.35);
         }
 
         .od-status-banner-left {
@@ -120,12 +128,12 @@
         }
 
         .od-status-icon {
-            width: 44px;
-            height: 44px;
+            width: 46px;
+            height: 46px;
             border-radius: 50%;
-            background: #ffffff;
-            border: 1.5px solid #d6cbbd;
-            color: #18181b;
+            background: #633F28;
+            border: 1.5px solid #633F28;
+            color: #FAF4EB;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -134,16 +142,19 @@
         }
 
         .od-status-banner.is-cancelled .od-status-icon {
-            border-color: #fca5a5;
-            color: #b91c1c;
+            border-color: #633F28;
+            background: #FFFDF9;
+            color: #633F28;
         }
 
         .od-status-text h2 {
             margin: 0 0 4px 0 !important;
+            font-family: 'Be Vietnam Pro', sans-serif !important;
             font-size: 1.22rem;
-            font-weight: 700;
-            color: #18181b;
-            line-height: 1.3;
+            font-weight: 900;
+            text-transform: uppercase;
+            line-height: 1.18;
+            color: #633F28;
             text-align: left !important;
         }
 
@@ -153,28 +164,28 @@
         }
 
         .od-status-banner.is-cancelled .od-status-text h2 {
-            color: #991b1b;
+            color: #633F28;
         }
 
         .od-status-text p {
             margin: 0;
             font-size: 0.92rem;
-            color: #52525b;
+            color: rgba(99, 63, 40, 0.8);
             line-height: 1.5;
         }
 
         .od-status-text p strong {
-            color: #18181b;
+            color: #633F28;
             font-weight: 700;
         }
 
         /* 2. Progress Timeline Card */
         .od-section-label {
             font-size: 0.8rem;
-            font-weight: 700;
+            font-weight: 800;
             text-transform: uppercase;
-            letter-spacing: 0.6px;
-            color: #71717a;
+            letter-spacing: 0.1em;
+            color: rgba(99, 63, 40, 0.72);
             margin: 0 0 22px 0;
         }
 
@@ -444,14 +455,14 @@
         }
 
         .od-pill-btn.is-solid {
-            background: #000000;
-            border-color: #000000;
-            color: #ffffff !important;
+            background: #633F28;
+            border-color: #633F28;
+            color: #FAF4EB !important;
         }
 
         .od-pill-btn.is-solid:hover {
-            background: #27272a;
-            border-color: #27272a;
+            background: #4A2D1B;
+            border-color: #4A2D1B;
             transform: translateY(-1px);
         }
 
@@ -505,22 +516,22 @@
         }
 
         .od-back-link:hover {
-            background: #000000;
-            color: #ffffff;
-            border-color: #000000;
+            background: #633F28;
+            color: #FAF4EB;
+            border-color: #633F28;
             transform: translateY(-1px);
-            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+            box-shadow: 0 6px 14px rgba(99, 63, 40, 0.14);
         }
 
         .od-back-link.is-solid {
-            background: #000000;
-            color: #ffffff;
-            border-color: #000000;
+            background: #633F28;
+            color: #FAF4EB;
+            border-color: #633F28;
         }
 
         .od-back-link.is-solid:hover {
-            background: #27272a;
-            border-color: #27272a;
+            background: #4A2D1B;
+            border-color: #4A2D1B;
         }
 
         /* Right Column: Order Summary Card */
@@ -569,9 +580,9 @@
         }
 
         .od-copy-btn:hover {
-            background: #000000;
-            color: #ffffff;
-            border-color: #000000;
+            background: #633F28;
+            color: #FAF4EB;
+            border-color: #633F28;
         }
 
         .od-pay-chip {

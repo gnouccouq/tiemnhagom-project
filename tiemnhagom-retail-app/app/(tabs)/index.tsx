@@ -7,24 +7,74 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  Platform,
+  StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useThemeColor } from '../../src/constants/theme';
 import { useAuth } from '../../src/context/AuthContext';
 import { useSettings } from '../../src/context/SettingsContext';
 import { subscribeOrders, updateOrderStatus } from '../../src/services/adminOrderService';
-import { subscribeProducts, subscribeRestockAlerts } from '../../src/services/adminProductService';
-import { Order, Product, RestockAlert } from '../../src/types';
-import { formatCurrency, formatDate } from '../../src/utils/format';
+import { subscribeRentalOrders } from '../../src/services/adminRentalOrderService';
+import {
+  subscribeProducts,
+  subscribeRestockAlerts,
+  subscribeInventoryLogs,
+} from '../../src/services/adminProductService';
+import {
+  getOrderSalesChannelGroup,
+  subscribeRecentContacts,
+  subscribeRecentReviews,
+  toMillisSafe,
+  ContactMessageItem,
+  ProductReviewItem,
+  SalesChannelGroup,
+} from '../../src/services/adminOverviewService';
+import { InventoryLog, Order, Product, RentalOrder, RestockAlert } from '../../src/types';
+import { formatCurrency } from '../../src/utils/format';
 import { ScalePressable } from '../../src/components/ScalePressable';
 import { FadingHeaderBackdrop } from '../../src/components/FadingHeaderBackdrop';
 
-type PeriodType = 'today' | 'yesterday' | '7days' | 'month' | 'year' | 'all';
+type RevenuePeriodType = 'month' | 'today' | 'week' | 'year' | 'all';
+type ChartTabType = 'day' | 'hour' | 'weekday';
+type ChannelFilterType = 'all' | SalesChannelGroup;
+type RankingPeriodType = 'month' | 'today' | 'all';
+type ActivityFilterType = 'all' | 'order' | 'review' | 'inquiry' | 'inventory';
+
+interface UnifiedOrderRecord {
+  id: string;
+  orderType: 'standard' | 'rental';
+  orderCode: string;
+  customerName: string;
+  totalAmount: number;
+  status: string;
+  paymentMethod: string;
+  channelGroup: SalesChannelGroup;
+  isPos: boolean;
+  isCancelled: boolean;
+  createdAtMs: number;
+  items: { id?: string; name: string; price: number; quantity: number; cost?: number }[];
+  rawOrder?: Order;
+  rawRental?: RentalOrder;
+}
+
+interface ActivityEventItem {
+  id: string;
+  category: Exclude<ActivityFilterType, 'all'>;
+  ts: number;
+  icon: keyof typeof Ionicons.glyphMap;
+  titlePrimary: string;
+  titleAction: string;
+  titleHighlight: string;
+  snippet?: string;
+  badgeText: string;
+  isEmphasized?: boolean;
+  canQuickApprove?: boolean;
+  approveOrderId?: string;
+  onPress?: () => void;
+}
 
 export default function OverviewScreen() {
   const insets = useSafeAreaInsets();
@@ -35,12 +85,31 @@ export default function OverviewScreen() {
   const { t } = useSettings();
   const canOverview = checkPermission('overview');
 
+  // 6 nguồn dữ liệu đồng bộ thời gian thực giống hệt Web Dashboard
   const [orders, setOrders] = useState<Order[]>([]);
+  const [rentalOrders, setRentalOrders] = useState<RentalOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [restockAlerts, setRestockAlerts] = useState<RestockAlert[]>([]);
+  const [inventoryLogs, setInventoryLogs] = useState<InventoryLog[]>([]);
+  const [reviews, setReviews] = useState<ProductReviewItem[]>([]);
+  const [contacts, setContacts] = useState<ContactMessageItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>('today');
+
+  // Bộ lọc Biểu đồ Doanh thu thuần (Web parity)
+  const [revenuePeriod, setRevenuePeriod] = useState<RevenuePeriodType>('month');
+  const [channelFilter, setChannelFilter] = useState<ChannelFilterType>('all');
+  const [chartTab, setChartTab] = useState<ChartTabType>('day');
   const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(null);
+
+  // Bộ lọc Top 10 Hàng bán chạy & Top 10 Khách mua nhiều nhất
+  const [topProductPeriod, setTopProductPeriod] = useState<RankingPeriodType>('month');
+  const [expandTopProducts, setExpandTopProducts] = useState(false);
+  const [topCustomerPeriod, setTopCustomerPeriod] = useState<RankingPeriodType>('month');
+  const [expandTopCustomers, setExpandTopCustomers] = useState(false);
+
+  // Bộ lọc Hoạt động gần đây (5 tabs)
+  const [activityFilter, setActivityFilter] = useState<ActivityFilterType>('all');
+  const [activityLimit, setActivityLimit] = useState(10);
 
   useEffect(() => {
     if (adminProfile && !canOverview) {
@@ -58,356 +127,985 @@ export default function OverviewScreen() {
 
   useEffect(() => {
     if (!canOverview) return;
-    const unsubOrders = subscribeOrders((data) => setOrders(data));
-    const unsubProducts = subscribeProducts((data) => setProducts(data));
-    const unsubAlerts = subscribeRestockAlerts((data) => setRestockAlerts(data));
+    const unsubOrders = subscribeOrders(setOrders);
+    const unsubRentals = subscribeRentalOrders(setRentalOrders);
+    const unsubProducts = subscribeProducts(setProducts);
+    const unsubAlerts = subscribeRestockAlerts(setRestockAlerts);
+    const unsubLogs = subscribeInventoryLogs(setInventoryLogs);
+    const unsubReviews = subscribeRecentReviews(setReviews);
+    const unsubContacts = subscribeRecentContacts(setContacts);
+
     return () => {
       unsubOrders();
+      unsubRentals();
       unsubProducts();
       unsubAlerts();
+      unsubLogs();
+      unsubReviews();
+      unsubContacts();
     };
   }, [canOverview]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
+    setTimeout(() => setRefreshing(false), 700);
   };
 
-  // Helper chuyển đổi timestamp sang milliseconds
-  const getOrderTime = (o: Order): number => {
-    if (o.createdAt?.seconds) return o.createdAt.seconds * 1000;
-    if (o.createdAt?.toMillis) return o.createdAt.toMillis();
-    if (o.createdAt instanceof Date) return o.createdAt.getTime();
-    return new Date(o.createdAt || 0).getTime() || 0;
+  // Gộp Đơn mua hàng + Đơn thuê Decor thành tập dữ liệu thống nhất (giống overviewOrdersData trên Web)
+  const unifiedOrders = useMemo<UnifiedOrderRecord[]>(() => {
+    const standard: UnifiedOrderRecord[] = orders.map((o) => {
+      const ch = getOrderSalesChannelGroup(o);
+      const isPos = ch === 'pos';
+      return {
+        id: o.id,
+        orderType: 'standard',
+        orderCode: o.orderCode || o.id,
+        customerName: o.shippingAddress?.fullName || o.customerName || t('guestCustomer'),
+        totalAmount: Number(o.totalAmount) || 0,
+        status: o.status,
+        paymentMethod: o.paymentMethod || 'cod',
+        channelGroup: ch,
+        isPos,
+        isCancelled: o.status === 'cancelled',
+        createdAtMs: toMillisSafe(o.createdAt),
+        items: Array.isArray(o.items)
+          ? o.items.map((it) => ({
+              id: it.id,
+              name: it.name || 'Sản phẩm',
+              price: Number(it.price) || 0,
+              quantity: Number(it.quantity) || 1,
+              cost: (it as any).cost,
+            }))
+          : [],
+        rawOrder: o,
+      };
+    });
+
+    const rentals: UnifiedOrderRecord[] = rentalOrders.map((r) => ({
+      id: r.id,
+      orderType: 'rental',
+      orderCode: r.orderCode || r.id,
+      customerName: r.customerName || t('guestCustomer'),
+      totalAmount: Number(r.totalAmount) || 0,
+      status: r.status,
+      paymentMethod: 'vietqr',
+      channelGroup: 'web_app',
+      isPos: false,
+      isCancelled: r.status === 'cancelled',
+      createdAtMs: toMillisSafe(r.createdAt),
+      items: Array.isArray(r.items)
+        ? r.items.map((it) => ({
+            id: it.id,
+            name: it.name || 'Đồ Decor',
+            price: Number(it.rentalPrice) || 0,
+            quantity: Number(it.quantity) || 1,
+          }))
+        : [],
+      rawRental: r,
+    }));
+
+    return [...standard, ...rentals];
+  }, [orders, rentalOrders, t]);
+
+  // Helper lọc đơn theo chu kỳ
+  const filterUnifiedByPeriod = (
+    list: UnifiedOrderRecord[],
+    period: RevenuePeriodType | RankingPeriodType,
+    includeCancelled = false
+  ) => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOf7Days = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const startOfYear = new Date(now.getFullYear(), 0, 1).getTime();
+
+    return list.filter((o) => {
+      if (!includeCancelled && o.isCancelled) return false;
+      if (o.createdAtMs <= 0) return period === 'all';
+      if (period === 'today') return o.createdAtMs >= startOfToday;
+      if (period === 'week') return o.createdAtMs >= startOf7Days;
+      if (period === 'month') return o.createdAtMs >= startOfMonth;
+      if (period === 'year') return o.createdAtMs >= startOfYear;
+      return true;
+    });
   };
 
-  // Tính toán thời gian cho từng chu kỳ báo cáo
-  const stats = useMemo(() => {
+  // SECTION 1: Kết quả bán hàng hôm nay (4 chỉ số chuẩn Web Dashboard)
+  const todayMetrics = useMemo(() => {
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const startOfYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
-    const endOfYesterday = startOfToday - 1;
-    const startOf7Days = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+    // Cùng kỳ tháng trước (từ ngày 1 tháng trước đến cùng ngày/giờ tháng trước)
+    const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
-    const endOfLastMonth = startOfMonth - 1;
-    const startOfYear = new Date(now.getFullYear(), 0, 1).getTime();
-    const startOfLastYear = new Date(now.getFullYear() - 1, 0, 1).getTime();
-    const endOfLastYear = startOfYear - 1;
+    const sameMomentLastMonth = new Date(
+      now.getFullYear(),
+      now.getMonth() - 1,
+      Math.min(now.getDate(), new Date(now.getFullYear(), now.getMonth(), 0).getDate()),
+      now.getHours(),
+      now.getMinutes(),
+      now.getSeconds()
+    ).getTime();
 
-    let periodStart = 0;
-    let periodEnd = Number.MAX_SAFE_INTEGER;
-    let prevPeriodStart = 0;
-    let prevPeriodEnd = 0;
+    let todayRevenue = 0;
+    let todayOrderCount = 0;
+    let todayCancelledAmount = 0;
+    let todayCancelledCount = 0;
+    let yesterdayRevenue = 0;
+    let thisMonthMtdRevenue = 0;
+    let lastMonthMtdRevenue = 0;
 
-    switch (selectedPeriod) {
-      case 'today':
-        periodStart = startOfToday;
-        prevPeriodStart = startOfYesterday;
-        prevPeriodEnd = endOfYesterday;
-        break;
-      case 'yesterday':
-        periodStart = startOfYesterday;
-        periodEnd = endOfYesterday;
-        prevPeriodStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2).getTime();
-        prevPeriodEnd = startOfYesterday - 1;
-        break;
-      case '7days':
-        periodStart = startOf7Days;
-        prevPeriodStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13).getTime();
-        prevPeriodEnd = startOf7Days - 1;
-        break;
-      case 'month':
-        periodStart = startOfMonth;
-        prevPeriodStart = startOfLastMonth;
-        prevPeriodEnd = endOfLastMonth;
-        break;
-      case 'year':
-        periodStart = startOfYear;
-        prevPeriodStart = startOfLastYear;
-        prevPeriodEnd = endOfLastYear;
-        break;
-      case 'all':
-      default:
-        periodStart = 0;
-        break;
-    }
-
-    // Lọc đơn hàng theo chu kỳ hiện tại và chu kỳ trước
-    const periodOrders = orders.filter((o) => {
-      const t = getOrderTime(o);
-      return t >= periodStart && t <= periodEnd;
-    });
-
-    const prevPeriodOrders = orders.filter((o) => {
-      const t = getOrderTime(o);
-      return t >= prevPeriodStart && t <= prevPeriodEnd;
-    });
-
-    // Chỉ số chu kỳ hiện tại
-    let grossRevenue = 0;
-    let netRevenue = 0;
-    let completedOrdersCount = 0;
-    let cancelledOrdersCount = 0;
-    let cancelledAmount = 0;
-    let estCostTotal = 0;
-
-    // Phân bổ thanh toán & kênh bán
-    let cashSales = 0;
-    let vietqrSales = 0;
-    let cardSales = 0;
-    let posChannelSales = 0;
-    let onlineChannelSales = 0;
-
-    periodOrders.forEach((o) => {
-      const isCancelled = o.status === 'cancelled';
-      const orderTotal = o.totalAmount || 0;
-
-      if (isCancelled) {
-        cancelledOrdersCount += 1;
-        cancelledAmount += orderTotal;
-      } else {
-        grossRevenue += orderTotal;
-        completedOrdersCount += 1;
-
-        // Ước tính giá vốn hàng bán để tính lợi nhuận gộp
-        let orderCost = 0;
-        if (Array.isArray(o.items)) {
-          o.items.forEach((it) => {
-            const cost = (it as any).cost || (it.price ? it.price * 0.45 : 0);
-            orderCost += cost * (it.quantity || 1);
-          });
+    unifiedOrders.forEach((o) => {
+      const ts = o.createdAtMs;
+      if (ts >= startOfToday) {
+        if (o.isCancelled) {
+          todayCancelledCount += 1;
+          todayCancelledAmount += o.totalAmount;
         } else {
-          orderCost = orderTotal * 0.45;
+          todayOrderCount += 1;
+          todayRevenue += o.totalAmount;
         }
-        estCostTotal += orderCost;
+      } else if (ts >= startOfYesterday && ts < startOfToday && !o.isCancelled) {
+        yesterdayRevenue += o.totalAmount;
+      }
 
-        // Phương thức thanh toán
-        const pm = (o.paymentMethod || '').toLowerCase();
-        if (pm === 'cash' || pm === 'tien_mat') {
-          cashSales += orderTotal;
-        } else if (pm === 'vietqr' || pm === 'transfer' || pm === 'chuyen_khoan') {
-          vietqrSales += orderTotal;
-        } else {
-          cardSales += orderTotal;
-        }
-
-        // Kênh bán
-        const isPOS = (o as any).isPOS || o.source === 'pos' || o.orderSource === 'pos' || !!o.cashierId;
-        if (isPOS) {
-          posChannelSales += orderTotal;
-        } else {
-          onlineChannelSales += orderTotal;
+      if (!o.isCancelled) {
+        if (ts >= startOfThisMonth) {
+          thisMonthMtdRevenue += o.totalAmount;
+        } else if (ts >= startOfLastMonth && ts <= sameMomentLastMonth) {
+          lastMonthMtdRevenue += o.totalAmount;
         }
       }
     });
 
-    netRevenue = Math.max(0, grossRevenue - cancelledAmount);
-    const estGrossProfit = Math.max(0, grossRevenue - estCostTotal);
-    const totalOrderAttempts = periodOrders.length;
-    const cancelRate = totalOrderAttempts > 0 ? Math.round((cancelledOrdersCount / totalOrderAttempts) * 100) : 0;
-    const avgOrderValue = completedOrdersCount > 0 ? Math.round(grossRevenue / completedOrdersCount) : 0;
+    const growthVsYesterday =
+      yesterdayRevenue > 0
+        ? Math.round(((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100)
+        : todayRevenue > 0
+          ? 100
+          : 0;
 
-    // Chu kỳ trước để tính tăng trưởng
-    let prevGrossRevenue = 0;
-    prevPeriodOrders.forEach((o) => {
-      if (o.status !== 'cancelled') {
-        prevGrossRevenue += o.totalAmount || 0;
-      }
-    });
-
-    let growthPercent = 0;
-    if (prevGrossRevenue > 0) {
-      growthPercent = Math.round(((grossRevenue - prevGrossRevenue) / prevGrossRevenue) * 100);
-    } else if (grossRevenue > 0) {
-      growthPercent = 100;
-    }
-
-    // Tạo các cột biểu đồ phân bổ thời gian trực quan (Interactive Bar Chart)
-    const chartBars: { label: string; value: number }[] = [];
-
-    if (selectedPeriod === 'today' || selectedPeriod === 'yesterday') {
-      // Phân bổ 4 khung giờ: Sáng (6-12), Chiều (12-17), Tối (17-21), Đêm (21-6)
-      const slots = [
-        { label: 'Sáng (6-12h)', min: 6, max: 12, value: 0 },
-        { label: 'Chiều (12-17h)', min: 12, max: 17, value: 0 },
-        { label: 'Tối (17-21h)', min: 17, max: 21, value: 0 },
-        { label: 'Đêm (21-6h)', min: 21, max: 24, value: 0 },
-      ];
-      periodOrders.forEach((o) => {
-        if (o.status !== 'cancelled') {
-          const d = new Date(getOrderTime(o));
-          const h = d.getHours();
-          const target = slots.find((s) => (s.min === 21 ? h >= 21 || h < 6 : h >= s.min && h < s.max));
-          if (target) target.value += o.totalAmount || 0;
-        }
-      });
-      slots.forEach((s) => chartBars.push({ label: s.label, value: s.value }));
-    } else if (selectedPeriod === '7days') {
-      // 7 ngày gần nhất
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-        const dayStart = d.getTime();
-        const dayEnd = dayStart + 86400000 - 1;
-        const dayVal = periodOrders
-          .filter((o) => o.status !== 'cancelled' && getOrderTime(o) >= dayStart && getOrderTime(o) <= dayEnd)
-          .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-        const dayName = i === 0 ? 'Hôm nay' : `${d.getDate()}/${d.getMonth() + 1}`;
-        chartBars.push({ label: dayName, value: dayVal });
-      }
-    } else if (selectedPeriod === 'month') {
-      // 4 tuần trong tháng
-      const weeks = [
-        { label: 'Tuần 1 (1-7)', min: 1, max: 7, value: 0 },
-        { label: 'Tuần 2 (8-14)', min: 8, max: 14, value: 0 },
-        { label: 'Tuần 3 (15-21)', min: 15, max: 21, value: 0 },
-        { label: 'Tuần 4 (22+)', min: 22, max: 31, value: 0 },
-      ];
-      periodOrders.forEach((o) => {
-        if (o.status !== 'cancelled') {
-          const day = new Date(getOrderTime(o)).getDate();
-          const target = weeks.find((w) => day >= w.min && day <= w.max);
-          if (target) target.value += o.totalAmount || 0;
-        }
-      });
-      weeks.forEach((w) => chartBars.push({ label: w.label, value: w.value }));
-    } else {
-      // 12 tháng trong năm
-      for (let m = 0; m < 12; m++) {
-        const mStart = new Date(now.getFullYear(), m, 1).getTime();
-        const mEnd = new Date(now.getFullYear(), m + 1, 0, 23, 59, 59).getTime();
-        const mVal = orders
-          .filter((o) => o.status !== 'cancelled' && getOrderTime(o) >= mStart && getOrderTime(o) <= mEnd)
-          .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-        chartBars.push({ label: `T${m + 1}`, value: mVal });
-      }
-    }
-
-    const maxChartValue = Math.max(...chartBars.map((b) => b.value), 100000);
+    const growthVsLastMonth =
+      lastMonthMtdRevenue > 0
+        ? Math.round(((thisMonthMtdRevenue - lastMonthMtdRevenue) / lastMonthMtdRevenue) * 100)
+        : thisMonthMtdRevenue > 0
+          ? 100
+          : 0;
 
     return {
-      grossRevenue,
+      todayRevenue,
+      todayOrderCount,
+      todayCancelledAmount,
+      todayCancelledCount,
+      growthVsYesterday,
+      growthVsLastMonth,
+    };
+  }, [unifiedOrders]);
+
+  // SECTION 2: Biểu đồ Doanh thu thuần + 3 Kênh bán hàng + 3 Tab (Ngày / Giờ / Thứ) + KPI kỳ chọn
+  const revenueAnalytics = useMemo(() => {
+    const periodOrdersAllStatus = filterUnifiedByPeriod(unifiedOrders, revenuePeriod, true);
+    const periodValidOrders = periodOrdersAllStatus.filter((o) => !o.isCancelled);
+
+    // Tóm tắt 3 kênh trên toàn bộ đơn hợp lệ của kỳ
+    const channelSummary: Record<SalesChannelGroup, { rev: number; count: number }> = {
+      web_app: { rev: 0, count: 0 },
+      pos: { rev: 0, count: 0 },
+      social: { rev: 0, count: 0 },
+    };
+    let allChannelRev = 0;
+
+    periodValidOrders.forEach((o) => {
+      channelSummary[o.channelGroup].rev += o.totalAmount;
+      channelSummary[o.channelGroup].count += 1;
+      allChannelRev += o.totalAmount;
+    });
+
+    const activeOrdersAllStatus =
+      channelFilter === 'all'
+        ? periodOrdersAllStatus
+        : periodOrdersAllStatus.filter((o) => o.channelGroup === channelFilter);
+
+    const activeValidOrders = activeOrdersAllStatus.filter((o) => !o.isCancelled);
+    const activeCancelledOrders = activeOrdersAllStatus.filter((o) => o.isCancelled);
+
+    let netRevenue = 0;
+    let estCostTotal = 0;
+    let cashSales = 0;
+    let vietqrSales = 0;
+    let cardCodSales = 0;
+
+    activeValidOrders.forEach((o) => {
+      netRevenue += o.totalAmount;
+
+      let orderCost = 0;
+      if (o.items.length > 0) {
+        o.items.forEach((it) => {
+          const unitCost = it.cost || it.price * 0.45;
+          orderCost += unitCost * it.quantity;
+        });
+      } else {
+        orderCost = o.totalAmount * 0.45;
+      }
+      estCostTotal += orderCost;
+
+      const pm = o.paymentMethod.toLowerCase();
+      if (pm === 'cash' || pm === 'tien_mat') {
+        cashSales += o.totalAmount;
+      } else if (pm === 'vietqr' || pm === 'transfer' || pm === 'chuyen_khoan') {
+        vietqrSales += o.totalAmount;
+      } else {
+        cardCodSales += o.totalAmount;
+      }
+    });
+
+    const estGrossProfit = Math.max(0, netRevenue - estCostTotal);
+    const profitMargin = netRevenue > 0 ? Math.round((estGrossProfit / netRevenue) * 100) : 55;
+    const avgOrderValue =
+      activeValidOrders.length > 0 ? Math.round(netRevenue / activeValidOrders.length) : 0;
+    const cancelRate =
+      activeOrdersAllStatus.length > 0
+        ? Math.round((activeCancelledOrders.length / activeOrdersAllStatus.length) * 100)
+        : 0;
+
+    // Tạo cột biểu đồ theo 3 tab: Theo ngày / Theo giờ / Theo thứ
+    const bars: { label: string; value: number; count: number }[] = [];
+    const now = new Date();
+
+    if (chartTab === 'hour') {
+      const hourSums = new Array(24).fill(0);
+      const hourCounts = new Array(24).fill(0);
+      activeValidOrders.forEach((o) => {
+        if (o.createdAtMs > 0) {
+          const h = new Date(o.createdAtMs).getHours();
+          if (h >= 0 && h < 24) {
+            hourSums[h] += o.totalAmount;
+            hourCounts[h] += 1;
+          }
+        }
+      });
+      for (let h = 0; h < 24; h++) {
+        bars.push({
+          label: `${h < 10 ? '0' + h : h}h`,
+          value: hourSums[h],
+          count: hourCounts[h],
+        });
+      }
+    } else if (chartTab === 'weekday') {
+      const weekdayLabels = [
+        t('weekdayMon'),
+        t('weekdayTue'),
+        t('weekdayWed'),
+        t('weekdayThu'),
+        t('weekdayFri'),
+        t('weekdaySat'),
+        t('weekdaySun'),
+      ];
+      const sums = new Array(7).fill(0);
+      const counts = new Array(7).fill(0);
+      activeValidOrders.forEach((o) => {
+        if (o.createdAtMs > 0) {
+          const dayIdx = new Date(o.createdAtMs).getDay();
+          const targetIdx = dayIdx === 0 ? 6 : dayIdx - 1;
+          sums[targetIdx] += o.totalAmount;
+          counts[targetIdx] += 1;
+        }
+      });
+      weekdayLabels.forEach((lbl, i) => {
+        bars.push({ label: lbl, value: sums[i], count: counts[i] });
+      });
+    } else {
+      // Theo ngày trong tháng (1..daysInMonth)
+      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const sums = new Array(daysInMonth).fill(0);
+      const counts = new Array(daysInMonth).fill(0);
+      activeValidOrders.forEach((o) => {
+        if (o.createdAtMs > 0) {
+          const dNum = new Date(o.createdAtMs).getDate();
+          if (dNum >= 1 && dNum <= daysInMonth) {
+            sums[dNum - 1] += o.totalAmount;
+            counts[dNum - 1] += 1;
+          }
+        }
+      });
+      for (let d = 1; d <= daysInMonth; d++) {
+        bars.push({
+          label: d < 10 ? `0${d}` : `${d}`,
+          value: sums[d - 1],
+          count: counts[d - 1],
+        });
+      }
+    }
+
+    const maxBarValue = Math.max(...bars.map((b) => b.value), 1);
+
+    return {
+      channelSummary,
+      allChannelRev,
       netRevenue,
-      growthPercent,
-      completedOrdersCount,
-      cancelledOrdersCount,
-      cancelledAmount,
-      cancelRate,
-      avgOrderValue,
+      validCount: activeValidOrders.length,
+      cancelledCount: activeCancelledOrders.length,
       estGrossProfit,
+      profitMargin,
+      avgOrderValue,
+      cancelRate,
       cashSales,
       vietqrSales,
-      cardSales,
-      posChannelSales,
-      onlineChannelSales,
-      chartBars,
-      maxChartValue,
+      cardCodSales,
+      bars,
+      maxBarValue,
     };
-  }, [orders, selectedPeriod]);
+  }, [unifiedOrders, revenuePeriod, channelFilter, chartTab, t]);
 
-  // Thống kê phân bổ trạng thái đơn
+  // SECTION 3: Cảnh báo thông minh (bao gồm cả biến thể/combo hết hàng & đơn thuê Decor & tin nhắn)
+  const smartAlerts = useMemo(() => {
+    // Tuyệt đối không tính đơn POS vào đơn mới cần xác nhận
+    const pendingOnlineOrders = orders.filter((o) => {
+      const isPos = getOrderSalesChannelGroup(o) === 'pos';
+      return !isPos && o.status === 'pending';
+    });
+
+    const pendingRentals = rentalOrders.filter((r) => r.status === 'pending_deposit');
+
+    let outOfStockCount = 0;
+    let lowStockCount = 0;
+
+    products.forEach((p) => {
+      if (p.isHidden) return;
+      if (p.productType === 'combo' && Array.isArray(p.comboVariants) && p.comboVariants.length > 0) {
+        p.comboVariants.forEach((v: any) => {
+          const vStock = v.stock !== undefined && v.stock !== null ? Number(v.stock) : Number(p.stock) || 0;
+          if (v.manualOutOfStock || vStock <= 0) {
+            outOfStockCount += 1;
+          } else if (vStock <= 5) {
+            lowStockCount += 1;
+          }
+        });
+      } else if (Array.isArray(p.variants) && p.variants.length > 0) {
+        p.variants.forEach((v) => {
+          const vStock = v.stock !== undefined && v.stock !== null ? Number(v.stock) : Number(p.stock) || 0;
+          if (v.isOutOfStock || vStock <= 0) {
+            outOfStockCount += 1;
+          } else if (vStock <= 5) {
+            lowStockCount += 1;
+          }
+        });
+      } else {
+        const st = Number(p.stock) || 0;
+        if (st <= 0) {
+          outOfStockCount += 1;
+        } else if (st <= 5) {
+          lowStockCount += 1;
+        }
+      }
+    });
+
+    const pendingRestockCount = restockAlerts.filter((a) => a.status === 'pending').length;
+    const unreadContactCount = contacts.filter((c) => !c.status || c.status === 'new').length;
+
+    return {
+      pendingOnlineCount: pendingOnlineOrders.length,
+      pendingRentalCount: pendingRentals.length,
+      outOfStockCount,
+      lowStockCount,
+      pendingRestockCount,
+      unreadContactCount,
+    };
+  }, [orders, rentalOrders, products, restockAlerts, contacts]);
+
+  // SECTION 4: Top 10 Hàng bán chạy (tính động theo doanh thu đơn hàng như Web Dashboard)
+  const productImageLookup = useMemo(() => {
+    const map = new Map<string, string>();
+    products.forEach((p) => {
+      const img = p.imageUrl || (p.images && p.images[0]) || '';
+      if (img) {
+        if (p.id) map.set(p.id, img);
+        if (p.name) map.set(p.name.trim().toLowerCase(), img);
+      }
+    });
+    return map;
+  }, [products]);
+
+  const top10Products = useMemo(() => {
+    const filtered = filterUnifiedByPeriod(unifiedOrders, topProductPeriod, false);
+    const salesMap = new Map<string, { name: string; revenue: number; qty: number; imageUrl: string }>();
+
+    filtered.forEach((o) => {
+      o.items.forEach((item) => {
+        const key = item.name.trim().toLowerCase();
+        const rev = item.price * item.quantity;
+        const existing = salesMap.get(key);
+        const img =
+          (item.id && productImageLookup.get(item.id)) || productImageLookup.get(key) || '';
+        if (existing) {
+          existing.revenue += rev;
+          existing.qty += item.quantity;
+          if (!existing.imageUrl && img) existing.imageUrl = img;
+        } else {
+          salesMap.set(key, {
+            name: item.name,
+            revenue: rev,
+            qty: item.quantity,
+            imageUrl: img,
+          });
+        }
+      });
+    });
+
+    const sorted = Array.from(salesMap.values())
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 10);
+
+    const maxRev = sorted.length > 0 ? Math.max(sorted[0].revenue, 1) : 1;
+    return { items: sorted, maxRev };
+  }, [unifiedOrders, topProductPeriod, productImageLookup]);
+
+  // SECTION 5: Top 10 Khách mua nhiều nhất (chuẩn Web Dashboard)
+  const top10Customers = useMemo(() => {
+    const filtered = filterUnifiedByPeriod(unifiedOrders, topCustomerPeriod, false);
+    const custMap = new Map<string, { name: string; totalSpent: number; orderCount: number }>();
+
+    filtered.forEach((o) => {
+      const displayName = (o.customerName || t('guestCustomer')).trim();
+      const key = displayName.toLowerCase();
+      const existing = custMap.get(key);
+      if (existing) {
+        existing.totalSpent += o.totalAmount;
+        existing.orderCount += 1;
+      } else {
+        custMap.set(key, {
+          name: displayName,
+          totalSpent: o.totalAmount,
+          orderCount: 1,
+        });
+      }
+    });
+
+    const sorted = Array.from(custMap.values())
+      .sort((a, b) => b.totalSpent - a.totalSpent)
+      .slice(0, 10);
+
+    const maxSpent = sorted.length > 0 ? Math.max(sorted[0].totalSpent, 1) : 1;
+    return { items: sorted, maxSpent };
+  }, [unifiedOrders, topCustomerPeriod, t]);
+
+  // Phân bổ trạng thái đơn mua hàng
   const statusCounts = useMemo(() => {
     const counts = { pending: 0, processing: 0, shipping: 0, completed: 0, cancelled: 0 };
     orders.forEach((o) => {
+      const isPos = getOrderSalesChannelGroup(o) === 'pos';
+      if (isPos && o.status !== 'cancelled') {
+        counts.completed += 1;
+        return;
+      }
       const s = o.status as keyof typeof counts;
       if (counts[s] !== undefined) counts[s] += 1;
     });
     return counts;
   }, [orders]);
 
-  // Cảnh báo thông minh
-  const pendingOrdersList = useMemo(() => orders.filter((o) => o.status === 'pending'), [orders]);
-  const lowStockProducts = useMemo(() => products.filter((p) => (p.stock || 0) <= 5 && !p.isHidden), [products]);
-  const pendingAlerts = useMemo(() => restockAlerts.filter((a) => a.status === 'pending'), [restockAlerts]);
-
-  // Top 5 sản phẩm bán chạy nhất
-  const topSelling = useMemo(() => {
-    return [...products]
-      .sort((a, b) => (b.sold || 0) - (a.sold || 0))
-      .slice(0, 5);
-  }, [products]);
-
-  // 5 đơn hàng mới nhất
-  const recentOrders = useMemo(() => {
-    return [...orders]
-      .sort((a, b) => getOrderTime(b) - getOrderTime(a))
-      .slice(0, 5);
-  }, [orders]);
-
-  const handleQuickConfirm = async (orderId: string) => {
-    await updateOrderStatus(orderId, 'processing', adminProfile?.displayName || 'Thu ngân');
+  // SECTION 6: Hoạt động gần đây (5 nguồn dữ liệu & 5 tab lọc như Web Dashboard)
+  const formatTimeAgo = (ts: number) => {
+    if (!ts) return t('justNow');
+    const diffMins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+    if (diffMins < 1) return t('justNow');
+    if (diffMins < 60) return `${diffMins} ${t('minsAgo')}`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `${diffHours} ${t('hoursAgo')}`;
+    const diffDays = Math.floor(diffHours / 24);
+    return `${diffDays} ${t('daysAgo')}`;
   };
 
-  const periodOptions: { key: PeriodType; label: string }[] = [
-    { key: 'today', label: t('filterToday') },
-    { key: 'yesterday', label: t('filterYesterday') },
-    { key: '7days', label: t('filter7Days') },
+  const handleQuickConfirm = async (orderId: string) => {
+    await updateOrderStatus(orderId, 'processing', adminProfile?.displayName || t('cashierLabel'));
+  };
+
+  const activityFeed = useMemo(() => {
+    const events: ActivityEventItem[] = [];
+
+    // 1. Đơn mua hàng & Đơn thuê Decor
+    unifiedOrders.forEach((o) => {
+      const isRental = o.orderType === 'rental';
+      const isPendingOnline = !isRental && !o.isPos && o.status === 'pending';
+      const statusKey = `status${o.status.charAt(0).toUpperCase() + o.status.slice(1)}`;
+      const badgeText = isRental
+        ? t('tagDecorRental')
+        : o.isPos
+          ? 'POS'
+          : t(statusKey) || o.status;
+
+      events.push({
+        id: `ord-${o.orderType}-${o.id}`,
+        category: 'order',
+        ts: o.createdAtMs,
+        icon: isRental ? 'sparkles-outline' : o.isPos ? 'receipt-outline' : 'bag-handle-outline',
+        titlePrimary: o.customerName,
+        titleAction: isRental
+          ? t('actRentedDecor')
+          : o.isPos
+            ? t('actBoughtPOS')
+            : t('actOrderedOnline'),
+        titleHighlight: formatCurrency(o.totalAmount),
+        snippet: `#${o.orderCode}`,
+        badgeText,
+        isEmphasized: isPendingOnline,
+        canQuickApprove: isPendingOnline,
+        approveOrderId: isPendingOnline ? o.id : undefined,
+        onPress: () =>
+          router.push((isRental ? `/rental-detail/${o.id}` : `/order-detail/${o.id}`) as any),
+      });
+    });
+
+    // 2. Đánh giá sản phẩm (reviews)
+    reviews.forEach((r) => {
+      events.push({
+        id: `rev-${r.id}`,
+        category: 'review',
+        ts: toMillisSafe(r.createdAt),
+        icon: 'star',
+        titlePrimary: r.userName,
+        titleAction: `${t('actReviewed')} ${r.rating}★`,
+        titleHighlight: r.productName,
+        snippet: r.comment ? `“${r.comment}”` : undefined,
+        badgeText: `${r.rating}★`,
+        isEmphasized: r.rating <= 3,
+      });
+    });
+
+    // 3. Tin nhắn liên hệ (contact_messages)
+    contacts.forEach((c) => {
+      const isUnread = !c.status || c.status === 'new';
+      events.push({
+        id: `cnt-${c.id}`,
+        category: 'inquiry',
+        ts: toMillisSafe(c.timestamp),
+        icon: 'chatbubble-ellipses-outline',
+        titlePrimary: c.name,
+        titleAction: t('actSentInquiry'),
+        titleHighlight: c.categoryLabel,
+        snippet: c.message || undefined,
+        badgeText: isUnread ? t('tagUnread') : t('tagContact'),
+        isEmphasized: isUnread,
+      });
+    });
+
+    // 4. Yêu cầu báo có hàng (restock_alerts)
+    restockAlerts.forEach((a) => {
+      const isPending = a.status !== 'notified';
+      events.push({
+        id: `rst-${a.id}`,
+        category: 'inquiry',
+        ts: toMillisSafe(a.createdAt),
+        icon: 'notifications-outline',
+        titlePrimary: a.customerName || a.customerPhone || t('guestCustomer'),
+        titleAction: t('actRequestedRestock'),
+        titleHighlight: a.productName,
+        badgeText: isPending ? t('tagWaitRestock') : t('tagNotified'),
+        isEmphasized: isPending,
+        onPress: () => router.push('/restock-alerts' as any),
+      });
+    });
+
+    // 5. Biến động kho gần nhất (inventory_logs)
+    inventoryLogs.forEach((l) => {
+      const diffStr = l.diff > 0 ? `+${l.diff}` : `${l.diff}`;
+      events.push({
+        id: `inv-${l.id}`,
+        category: 'inventory',
+        ts: toMillisSafe(l.createdAt),
+        icon: 'cube-outline',
+        titlePrimary: t('actStockUpdate'),
+        titleAction: l.productName,
+        titleHighlight: `(${diffStr})`,
+        snippet: l.reason,
+        badgeText: t('tagInventory'),
+        onPress: () => router.push('/inventory-log' as any),
+      });
+    });
+
+    events.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+    const counts: Record<ActivityFilterType, number> = {
+      all: events.length,
+      order: events.filter((e) => e.category === 'order').length,
+      review: events.filter((e) => e.category === 'review').length,
+      inquiry: events.filter((e) => e.category === 'inquiry').length,
+      inventory: events.filter((e) => e.category === 'inventory').length,
+    };
+
+    const filtered =
+      activityFilter === 'all' ? events : events.filter((e) => e.category === activityFilter);
+
+    return {
+      counts,
+      items: filtered.slice(0, activityLimit),
+      totalFiltered: filtered.length,
+    };
+  }, [unifiedOrders, reviews, contacts, restockAlerts, inventoryLogs, activityFilter, activityLimit, t]);
+
+  const toggleQuickChannel = (ch: SalesChannelGroup) => {
+    setChannelFilter((prev) => (prev === ch ? 'all' : ch));
+    setSelectedBarIndex(null);
+  };
+
+  const cardSurfaceStyle = {
+    backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
+    borderWidth: isDark ? 0 : 1,
+    borderColor: isDark ? 'transparent' : '#E8E1D8',
+    shadowOpacity: isDark ? 0 : 0.04,
+    elevation: isDark ? 0 : 2,
+  };
+
+  const revenuePeriodOptions: { key: RevenuePeriodType; label: string }[] = [
     { key: 'month', label: t('filterThisMonth') },
+    { key: 'today', label: t('filterToday') },
+    { key: 'week', label: t('filterThisWeek') },
     { key: 'year', label: t('filterThisYear') },
     { key: 'all', label: t('filterAllTime') },
   ];
 
+  const rankingPeriodOptions: { key: RankingPeriodType; label: string }[] = [
+    { key: 'month', label: t('filterThisMonth') },
+    { key: 'today', label: t('filterToday') },
+    { key: 'all', label: t('filterAllTime') },
+  ];
+
+  const chartTabOptions: { key: ChartTabType; label: string }[] = [
+    { key: 'day', label: t('chartTabDay') },
+    { key: 'hour', label: t('chartTabHour') },
+    { key: 'weekday', label: t('chartTabWeekday') },
+  ];
+
+  const activityTabOptions: { key: ActivityFilterType; label: string }[] = [
+    { key: 'all', label: t('activityAll') },
+    { key: 'order', label: t('activityOrder') },
+    { key: 'review', label: t('activityReview') },
+    { key: 'inquiry', label: t('activityInquiry') },
+    { key: 'inventory', label: t('activityInventory') },
+  ];
+
+  const formatPct = (val: number, total: number) =>
+    total > 0 ? `${((val / total) * 100).toFixed(1)}%` : '0%';
+
+  const activeBar =
+    selectedBarIndex !== null && revenueAnalytics.bars[selectedBarIndex]
+      ? revenueAnalytics.bars[selectedBarIndex]
+      : null;
+
+  const hasAnyAlert =
+    smartAlerts.pendingOnlineCount > 0 ||
+    smartAlerts.pendingRentalCount > 0 ||
+    smartAlerts.outOfStockCount > 0 ||
+    smartAlerts.lowStockCount > 0 ||
+    smartAlerts.pendingRestockCount > 0 ||
+    smartAlerts.unreadContactCount > 0;
+
   return (
     <View style={[styles.container, { backgroundColor: Colors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
       <FadingHeaderBackdrop isDark={isDark} />
 
       {/* Header Bar */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.headerLeftGroup}>
           <View style={styles.headerBrandBadge}>
-            <Ionicons name="sparkles" size={14} color="#9C7156" />
-            <Text style={styles.headerBrandText}>Tiệm Nhà Gốm</Text>
+            <Ionicons name="sparkles" size={13} color="#9C7156" />
+            <Text style={styles.headerBrandText}>TIỆM NHÀ GỐM</Text>
           </View>
-          <Text style={[styles.headerTitle, { color: Colors.textPrimary }]}>
-            {t('navOverview')} & Báo cáo
+          <Text style={[styles.headerTitle, { color: Colors.textPrimary }]} numberOfLines={1}>
+            {t('overviewHeaderTitle')}
           </Text>
           <Text style={[styles.headerSub, { color: Colors.textSecondary }]} numberOfLines={1}>
-            Thu ngân: <Text style={{ fontWeight: '700', color: '#9C7156' }}>{adminProfile?.displayName || 'Nhân viên Tiệm'}</Text>
+            {t('cashierLabel')}:{' '}
+            <Text style={{ fontWeight: '700', color: '#9C7156' }}>
+              {adminProfile?.displayName || t('roleStaff')}
+            </Text>
           </Text>
         </View>
 
         <View style={styles.headerActions}>
+          <ScalePressable
+            style={[
+              styles.headerIconBtn,
+              {
+                backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
+                borderWidth: isDark ? 0 : 1,
+                borderColor: isDark ? 'transparent' : '#E8E1D8',
+                shadowOpacity: isDark ? 0 : 0.06,
+                elevation: isDark ? 0 : 2,
+              },
+            ]}
+            onPress={() => router.push('/revenue-report' as any)}
+          >
+            <Ionicons name="bar-chart-outline" size={18} color="#9C7156" />
+          </ScalePressable>
+
           <ScalePressable style={styles.btnLockHeader} onPress={lockShift}>
-            <Ionicons name="lock-closed" size={16} color="#FFFFFF" />
+            <Ionicons name="lock-closed" size={17} color="#FFFFFF" />
           </ScalePressable>
         </View>
       </View>
 
       <ScrollView
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, 16) + 84 },
+          { paddingBottom: Math.max(insets.bottom, 16) + 96 },
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#9C7156" />
         }
       >
-        {/* SECTION 1: BỘ LỌC CHU KỲ BÁO CÁO (Time Period Selector Chips) */}
-        <View style={styles.periodScrollWrapper}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.periodChipsContent}>
-            {periodOptions.map((opt) => {
-              const active = selectedPeriod === opt.key;
+        {/* SECTION 1: KẾT QUẢ BÁN HÀNG HÔM NAY (4 CHỈ SỐ CHUẨN WEB DASHBOARD) */}
+        <View style={[styles.card, cardSurfaceStyle]}>
+          <View style={styles.cardHeaderRow}>
+            <Text style={[styles.cardTitle, { color: Colors.textPrimary }]} numberOfLines={1}>
+              {t('todaySalesResult')}
+            </Text>
+            <View style={[styles.pillTag, { backgroundColor: isDark ? '#1E1E1E' : '#F6F4EC' }]}>
+              <Text style={styles.pillTagText}>{t('filterToday')}</Text>
+            </View>
+          </View>
+
+          <View style={styles.todayMetricsGrid}>
+            {/* 1. Doanh thu hôm nay */}
+            <View
+              style={[
+                styles.todayMetricBox,
+                { backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5' },
+              ]}
+            >
+              <View style={styles.todayMetricTop}>
+                <View style={styles.metricIconBadge}>
+                  <Ionicons name="wallet" size={15} color="#9C7156" />
+                </View>
+                <Text
+                  style={[styles.todayMetricLabel, { color: Colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {t('todayRevenue')}
+                </Text>
+              </View>
+              <Text
+                style={[styles.todayMetricValue, { color: '#9C7156' }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.72}
+              >
+                {formatCurrency(todayMetrics.todayRevenue)}
+              </Text>
+              <Text style={[styles.todayMetricSub, { color: Colors.textMuted }]} numberOfLines={1}>
+                {todayMetrics.todayOrderCount} {t('invoicesUnit')}
+              </Text>
+            </View>
+
+            {/* 2. Trả hàng / Hủy hôm nay */}
+            <View
+              style={[
+                styles.todayMetricBox,
+                { backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5' },
+              ]}
+            >
+              <View style={styles.todayMetricTop}>
+                <View style={styles.metricIconBadge}>
+                  <Ionicons name="return-up-back" size={15} color="#9C7156" />
+                </View>
+                <Text
+                  style={[styles.todayMetricLabel, { color: Colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {t('returnsToday')}
+                </Text>
+              </View>
+              <Text
+                style={[styles.todayMetricValue, { color: Colors.textPrimary }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.72}
+              >
+                {formatCurrency(todayMetrics.todayCancelledAmount)}
+              </Text>
+              <Text style={[styles.todayMetricSub, { color: Colors.textMuted }]} numberOfLines={1}>
+                {todayMetrics.todayCancelledCount} {t('invoicesUnit')}
+              </Text>
+            </View>
+
+            {/* 3. Tăng trưởng so với hôm qua */}
+            <View
+              style={[
+                styles.todayMetricBox,
+                { backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5' },
+              ]}
+            >
+              <View style={styles.todayMetricTop}>
+                <View style={styles.metricIconBadge}>
+                  <Ionicons
+                    name={todayMetrics.growthVsYesterday >= 0 ? 'trending-up' : 'trending-down'}
+                    size={15}
+                    color={todayMetrics.growthVsYesterday >= 0 ? '#9C7156' : '#B91C1C'}
+                  />
+                </View>
+                <Text
+                  style={[styles.todayMetricLabel, { color: Colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {t('netRevenue')}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.todayMetricValue,
+                  { color: todayMetrics.growthVsYesterday >= 0 ? '#9C7156' : '#B91C1C' },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {todayMetrics.growthVsYesterday >= 0
+                  ? `+${todayMetrics.growthVsYesterday}%`
+                  : `${todayMetrics.growthVsYesterday}%`}
+              </Text>
+              <Text style={[styles.todayMetricSub, { color: Colors.textMuted }]} numberOfLines={1}>
+                {t('vsYesterday')}
+              </Text>
+            </View>
+
+            {/* 4. Tăng trưởng so với cùng kỳ tháng trước */}
+            <View
+              style={[
+                styles.todayMetricBox,
+                { backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5' },
+              ]}
+            >
+              <View style={styles.todayMetricTop}>
+                <View style={styles.metricIconBadge}>
+                  <Ionicons
+                    name={todayMetrics.growthVsLastMonth >= 0 ? 'arrow-up' : 'arrow-down'}
+                    size={15}
+                    color={todayMetrics.growthVsLastMonth >= 0 ? '#9C7156' : '#B91C1C'}
+                  />
+                </View>
+                <Text
+                  style={[styles.todayMetricLabel, { color: Colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {t('netRevenue')}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.todayMetricValue,
+                  { color: todayMetrics.growthVsLastMonth >= 0 ? '#9C7156' : '#B91C1C' },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {todayMetrics.growthVsLastMonth >= 0
+                  ? `+${todayMetrics.growthVsLastMonth}%`
+                  : `${todayMetrics.growthVsLastMonth}%`}
+              </Text>
+              <Text style={[styles.todayMetricSub, { color: Colors.textMuted }]} numberOfLines={1}>
+                {t('vsLastMonthPeriod')}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* BANNER: BÁO CÁO DOANH THU & SỔ THUẾ 1.5% */}
+        <ScalePressable
+          style={[styles.revenueReportBanner, cardSurfaceStyle]}
+          onPress={() => router.push('/revenue-report' as any)}
+        >
+          <View style={styles.revenueReportBannerLeft}>
+            <View style={styles.revenueReportBannerIcon}>
+              <Ionicons name="document-text" size={18} color="#9C7156" />
+            </View>
+            <View style={styles.revenueReportBannerTextGroup}>
+              <Text
+                style={[styles.revenueReportBannerTitle, { color: Colors.textPrimary }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {t('revenueReportBannerTitle')}
+              </Text>
+              <Text
+                style={[styles.revenueReportBannerSub, { color: Colors.textSecondary }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {t('revenueReportBannerSub')}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.revenueReportBannerRight}>
+            <Text style={styles.revenueReportBannerAction}>{t('detailsLabel')}</Text>
+            <Ionicons name="chevron-forward" size={15} color="#9C7156" />
+          </View>
+        </ScalePressable>
+
+        {/* SECTION 2: DOANH THU THUẦN + 3 KÊNH BÁN HÀNG + BIỂU ĐỒ NGÀY / GIỜ / THỨ */}
+        <View style={[styles.card, cardSurfaceStyle]}>
+          <View style={styles.cardHeaderRow}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={[styles.cardTitle, { color: Colors.textPrimary }]} numberOfLines={1}>
+                {t('netRevenue')}
+              </Text>
+              <Text style={[styles.cardSubtitle, { color: Colors.textSecondary }]} numberOfLines={1}>
+                {channelFilter === 'all'
+                  ? t('channelAll')
+                  : channelFilter === 'web_app'
+                    ? t('channelWebApp')
+                    : channelFilter === 'pos'
+                      ? t('channelPOS')
+                      : t('channelSocial')}{' '}
+                • {revenueAnalytics.validCount} {t('ordersUnit')}
+              </Text>
+            </View>
+
+            <View style={styles.chartTotalBadge}>
+              <Text
+                style={styles.chartTotalBadgeText}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {formatCurrency(revenueAnalytics.netRevenue)}
+              </Text>
+            </View>
+          </View>
+
+          {/* Bộ lọc kỳ cho Biểu đồ Doanh thu thuần */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterChipsRow}
+            style={{ marginBottom: 12 }}
+          >
+            {revenuePeriodOptions.map((opt) => {
+              const active = revenuePeriod === opt.key;
               return (
                 <TouchableOpacity
                   key={opt.key}
                   style={[
-                    styles.periodChip,
-                    active && styles.periodChipActive,
+                    styles.smallChip,
                     {
-                      backgroundColor: active ? '#9C7156' : isDark ? '#1E1E1E' : '#FFFFFF',
+                      backgroundColor: active ? '#9C7156' : isDark ? '#1E1E1E' : '#FAF8F5',
                       borderColor: active ? '#9C7156' : isDark ? 'transparent' : '#E8E1D8',
+                      borderWidth: active ? 1 : isDark ? 0 : 1,
                     },
                   ]}
                   onPress={() => {
-                    setSelectedPeriod(opt.key);
+                    setRevenuePeriod(opt.key);
                     setSelectedBarIndex(null);
                   }}
                   activeOpacity={0.8}
                 >
                   <Text
                     style={[
-                      styles.periodChipText,
+                      styles.smallChipText,
                       { color: active ? '#FFFFFF' : Colors.textPrimary },
                       active && { fontWeight: '700' },
                     ]}
@@ -418,520 +1116,500 @@ export default function OverviewScreen() {
               );
             })}
           </ScrollView>
-        </View>
 
-        {/* BANNER: Báo cáo Doanh thu & Sổ thuế Chuyên sâu */}
-        <ScalePressable
-          style={[
-            styles.revenueReportBanner,
-            {
-              backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-              borderColor: isDark ? 'transparent' : '#E8E1D8',
-            },
-          ]}
-          onPress={() => router.push('/revenue-report' as any)}
-        >
-          <View style={styles.revenueReportBannerLeft}>
-            <View style={styles.revenueReportBannerIcon}>
-              <Ionicons name="bar-chart" size={18} color="#9C7156" />
-            </View>
-            <View style={styles.revenueReportBannerTextGroup}>
-              <Text style={[styles.revenueReportBannerTitle, { color: Colors.textPrimary }]} numberOfLines={1}>
-                Báo cáo doanh thu & Nghĩa vụ thuế
-              </Text>
-              <Text style={[styles.revenueReportBannerSub, { color: Colors.textSecondary }]} numberOfLines={1}>
-                Xem theo Quý/Tháng/Ngày, sổ thuế 1.5% & khung giờ vàng
-              </Text>
-            </View>
-          </View>
-          <View style={styles.revenueReportBannerRight}>
-            <Text style={styles.revenueReportBannerAction}>Chi tiết</Text>
-            <Ionicons name="chevron-forward" size={15} color="#9C7156" />
-          </View>
-        </ScalePressable>
-
-        {/* SECTION 2: CÁC CHỈ SỐ TÀI CHÍNH CỐT LÕI (Core Financial KPIs) */}
-        <View style={styles.kpiGrid}>
-          {/* Card 1: Doanh thu kỳ này */}
-          <View
-            style={[
-              styles.kpiCardHero,
-              {
-                backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-                borderColor: isDark ? 'transparent' : '#E8E1D8',
-              },
-            ]}
-          >
-            <View style={styles.kpiHeroHeader}>
-              <View style={styles.kpiHeroTitleGroup}>
-                <View style={styles.kpiIconCirclePrimary}>
-                  <Ionicons name="wallet-outline" size={20} color="#9C7156" />
-                </View>
-                <Text style={[styles.kpiHeroLabel, { color: Colors.textSecondary }]} numberOfLines={1}>
-                  {t('todayRevenue')} ({periodOptions.find((p) => p.key === selectedPeriod)?.label})
-                </Text>
-              </View>
-
-              {stats.growthPercent !== 0 && (
-                <View
+          {/* 3 Thẻ Kênh bán hàng (Bấm để lọc nhanh biểu đồ giống selectOverviewChannelQuick trên Web) */}
+          <Text style={[styles.microHint, { color: Colors.textMuted }]}>
+            {t('tapChannelToFilter')}
+          </Text>
+          <View style={styles.channelCardsRow}>
+            {(
+              [
+                {
+                  key: 'web_app' as SalesChannelGroup,
+                  label: t('channelWebApp'),
+                  icon: 'globe-outline' as const,
+                  data: revenueAnalytics.channelSummary.web_app,
+                },
+                {
+                  key: 'pos' as SalesChannelGroup,
+                  label: t('channelPOS'),
+                  icon: 'storefront-outline' as const,
+                  data: revenueAnalytics.channelSummary.pos,
+                },
+                {
+                  key: 'social' as SalesChannelGroup,
+                  label: t('channelSocial'),
+                  icon: 'chatbubbles-outline' as const,
+                  data: revenueAnalytics.channelSummary.social,
+                },
+              ]
+            ).map((ch) => {
+              const isSelected = channelFilter === ch.key;
+              return (
+                <TouchableOpacity
+                  key={ch.key}
                   style={[
-                    styles.growthBadge,
+                    styles.channelCard,
                     {
-                      backgroundColor: stats.growthPercent > 0 ? 'rgba(156, 113, 86, 0.12)' : 'rgba(220, 38, 38, 0.1)',
+                      backgroundColor: isSelected
+                        ? isDark
+                          ? '#261D17'
+                          : '#F6EDE4'
+                        : isDark
+                          ? '#1E1E1E'
+                          : '#FAF8F5',
+                      borderWidth: isSelected ? 1.4 : isDark ? 0 : 1,
+                      borderColor: isSelected ? '#9C7156' : isDark ? 'transparent' : '#E8E1D8',
                     },
                   ]}
+                  onPress={() => toggleQuickChannel(ch.key)}
+                  activeOpacity={0.8}
                 >
-                  <Ionicons
-                    name={stats.growthPercent > 0 ? 'arrow-up' : 'arrow-down'}
-                    size={13}
-                    color={stats.growthPercent > 0 ? '#9C7156' : '#DC2626'}
-                  />
+                  <View style={styles.channelCardHeader}>
+                    <Ionicons name={ch.icon} size={13} color="#9C7156" />
+                    <Text
+                      style={[styles.channelCardLabel, { color: Colors.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {ch.label}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[styles.channelCardRev, { color: Colors.textPrimary }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.68}
+                  >
+                    {formatCurrency(ch.data.rev)}
+                  </Text>
+                  <Text style={[styles.channelCardSub, { color: Colors.textMuted }]} numberOfLines={1}>
+                    {ch.data.count} {t('ordersUnit')} ({formatPct(ch.data.rev, revenueAnalytics.allChannelRev)})
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* 3 Tab Chuyển đổi: Theo ngày / Theo giờ / Theo thứ */}
+          <View
+            style={[
+              styles.segmentedBar,
+              { backgroundColor: isDark ? '#1E1E1E' : '#F6F4EC' },
+            ]}
+          >
+            {chartTabOptions.map((tab) => {
+              const active = chartTab === tab.key;
+              return (
+                <TouchableOpacity
+                  key={tab.key}
+                  style={[
+                    styles.segmentedTab,
+                    active && {
+                      backgroundColor: isDark ? '#2B241E' : '#FFFFFF',
+                      borderWidth: isDark ? 1 : 0,
+                      borderColor: isDark ? '#9C7156' : 'transparent',
+                    },
+                  ]}
+                  onPress={() => {
+                    setChartTab(tab.key);
+                    setSelectedBarIndex(null);
+                  }}
+                  activeOpacity={0.85}
+                >
                   <Text
                     style={[
-                      styles.growthBadgeText,
-                      { color: stats.growthPercent > 0 ? '#9C7156' : '#DC2626' },
+                      styles.segmentedTabText,
+                      { color: active ? '#9C7156' : Colors.textSecondary },
+                      active && { fontWeight: '700' },
                     ]}
                     numberOfLines={1}
                   >
-                    {stats.growthPercent > 0 ? `+${stats.growthPercent}%` : `${stats.growthPercent}%`}
+                    {tab.label}
                   </Text>
-                </View>
-              )}
-            </View>
-
-            <Text
-              style={[styles.kpiHeroValue, { color: Colors.textPrimary }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-            >
-              {formatCurrency(stats.grossRevenue)}
-            </Text>
-
-            <View style={styles.kpiHeroFooter}>
-              <Text style={[styles.kpiHeroSubtext, { color: Colors.textSecondary, flex: 1 }]} numberOfLines={1}>
-                📦 <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>{stats.completedOrdersCount}</Text> đơn hàng thành công
-              </Text>
-              <Text style={[styles.kpiHeroSubtext, { color: Colors.textSecondary, flexShrink: 0 }]} numberOfLines={1}>
-                Thuần: <Text style={{ fontWeight: '700', color: '#9C7156' }}>{formatCurrency(stats.netRevenue)}</Text>
-              </Text>
-            </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
-          {/* Hàng 2 Card nhỏ: Lợi nhuận dự tính & AOV */}
-          <View style={styles.kpiRowTwo}>
+          {/* Thanh hiển thị giá trị cột đang chọn */}
+          {activeBar && (
             <View
               style={[
-                styles.kpiCardHalf,
-                {
-                  backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-                  borderColor: isDark ? 'transparent' : '#E8E1D8',
-                },
+                styles.selectedBarStrip,
+                { backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5' },
               ]}
             >
-              <View style={styles.kpiIconCircleSmall}>
-                <Ionicons name="trending-up-outline" size={17} color="#9C7156" />
+              <Text style={[styles.selectedBarLabel, { color: Colors.textSecondary }]}>
+                {activeBar.label}
+              </Text>
+              <Text style={[styles.selectedBarValue, { color: '#9C7156' }]}>
+                {formatCurrency(activeBar.value)} ({activeBar.count} {t('ordersUnit')})
+              </Text>
+            </View>
+          )}
+
+          {/* Biểu đồ cột tương tác */}
+          <View style={styles.chartOuter}>
+            {chartTab === 'weekday' ? (
+              <View style={styles.chartBarsFullRow}>
+                {revenueAnalytics.bars.map((bar, idx) => {
+                  const pct =
+                    bar.value > 0
+                      ? Math.max(10, Math.round((bar.value / revenueAnalytics.maxBarValue) * 100))
+                      : 4;
+                  const isSel = selectedBarIndex === idx;
+                  return (
+                    <TouchableOpacity
+                      key={bar.label}
+                      style={styles.chartBarColFlex}
+                      onPress={() => setSelectedBarIndex(isSel ? null : idx)}
+                      activeOpacity={0.8}
+                    >
+                      <View style={styles.barTrack}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            {
+                              height: `${pct}%`,
+                              backgroundColor:
+                                bar.value === 0
+                                  ? isDark
+                                    ? '#262626'
+                                    : '#E8E1D8'
+                                  : isSel
+                                    ? '#2B2928'
+                                    : '#9C7156',
+                            },
+                          ]}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.barLabel,
+                          { color: isSel ? '#9C7156' : Colors.textSecondary },
+                          isSel && { fontWeight: '700' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {bar.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-              <Text style={[styles.kpiCardHalfLabel, { color: Colors.textSecondary }]} numberOfLines={1}>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chartBarsScrollRow}
+              >
+                {revenueAnalytics.bars.map((bar, idx) => {
+                  const pct =
+                    bar.value > 0
+                      ? Math.max(10, Math.round((bar.value / revenueAnalytics.maxBarValue) * 100))
+                      : 4;
+                  const isSel = selectedBarIndex === idx;
+                  return (
+                    <TouchableOpacity
+                      key={bar.label}
+                      style={styles.chartBarColFixed}
+                      onPress={() => setSelectedBarIndex(isSel ? null : idx)}
+                      activeOpacity={0.8}
+                    >
+                      <View style={styles.barTrackCompact}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            {
+                              height: `${pct}%`,
+                              backgroundColor:
+                                bar.value === 0
+                                  ? isDark
+                                    ? '#262626'
+                                    : '#E8E1D8'
+                                  : isSel
+                                    ? '#2B2928'
+                                    : '#9C7156',
+                            },
+                          ]}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.barLabelCompact,
+                          { color: isSel ? '#9C7156' : Colors.textSecondary },
+                          isSel && { fontWeight: '700' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {bar.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </View>
+
+          {/* 2 Chỉ số phụ của kỳ chọn: Lợi nhuận dự tính & AOV */}
+          <View
+            style={[
+              styles.periodSubKpiRow,
+              { borderTopColor: isDark ? '#222222' : '#EFEAE2' },
+            ]}
+          >
+            <View style={styles.periodSubKpiCell}>
+              <Text style={[styles.periodSubKpiLabel, { color: Colors.textSecondary }]} numberOfLines={1}>
                 {t('estimatedProfit')}
               </Text>
               <Text
-                style={[styles.kpiCardHalfValue, { color: '#9C7156' }]}
+                style={[styles.periodSubKpiValue, { color: '#9C7156' }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.7}
+                minimumFontScale={0.75}
               >
-                {formatCurrency(stats.estGrossProfit)}
+                {formatCurrency(revenueAnalytics.estGrossProfit)}
               </Text>
-              <Text style={[styles.kpiCardHalfSub, { color: Colors.textMuted }]} numberOfLines={1}>
-                Tỷ suất ~{stats.grossRevenue > 0 ? Math.round((stats.estGrossProfit / stats.grossRevenue) * 100) : 55}%
+              <Text style={[styles.periodSubKpiMeta, { color: Colors.textMuted }]} numberOfLines={1}>
+                {t('marginRate')} ~{revenueAnalytics.profitMargin}%
               </Text>
             </View>
 
             <View
               style={[
-                styles.kpiCardHalf,
-                {
-                  backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-                  borderColor: isDark ? 'transparent' : '#E8E1D8',
-                },
+                styles.periodSubKpiDivider,
+                { backgroundColor: isDark ? '#222222' : '#EFEAE2' },
               ]}
-            >
-              <View style={styles.kpiIconCircleSmall}>
-                <Ionicons name="receipt-outline" size={17} color="#9C7156" />
-              </View>
-              <Text style={[styles.kpiCardHalfLabel, { color: Colors.textSecondary }]} numberOfLines={1}>
+            />
+
+            <View style={styles.periodSubKpiCell}>
+              <Text style={[styles.periodSubKpiLabel, { color: Colors.textSecondary }]} numberOfLines={1}>
                 {t('avgOrderValue')}
               </Text>
               <Text
-                style={[styles.kpiCardHalfValue, { color: Colors.textPrimary }]}
+                style={[styles.periodSubKpiValue, { color: Colors.textPrimary }]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.7}
+                minimumFontScale={0.75}
               >
-                {formatCurrency(stats.avgOrderValue)}
+                {formatCurrency(revenueAnalytics.avgOrderValue)}
               </Text>
-              <Text style={[styles.kpiCardHalfSub, { color: Colors.textMuted }]} numberOfLines={1}>
-                Hủy: {stats.cancelRate}% ({stats.cancelledOrdersCount} đơn)
+              <Text style={[styles.periodSubKpiMeta, { color: Colors.textMuted }]} numberOfLines={1}>
+                {t('cancelledShort')}: {revenueAnalytics.cancelRate}% ({revenueAnalytics.cancelledCount})
               </Text>
             </View>
           </View>
         </View>
 
-        {/* SECTION 3: BIỂU ĐỒ DOANH THU THEO THỜI GIAN (Interactive Revenue Bar Chart) */}
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-              borderColor: isDark ? 'transparent' : '#E8E1D8',
-            },
-          ]}
-        >
-          <View style={styles.cardHeaderRow}>
-            <View>
-              <Text style={[styles.cardTitle, { color: Colors.textPrimary }]}>
-                {t('revenueTrend')}
-              </Text>
-              <Text style={[styles.cardSubtitle, { color: Colors.textSecondary }]}>
-                Biến động doanh thu theo mốc thời gian đã chọn
-              </Text>
-            </View>
-
-            <View style={styles.chartTotalBadge}>
-              <Text style={styles.chartTotalBadgeText}>{formatCurrency(stats.grossRevenue)}</Text>
-            </View>
-          </View>
-
-          {/* Interactive Bar Chart Canvas */}
-          <View style={styles.chartContainer}>
-            <View style={styles.chartBarsRow}>
-              {stats.chartBars.map((bar, idx) => {
-                const heightPercent = Math.max(12, Math.round((bar.value / stats.maxChartValue) * 100));
-                const isSelected = selectedBarIndex === idx;
-
-                return (
-                  <TouchableOpacity
-                    key={idx}
-                    style={styles.chartBarCol}
-                    onPress={() => setSelectedBarIndex(isSelected ? null : idx)}
-                    activeOpacity={0.8}
-                  >
-                    {/* Tooltip on select */}
-                    {isSelected && (
-                      <View style={[styles.chartTooltip, { backgroundColor: isDark ? '#1E1E1E' : '#2B2928' }]}>
-                        <Text style={styles.chartTooltipText}>{formatCurrency(bar.value)}</Text>
-                      </View>
-                    )}
-
-                    <View style={styles.barTrack}>
-                      <View
-                        style={[
-                          styles.barFill,
-                          {
-                            height: `${heightPercent}%`,
-                            backgroundColor: isSelected ? '#2B2928' : '#9C7156',
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text
-                      style={[
-                        styles.barLabel,
-                        { color: isSelected ? '#9C7156' : Colors.textSecondary },
-                        isSelected && { fontWeight: '700' },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {bar.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-
-        {/* SECTION 4: PHÂN BỔ KÊNH BÁN & PHƯƠNG THỨC THANH TOÁN */}
-        <View style={styles.twoColumnGrid}>
-          {/* Card Kênh Bán Hàng */}
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-                borderColor: isDark ? 'transparent' : '#E8E1D8',
-              },
-            ]}
-          >
-            <Text style={[styles.cardTitle, { color: Colors.textPrimary }]}>
-              {t('channelBreakdown')}
-            </Text>
-
-            <View style={styles.distributionGroup}>
-              {/* Quầy POS */}
-              <View style={styles.distribRow}>
-                <View style={styles.distribHeader}>
-                  <Text style={[styles.distribName, { color: Colors.textPrimary }]}>
-                    🛒 {t('posSales')}
-                  </Text>
-                  <Text style={[styles.distribValue, { color: '#9C7156' }]}>
-                    {formatCurrency(stats.posChannelSales)}
-                  </Text>
-                </View>
-                <View style={[styles.progressTrack, { backgroundColor: isDark ? '#222' : '#F0ECE6' }]}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        width: `${stats.grossRevenue > 0 ? Math.round((stats.posChannelSales / stats.grossRevenue) * 100) : 0}%`,
-                        backgroundColor: '#9C7156',
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-
-              {/* Online Web & App */}
-              <View style={styles.distribRow}>
-                <View style={styles.distribHeader}>
-                  <Text style={[styles.distribName, { color: Colors.textPrimary }]}>
-                    🌐 {t('onlineSales')}
-                  </Text>
-                  <Text style={[styles.distribValue, { color: '#9C7156' }]}>
-                    {formatCurrency(stats.onlineChannelSales)}
-                  </Text>
-                </View>
-                <View style={[styles.progressTrack, { backgroundColor: isDark ? '#222' : '#F0ECE6' }]}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        width: `${stats.grossRevenue > 0 ? Math.round((stats.onlineChannelSales / stats.grossRevenue) * 100) : 0}%`,
-                        backgroundColor: '#E8CCB2',
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-            </View>
-          </View>
-
-          {/* Card Phương Thức Thanh Toán */}
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-                borderColor: isDark ? 'transparent' : '#E8E1D8',
-              },
-            ]}
-          >
-            <Text style={[styles.cardTitle, { color: Colors.textPrimary }]}>
-              {t('paymentBreakdown')}
-            </Text>
-
-            <View style={styles.distributionGroup}>
-              {/* Tiền mặt */}
-              <View style={styles.distribRow}>
-                <View style={styles.distribHeader}>
-                  <Text style={[styles.distribName, { color: Colors.textPrimary }]}>
-                    💵 Tiền mặt
-                  </Text>
-                  <Text style={[styles.distribValue, { color: '#9C7156' }]}>
-                    {formatCurrency(stats.cashSales)}
-                  </Text>
-                </View>
-                <View style={[styles.progressTrack, { backgroundColor: isDark ? '#222' : '#F0ECE6' }]}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        width: `${stats.grossRevenue > 0 ? Math.round((stats.cashSales / stats.grossRevenue) * 100) : 0}%`,
-                        backgroundColor: '#9C7156',
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-
-              {/* VietQR */}
-              <View style={styles.distribRow}>
-                <View style={styles.distribHeader}>
-                  <Text style={[styles.distribName, { color: Colors.textPrimary }]}>
-                    ⚡ Quét mã VietQR
-                  </Text>
-                  <Text style={[styles.distribValue, { color: '#9C7156' }]}>
-                    {formatCurrency(stats.vietqrSales)}
-                  </Text>
-                </View>
-                <View style={[styles.progressTrack, { backgroundColor: isDark ? '#222' : '#F0ECE6' }]}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        width: `${stats.grossRevenue > 0 ? Math.round((stats.vietqrSales / stats.grossRevenue) * 100) : 0}%`,
-                        backgroundColor: '#2B2928',
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-
-              {/* Thẻ ngân hàng */}
-              <View style={styles.distribRow}>
-                <View style={styles.distribHeader}>
-                  <Text style={[styles.distribName, { color: Colors.textPrimary }]}>
-                    💳 Quẹt thẻ POS
-                  </Text>
-                  <Text style={[styles.distribValue, { color: '#9C7156' }]}>
-                    {formatCurrency(stats.cardSales)}
-                  </Text>
-                </View>
-                <View style={[styles.progressTrack, { backgroundColor: isDark ? '#222' : '#F0ECE6' }]}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        width: `${stats.grossRevenue > 0 ? Math.round((stats.cardSales / stats.grossRevenue) * 100) : 0}%`,
-                        backgroundColor: '#E8CCB2',
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* SECTION 5: CẢNH BÁO THÔNG MINH & TÁC VỤ CẦN XỬ LÝ (Smart Alerts & Tasks) */}
+        {/* SECTION 3: CẢNH BÁO THÔNG MINH & TÁC VỤ CẦN XỬ LÝ */}
         <Text style={[styles.sectionHeading, { color: Colors.textPrimary }]}>
           {t('smartAlertsTitle')}
         </Text>
 
         <View style={styles.alertsContainer}>
-          {/* Alert 1: Đơn hàng online chờ duyệt */}
-          {pendingOrdersList.length > 0 && (
+          {smartAlerts.pendingOnlineCount > 0 && (
             <ScalePressable
               style={[
                 styles.alertCard,
                 {
-                  backgroundColor: isDark ? '#1C1917' : '#FFFBF5',
-                  borderColor: '#E8CCB2',
+                  backgroundColor: isDark ? '#1A1614' : '#FFFBF5',
+                  borderWidth: isDark ? 0 : 1,
+                  borderColor: isDark ? 'transparent' : '#E8CCB2',
                 },
               ]}
               onPress={() => router.push('/(tabs)/orders')}
             >
               <View style={styles.alertIconCircle}>
-                <Ionicons name="notifications" size={20} color="#9C7156" />
+                <Ionicons name="notifications" size={19} color="#9C7156" />
               </View>
               <View style={styles.alertTextGroup}>
-                <Text style={[styles.alertTitle, { color: '#9C7156' }]}>
-                  {pendingOrdersList.length} đơn hàng mới cần xác nhận
+                <Text style={[styles.alertTitle, { color: '#9C7156' }]} numberOfLines={1}>
+                  {smartAlerts.pendingOnlineCount} {t('alertPendingOrdersTitle')}
                 </Text>
-                <Text style={[styles.alertDesc, { color: Colors.textSecondary }]}>
-                  Khách hàng vừa đặt đơn online, chạm để xử lý đóng gói ngay.
+                <Text style={[styles.alertDesc, { color: Colors.textSecondary }]} numberOfLines={2}>
+                  {t('alertPendingOrdersDesc')}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color="#9C7156" />
+              <Ionicons name="chevron-forward" size={17} color="#9C7156" />
             </ScalePressable>
           )}
 
-          {/* Alert 2: Tồn kho sắp hết */}
-          {lowStockProducts.length > 0 && (
+          {smartAlerts.pendingRentalCount > 0 && (
             <ScalePressable
               style={[
                 styles.alertCard,
                 {
-                  backgroundColor: isDark ? '#1C1917' : '#FFFBF5',
-                  borderColor: '#E8CCB2',
+                  backgroundColor: isDark ? '#1A1614' : '#FFFBF5',
+                  borderWidth: isDark ? 0 : 1,
+                  borderColor: isDark ? 'transparent' : '#E8CCB2',
+                },
+              ]}
+              onPress={() => router.push('/(tabs)/orders')}
+            >
+              <View style={styles.alertIconCircle}>
+                <Ionicons name="sparkles" size={19} color="#9C7156" />
+              </View>
+              <View style={styles.alertTextGroup}>
+                <Text style={[styles.alertTitle, { color: '#9C7156' }]} numberOfLines={1}>
+                  {smartAlerts.pendingRentalCount} {t('alertPendingRentalsTitle')}
+                </Text>
+                <Text style={[styles.alertDesc, { color: Colors.textSecondary }]} numberOfLines={2}>
+                  {t('alertPendingRentalsDesc')}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={17} color="#9C7156" />
+            </ScalePressable>
+          )}
+
+          {smartAlerts.outOfStockCount > 0 && (
+            <ScalePressable
+              style={[
+                styles.alertCard,
+                {
+                  backgroundColor: isDark ? '#1F1515' : '#FFF8F6',
+                  borderWidth: isDark ? 0 : 1,
+                  borderColor: isDark ? 'transparent' : '#E8CCB2',
+                },
+              ]}
+              onPress={() => router.push('/(tabs)/inventory')}
+            >
+              <View style={[styles.alertIconCircle, { backgroundColor: 'rgba(185, 28, 28, 0.12)' }]}>
+                <Ionicons name="alert-circle" size={19} color="#B91C1C" />
+              </View>
+              <View style={styles.alertTextGroup}>
+                <Text style={[styles.alertTitle, { color: '#B91C1C' }]} numberOfLines={1}>
+                  {smartAlerts.outOfStockCount} {t('alertOutOfStockTitle')}
+                </Text>
+                <Text style={[styles.alertDesc, { color: Colors.textSecondary }]} numberOfLines={2}>
+                  {t('alertOutOfStockDesc')}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={17} color="#B91C1C" />
+            </ScalePressable>
+          )}
+
+          {smartAlerts.lowStockCount > 0 && (
+            <ScalePressable
+              style={[
+                styles.alertCard,
+                {
+                  backgroundColor: isDark ? '#1A1614' : '#FFFBF5',
+                  borderWidth: isDark ? 0 : 1,
+                  borderColor: isDark ? 'transparent' : '#E8CCB2',
                 },
               ]}
               onPress={() => router.push('/(tabs)/inventory')}
             >
               <View style={styles.alertIconCircle}>
-                <Ionicons name="alert-circle" size={20} color="#9C7156" />
+                <Ionicons name="cube" size={19} color="#9C7156" />
               </View>
               <View style={styles.alertTextGroup}>
-                <Text style={[styles.alertTitle, { color: '#9C7156' }]}>
-                  {lowStockProducts.length} tác phẩm gốm sắp hết hàng (tồn ≤ 5)
+                <Text style={[styles.alertTitle, { color: '#9C7156' }]} numberOfLines={1}>
+                  {smartAlerts.lowStockCount} {t('alertLowStockTitle')}
                 </Text>
-                <Text style={[styles.alertDesc, { color: Colors.textSecondary }]}>
-                  Cần lên kế hoạch nung gốm hoặc nhập thêm hàng vào kho.
+                <Text style={[styles.alertDesc, { color: Colors.textSecondary }]} numberOfLines={2}>
+                  {t('alertLowStockDesc')}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color="#9C7156" />
+              <Ionicons name="chevron-forward" size={17} color="#9C7156" />
             </ScalePressable>
           )}
 
-          {/* Alert 3: Khách chờ báo có hàng */}
-          {pendingAlerts.length > 0 && (
+          {smartAlerts.pendingRestockCount > 0 && (
             <ScalePressable
               style={[
                 styles.alertCard,
                 {
-                  backgroundColor: isDark ? '#1C1917' : '#FFFBF5',
-                  borderColor: '#E8CCB2',
+                  backgroundColor: isDark ? '#1A1614' : '#FFFBF5',
+                  borderWidth: isDark ? 0 : 1,
+                  borderColor: isDark ? 'transparent' : '#E8CCB2',
                 },
               ]}
               onPress={() => router.push('/restock-alerts' as any)}
             >
               <View style={styles.alertIconCircle}>
-                <Ionicons name="chatbubbles" size={20} color="#9C7156" />
+                <Ionicons name="chatbubbles" size={19} color="#9C7156" />
               </View>
               <View style={styles.alertTextGroup}>
-                <Text style={[styles.alertTitle, { color: '#9C7156' }]}>
-                  {pendingAlerts.length} yêu cầu báo có hàng từ khách
+                <Text style={[styles.alertTitle, { color: '#9C7156' }]} numberOfLines={1}>
+                  {smartAlerts.pendingRestockCount} {t('alertRestockTitle')}
                 </Text>
-                <Text style={[styles.alertDesc, { color: Colors.textSecondary }]}>
-                  Khách hàng đăng ký nhận thông báo khi có hàng lại.
+                <Text style={[styles.alertDesc, { color: Colors.textSecondary }]} numberOfLines={2}>
+                  {t('alertRestockDesc')}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color="#9C7156" />
+              <Ionicons name="chevron-forward" size={17} color="#9C7156" />
             </ScalePressable>
           )}
 
-          {pendingOrdersList.length === 0 && lowStockProducts.length === 0 && pendingAlerts.length === 0 && (
+          {smartAlerts.unreadContactCount > 0 && (
             <View
               style={[
-                styles.allGoodCard,
+                styles.alertCard,
                 {
-                  backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-                  borderColor: isDark ? 'transparent' : '#E8E1D8',
+                  backgroundColor: isDark ? '#1A1614' : '#FFFBF5',
+                  borderWidth: isDark ? 0 : 1,
+                  borderColor: isDark ? 'transparent' : '#E8CCB2',
                 },
               ]}
             >
-              <Ionicons name="checkmark-circle" size={26} color="#9C7156" />
+              <View style={styles.alertIconCircle}>
+                <Ionicons name="mail-unread" size={19} color="#9C7156" />
+              </View>
+              <View style={styles.alertTextGroup}>
+                <Text style={[styles.alertTitle, { color: '#9C7156' }]} numberOfLines={1}>
+                  {smartAlerts.unreadContactCount} {t('alertUnreadContactTitle')}
+                </Text>
+                <Text style={[styles.alertDesc, { color: Colors.textSecondary }]} numberOfLines={2}>
+                  {t('alertUnreadContactDesc')}
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {!hasAnyAlert && (
+            <View style={[styles.allGoodCard, cardSurfaceStyle]}>
+              <Ionicons name="checkmark-circle" size={24} color="#9C7156" />
               <Text style={[styles.allGoodText, { color: Colors.textPrimary }]}>
-                Mọi đơn hàng & tồn kho đều trong trạng thái hoàn hảo!
+                {t('allGoodStatus')}
               </Text>
             </View>
           )}
         </View>
 
-        {/* SECTION 6: PHÍM TẮT THAO TÁC NHANH (Quick Action Shortcuts) */}
+        {/* SECTION 4: PHÍM TẮT THAO TÁC NHANH */}
+        <Text style={[styles.sectionHeading, { color: Colors.textPrimary }]}>
+          {t('quickActionsTitle')}
+        </Text>
+
         <View style={styles.quickActionsGrid}>
           <ScalePressable
             style={[styles.quickActionBtn, { backgroundColor: '#9C7156' }]}
             onPress={() => router.push('/(tabs)/pos')}
           >
-            <Ionicons name="cart" size={20} color="#FFFFFF" />
-            <Text style={styles.quickActionText}>Bán hàng POS</Text>
+            <Ionicons name="cart" size={18} color="#FFFFFF" />
+            <Text style={styles.quickActionText} numberOfLines={1}>
+              {t('quickActionPOS')}
+            </Text>
           </ScalePressable>
 
           <ScalePressable
             style={[
               styles.quickActionBtnSecondary,
               {
-                backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
+                backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
+                borderWidth: isDark ? 0 : 1,
                 borderColor: isDark ? 'transparent' : '#E8E1D8',
               },
             ]}
             onPress={() => router.push('/product-edit/new' as any)}
           >
-            <Ionicons name="add-circle-outline" size={20} color="#9C7156" />
-            <Text style={[styles.quickActionTextSecondary, { color: Colors.textPrimary }]}>
-              Thêm tác phẩm
+            <Ionicons name="add-circle-outline" size={18} color="#9C7156" />
+            <Text
+              style={[styles.quickActionTextSecondary, { color: Colors.textPrimary }]}
+              numberOfLines={1}
+            >
+              {t('quickActionAddProduct')}
             </Text>
           </ScalePressable>
 
@@ -939,203 +1617,602 @@ export default function OverviewScreen() {
             style={[
               styles.quickActionBtnSecondary,
               {
-                backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
+                backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
+                borderWidth: isDark ? 0 : 1,
+                borderColor: isDark ? 'transparent' : '#E8E1D8',
+              },
+            ]}
+            onPress={() => router.push('/shift-report' as any)}
+          >
+            <Ionicons name="calculator-outline" size={18} color="#9C7156" />
+            <Text
+              style={[styles.quickActionTextSecondary, { color: Colors.textPrimary }]}
+              numberOfLines={1}
+            >
+              {t('quickActionShiftReport')}
+            </Text>
+          </ScalePressable>
+
+          <ScalePressable
+            style={[
+              styles.quickActionBtnSecondary,
+              {
+                backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
+                borderWidth: isDark ? 0 : 1,
                 borderColor: isDark ? 'transparent' : '#E8E1D8',
               },
             ]}
             onPress={() => router.push('/flash-sale' as any)}
           >
-            <Ionicons name="flame-outline" size={20} color="#9C7156" />
-            <Text style={[styles.quickActionTextSecondary, { color: Colors.textPrimary }]}>
-              Flash Sale
-            </Text>
-          </ScalePressable>
-
-          <ScalePressable
-            style={[
-              styles.quickActionBtnSecondary,
-              {
-                backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-                borderColor: isDark ? 'transparent' : '#E8E1D8',
-              },
-            ]}
-            onPress={() => router.push('/inventory-log' as any)}
-          >
-            <Ionicons name="clipboard-outline" size={20} color="#9C7156" />
-            <Text style={[styles.quickActionTextSecondary, { color: Colors.textPrimary }]}>
-              Nhật ký kho
+            <Ionicons name="flame-outline" size={18} color="#9C7156" />
+            <Text
+              style={[styles.quickActionTextSecondary, { color: Colors.textPrimary }]}
+              numberOfLines={1}
+            >
+              {t('quickActionFlashSale')}
             </Text>
           </ScalePressable>
         </View>
 
-        {/* SECTION 7: TOP 5 SẢN PHẨM BÁN CHẠY NHẤT */}
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-              borderColor: isDark ? 'transparent' : '#E8E1D8',
-            },
-          ]}
-        >
+        {/* SECTION 5: TOP 10 HÀNG BÁN CHẠY (CHUẨN WEB DASHBOARD) */}
+        <View style={[styles.card, cardSurfaceStyle]}>
           <View style={styles.cardHeaderRow}>
-            <Text style={[styles.cardTitle, { color: Colors.textPrimary }]}>
-              {t('topSellingTitle')}
+            <Text style={[styles.cardTitle, { color: Colors.textPrimary, flex: 1 }]} numberOfLines={1}>
+              {t('top10ProductsTitle')}
             </Text>
             <TouchableOpacity onPress={() => router.push('/(tabs)/inventory')}>
-              <Text style={styles.linkMoreText}>Xem kho &rarr;</Text>
+              <Text style={styles.linkMoreText}>{t('viewInventory')} &rarr;</Text>
             </TouchableOpacity>
           </View>
 
-          <View style={styles.topSellingList}>
-            {topSelling.map((prod, index) => (
-              <View key={prod.id} style={styles.topSellingRow}>
-                <View style={styles.topSellingRankBadge}>
-                  <Text style={styles.topSellingRankText}>{index + 1}</Text>
+          <View style={styles.inlineFilterRow}>
+            {rankingPeriodOptions.map((opt) => {
+              const active = topProductPeriod === opt.key;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[
+                    styles.miniChip,
+                    {
+                      backgroundColor: active ? '#9C7156' : isDark ? '#1E1E1E' : '#FAF8F5',
+                    },
+                  ]}
+                  onPress={() => setTopProductPeriod(opt.key)}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.miniChipText,
+                      { color: active ? '#FFFFFF' : Colors.textSecondary },
+                      active && { fontWeight: '700' },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {top10Products.items.length === 0 ? (
+            <Text style={[styles.emptyInlineText, { color: Colors.textMuted }]}>{t('noData')}</Text>
+          ) : (
+            <View style={styles.rankingList}>
+              {(expandTopProducts ? top10Products.items : top10Products.items.slice(0, 5)).map(
+                (item, index) => {
+                  const pct = Math.max(6, Math.round((item.revenue / top10Products.maxRev) * 100));
+                  return (
+                    <View key={`${item.name}-${index}`} style={styles.rankingRow}>
+                      <View
+                        style={[
+                          styles.rankBadge,
+                          {
+                            backgroundColor:
+                              index < 3 ? '#9C7156' : isDark ? '#262626' : '#F0ECE6',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.rankBadgeText,
+                            { color: index < 3 ? '#FFFFFF' : Colors.textSecondary },
+                          ]}
+                        >
+                          {index + 1}
+                        </Text>
+                      </View>
+
+                      {item.imageUrl ? (
+                        <Image
+                          source={{ uri: item.imageUrl }}
+                          style={styles.rankingThumb}
+                          contentFit="cover"
+                        />
+                      ) : (
+                        <View
+                          style={[
+                            styles.rankingThumbPlaceholder,
+                            { backgroundColor: isDark ? '#1E1E1E' : '#F6F4EC' },
+                          ]}
+                        >
+                          <Ionicons name="cube-outline" size={18} color="#9C7156" />
+                        </View>
+                      )}
+
+                      <View style={styles.rankingBody}>
+                        <View style={styles.rankingTitleRow}>
+                          <Text
+                            style={[styles.rankingName, { color: Colors.textPrimary }]}
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                          >
+                            {item.name}
+                          </Text>
+                          <Text style={[styles.rankingAmount, { color: '#9C7156' }]} numberOfLines={1}>
+                            {formatCurrency(item.revenue)}
+                          </Text>
+                        </View>
+                        <View style={styles.rankingBarLine}>
+                          <View
+                            style={[
+                              styles.rankingBarTrack,
+                              { backgroundColor: isDark ? '#222222' : '#F0ECE6' },
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.rankingBarFill,
+                                {
+                                  width: `${pct}%`,
+                                  backgroundColor: index < 3 ? '#9C7156' : '#E8CCB2',
+                                },
+                              ]}
+                            />
+                          </View>
+                          <Text style={[styles.rankingQty, { color: Colors.textMuted }]}>
+                            {item.qty} {t('soldUnit')}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                }
+              )}
+
+              {top10Products.items.length > 5 && (
+                <TouchableOpacity
+                  style={styles.expandToggleBtn}
+                  onPress={() => setExpandTopProducts((v) => !v)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.expandToggleText}>
+                    {expandTopProducts
+                      ? t('showLess')
+                      : `${t('showMore')} (${top10Products.items.length})`}
+                  </Text>
+                  <Ionicons
+                    name={expandTopProducts ? 'chevron-up' : 'chevron-down'}
+                    size={15}
+                    color="#9C7156"
+                  />
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+        </View>
+
+        {/* SECTION 6: TOP 10 KHÁCH MUA NHIỀU NHẤT (CHUẨN WEB DASHBOARD) */}
+        <View style={[styles.card, cardSurfaceStyle]}>
+          <View style={styles.cardHeaderRow}>
+            <Text style={[styles.cardTitle, { color: Colors.textPrimary, flex: 1 }]} numberOfLines={1}>
+              {t('top10CustomersTitle')}
+            </Text>
+          </View>
+
+          <View style={styles.inlineFilterRow}>
+            {rankingPeriodOptions.map((opt) => {
+              const active = topCustomerPeriod === opt.key;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[
+                    styles.miniChip,
+                    {
+                      backgroundColor: active ? '#9C7156' : isDark ? '#1E1E1E' : '#FAF8F5',
+                    },
+                  ]}
+                  onPress={() => setTopCustomerPeriod(opt.key)}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.miniChipText,
+                      { color: active ? '#FFFFFF' : Colors.textSecondary },
+                      active && { fontWeight: '700' },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {top10Customers.items.length === 0 ? (
+            <Text style={[styles.emptyInlineText, { color: Colors.textMuted }]}>{t('noData')}</Text>
+          ) : (
+            <View style={styles.rankingList}>
+              {(expandTopCustomers ? top10Customers.items : top10Customers.items.slice(0, 5)).map(
+                (cust, index) => {
+                  const pct = Math.max(
+                    6,
+                    Math.round((cust.totalSpent / top10Customers.maxSpent) * 100)
+                  );
+                  const initial = cust.name.charAt(0).toUpperCase() || 'K';
+                  return (
+                    <View key={`${cust.name}-${index}`} style={styles.rankingRow}>
+                      <View
+                        style={[
+                          styles.rankBadge,
+                          {
+                            backgroundColor:
+                              index < 3 ? '#2B2928' : isDark ? '#262626' : '#F0ECE6',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.rankBadgeText,
+                            { color: index < 3 ? '#FFFFFF' : Colors.textSecondary },
+                          ]}
+                        >
+                          {index + 1}
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.customerInitialAvatar,
+                          { backgroundColor: isDark ? '#2B241E' : '#F4E4CE' },
+                        ]}
+                      >
+                        <Text style={styles.customerInitialText}>{initial}</Text>
+                      </View>
+
+                      <View style={styles.rankingBody}>
+                        <View style={styles.rankingTitleRow}>
+                          <Text
+                            style={[styles.rankingName, { color: Colors.textPrimary }]}
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                          >
+                            {cust.name}
+                          </Text>
+                          <Text style={[styles.rankingAmount, { color: '#9C7156' }]} numberOfLines={1}>
+                            {formatCurrency(cust.totalSpent)}
+                          </Text>
+                        </View>
+                        <View style={styles.rankingBarLine}>
+                          <View
+                            style={[
+                              styles.rankingBarTrack,
+                              { backgroundColor: isDark ? '#222222' : '#F0ECE6' },
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.rankingBarFill,
+                                {
+                                  width: `${pct}%`,
+                                  backgroundColor: index < 3 ? '#9C7156' : '#E8CCB2',
+                                },
+                              ]}
+                            />
+                          </View>
+                          <Text style={[styles.rankingQty, { color: Colors.textMuted }]}>
+                            {cust.orderCount} {t('ordersUnit')}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                }
+              )}
+
+              {top10Customers.items.length > 5 && (
+                <TouchableOpacity
+                  style={styles.expandToggleBtn}
+                  onPress={() => setExpandTopCustomers((v) => !v)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.expandToggleText}>
+                    {expandTopCustomers
+                      ? t('showLess')
+                      : `${t('showMore')} (${top10Customers.items.length})`}
+                  </Text>
+                  <Ionicons
+                    name={expandTopCustomers ? 'chevron-up' : 'chevron-down'}
+                    size={15}
+                    color="#9C7156"
+                  />
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+        </View>
+
+        {/* SECTION 7: PHƯƠNG THỨC THANH TOÁN & PHÂN BỔ TRẠNG THÁI ĐƠN HÀNG */}
+        <View style={[styles.card, cardSurfaceStyle]}>
+          <Text style={[styles.cardTitle, { color: Colors.textPrimary, marginBottom: 12 }]}>
+            {t('paymentBreakdown')}
+          </Text>
+
+          <View style={styles.distributionGroup}>
+            {[
+              { label: t('paymentCash'), value: revenueAnalytics.cashSales, color: '#9C7156' },
+              {
+                label: t('paymentVietQR'),
+                value: revenueAnalytics.vietqrSales,
+                color: isDark ? '#E8CCB2' : '#2B2928',
+              },
+              { label: t('paymentCardCod'), value: revenueAnalytics.cardCodSales, color: '#C69C72' },
+            ].map((pm) => (
+              <View key={pm.label}>
+                <View style={styles.distribHeader}>
+                  <Text
+                    style={[styles.distribName, { color: Colors.textPrimary }]}
+                    numberOfLines={1}
+                  >
+                    {pm.label}
+                  </Text>
+                  <Text style={[styles.distribValue, { color: '#9C7156' }]} numberOfLines={1}>
+                    {formatCurrency(pm.value)}
+                  </Text>
                 </View>
-
-                <Image
-                  source={{ uri: prod.imageUrl || 'https://placehold.co/100x100?text=SP' }}
-                  style={styles.topSellingThumb}
-                  contentFit="cover"
-                />
-
-                <View style={styles.topSellingInfo}>
-                  <Text style={[styles.topSellingName, { color: Colors.textPrimary }]} numberOfLines={1}>
-                    {prod.name}
-                  </Text>
-                  <Text style={[styles.topSellingPrice, { color: '#9C7156' }]}>
-                    {formatCurrency(prod.price)}
-                  </Text>
-                </View>
-
-                <View style={styles.topSellingStats}>
-                  <Text style={[styles.topSellingSoldCount, { color: Colors.textPrimary }]}>
-                    {prod.sold || 0} đã bán
-                  </Text>
-                  <Text style={[styles.topSellingStockText, { color: Colors.textSecondary }]}>
-                    Còn {prod.stock || 0} trong kho
-                  </Text>
+                <View
+                  style={[
+                    styles.progressTrack,
+                    { backgroundColor: isDark ? '#222222' : '#F0ECE6' },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${
+                          revenueAnalytics.netRevenue > 0
+                            ? Math.round((pm.value / revenueAnalytics.netRevenue) * 100)
+                            : 0
+                        }%`,
+                        backgroundColor: pm.color,
+                      },
+                    ]}
+                  />
                 </View>
               </View>
             ))}
           </View>
         </View>
 
-        {/* SECTION 8: PHÂN BỔ TRẠNG THÁI ĐƠN HÀNG (Order Funnel Status) */}
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-              borderColor: isDark ? 'transparent' : '#E8E1D8',
-            },
-          ]}
-        >
-          <Text style={[styles.cardTitle, { color: Colors.textPrimary }]}>
-            {t('orderStatusBreakdown')}
-          </Text>
-
-          <View style={styles.funnelGrid}>
-            <View style={[styles.funnelPill, { backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5' }]}>
-              <Text style={[styles.funnelNumber, { color: '#9C7156' }]}>{statusCounts.pending}</Text>
-              <Text style={[styles.funnelLabel, { color: Colors.textSecondary }]}>{t('statusPending')}</Text>
-            </View>
-
-            <View style={[styles.funnelPill, { backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5' }]}>
-              <Text style={[styles.funnelNumber, { color: '#9C7156' }]}>{statusCounts.processing}</Text>
-              <Text style={[styles.funnelLabel, { color: Colors.textSecondary }]}>{t('statusProcessing')}</Text>
-            </View>
-
-            <View style={[styles.funnelPill, { backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5' }]}>
-              <Text style={[styles.funnelNumber, { color: '#9C7156' }]}>{statusCounts.shipping}</Text>
-              <Text style={[styles.funnelLabel, { color: Colors.textSecondary }]}>{t('statusShipping')}</Text>
-            </View>
-
-            <View style={[styles.funnelPill, { backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5' }]}>
-              <Text style={[styles.funnelNumber, { color: '#9C7156' }]}>{statusCounts.completed}</Text>
-              <Text style={[styles.funnelLabel, { color: Colors.textSecondary }]}>{t('statusCompleted')}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* SECTION 9: ĐƠN HÀNG MỚI NHẤT (Recent Orders Feed) */}
-        <View
-          style={[
-            styles.card,
-            {
-              backgroundColor: isDark ? Colors.cardBackground : '#FFFFFF',
-              borderColor: isDark ? 'transparent' : '#E8E1D8',
-            },
-          ]}
-        >
+        <View style={[styles.card, cardSurfaceStyle]}>
           <View style={styles.cardHeaderRow}>
             <Text style={[styles.cardTitle, { color: Colors.textPrimary }]}>
-              {t('recentOrdersTitle')}
+              {t('orderStatusBreakdown')}
             </Text>
             <TouchableOpacity onPress={() => router.push('/(tabs)/orders')}>
-              <Text style={styles.linkMoreText}>Xem tất cả &rarr;</Text>
+              <Text style={styles.linkMoreText}>{t('viewAll')} &rarr;</Text>
             </TouchableOpacity>
           </View>
 
-          <View style={styles.recentOrdersList}>
-            {recentOrders.map((order) => {
-              const orderId = order.id;
-              const isPos =
-                order.source === 'pos' ||
-                order.orderCode?.toUpperCase().includes('POS') ||
-                order.id?.toUpperCase().includes('POS');
-              const isPending = !isPos && order.status === 'pending';
+          <View style={styles.funnelGrid}>
+            {[
+              { count: statusCounts.pending, label: t('statusPending') },
+              { count: statusCounts.processing, label: t('statusProcessing') },
+              { count: statusCounts.shipping, label: t('statusShipping') },
+              { count: statusCounts.completed, label: t('statusCompleted') },
+            ].map((item) => (
+              <View
+                key={item.label}
+                style={[
+                  styles.funnelPill,
+                  { backgroundColor: isDark ? '#1E1E1E' : '#FAF8F5' },
+                ]}
+              >
+                <Text style={[styles.funnelNumber, { color: '#9C7156' }]}>{item.count}</Text>
+                <Text
+                  style={[styles.funnelLabel, { color: Colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {item.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
 
+        {/* SECTION 8: HOẠT ĐỘNG GẦN ĐÂY (LIVE TIMELINE 5 TAB CHUẨN WEB DASHBOARD) */}
+        <View style={[styles.card, cardSurfaceStyle]}>
+          <View style={styles.cardHeaderRow}>
+            <Text style={[styles.cardTitle, { color: Colors.textPrimary }]}>
+              {t('recentActivitiesTitle')}
+            </Text>
+            <TouchableOpacity onPress={() => router.push('/(tabs)/orders')}>
+              <Text style={styles.linkMoreText}>{t('viewAll')} &rarr;</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* 5 Filter Tabs: Tất cả / Đơn hàng / Đánh giá / Khách hỏi / Kho */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterChipsRow}
+            style={{ marginBottom: 14 }}
+          >
+            {activityTabOptions.map((tab) => {
+              const active = activityFilter === tab.key;
+              const count = activityFeed.counts[tab.key];
               return (
                 <TouchableOpacity
-                  key={orderId}
-                  style={styles.recentOrderRow}
-                  onPress={() => router.push(`/order-detail/${orderId}` as any)}
+                  key={tab.key}
+                  style={[
+                    styles.activityTabPill,
+                    {
+                      backgroundColor: active ? '#9C7156' : isDark ? '#1E1E1E' : '#FAF8F5',
+                      borderWidth: active ? 0 : isDark ? 0 : 1,
+                      borderColor: isDark ? 'transparent' : '#E8E1D8',
+                    },
+                  ]}
+                  onPress={() => {
+                    setActivityFilter(tab.key);
+                    setActivityLimit(10);
+                  }}
                   activeOpacity={0.8}
                 >
-                  <View style={styles.recentOrderLeft}>
-                    <View style={styles.recentOrderCodeRow}>
-                      <Text style={[styles.recentOrderCode, { color: Colors.textPrimary }]} numberOfLines={1}>
-                        #{order.orderCode || orderId.slice(0, 8)}
-                      </Text>
-                      {isPos && (
-                        <View style={{ backgroundColor: isDark ? '#2B241E' : '#F6F0EA', borderColor: '#E8CCB2', borderWidth: 1, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4, marginRight: 6 }}>
-                          <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#9C7156' }}>POS</Text>
-                        </View>
-                      )}
-                      <View style={[styles.statusTag, { backgroundColor: 'rgba(156, 113, 86, 0.12)' }]}>
-                        <Text style={styles.statusTagText} numberOfLines={1}>
-                          {isPos ? 'Đã hoàn tất' : (t(`status${order.status.charAt(0).toUpperCase() + order.status.slice(1)}` as any) || order.status)}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Text style={[styles.recentOrderCustomer, { color: Colors.textSecondary }]} numberOfLines={1}>
-                      {order.customerName || 'Khách lẻ quầy'} • {formatDate(order.createdAt)}
-                    </Text>
-                  </View>
-
-                  <View style={styles.recentOrderRight}>
-                    <Text style={[styles.recentOrderTotal, { color: '#9C7156' }]}>
-                      {formatCurrency(order.totalAmount)}
-                    </Text>
-
-                    {isPending ? (
-                      <ScalePressable
-                        style={styles.btnQuickConfirm}
-                        onPress={() => handleQuickConfirm(orderId)}
+                  <Text
+                    style={[
+                      styles.activityTabText,
+                      { color: active ? '#FFFFFF' : Colors.textPrimary },
+                      active && { fontWeight: '700' },
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                  {count > 0 && (
+                    <View
+                      style={[
+                        styles.activityTabCount,
+                        {
+                          backgroundColor: active
+                            ? 'rgba(255,255,255,0.24)'
+                            : isDark
+                              ? '#2B241E'
+                              : '#EFE7DD',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.activityTabCountText,
+                          { color: active ? '#FFFFFF' : '#9C7156' },
+                        ]}
                       >
-                        <Text style={styles.btnQuickConfirmText}>Duyệt</Text>
-                      </ScalePressable>
-                    ) : (
-                      <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
-                    )}
-                  </View>
+                        {count > 99 ? '99+' : count}
+                      </Text>
+                    </View>
+                  )}
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
+
+          {activityFeed.items.length === 0 ? (
+            <Text style={[styles.emptyInlineText, { color: Colors.textMuted }]}>
+              {t('activityEmpty')}
+            </Text>
+          ) : (
+            <View style={styles.activityList}>
+              {activityFeed.items.map((ev, idx) => (
+                <TouchableOpacity
+                  key={ev.id}
+                  style={[
+                    styles.activityRow,
+                    idx < activityFeed.items.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: isDark ? '#222222' : '#EFEAE2',
+                    },
+                  ]}
+                  onPress={ev.onPress}
+                  disabled={!ev.onPress}
+                  activeOpacity={0.78}
+                >
+                  <View
+                    style={[
+                      styles.activityIconCircle,
+                      {
+                        backgroundColor: ev.isEmphasized
+                          ? 'rgba(156, 113, 86, 0.2)'
+                          : isDark
+                            ? '#1E1E1E'
+                            : '#F6F4EC',
+                      },
+                    ]}
+                  >
+                    <Ionicons name={ev.icon} size={17} color="#9C7156" />
+                  </View>
+
+                  <View style={styles.activityContent}>
+                    <Text
+                      style={[styles.activityTitle, { color: Colors.textPrimary }]}
+                      numberOfLines={2}
+                      ellipsizeMode="tail"
+                    >
+                      <Text style={{ fontWeight: '700' }}>{ev.titlePrimary}</Text>{' '}
+                      <Text style={{ color: Colors.textSecondary }}>{ev.titleAction}</Text>{' '}
+                      <Text style={{ fontWeight: '700', color: '#9C7156' }}>
+                        {ev.titleHighlight}
+                      </Text>
+                    </Text>
+
+                    {!!ev.snippet && (
+                      <Text
+                        style={[styles.activitySnippet, { color: Colors.textSecondary }]}
+                        numberOfLines={2}
+                        ellipsizeMode="tail"
+                      >
+                        {ev.snippet}
+                      </Text>
+                    )}
+
+                    <View style={styles.activityMetaRow}>
+                      <View
+                        style={[
+                          styles.activityBadge,
+                          {
+                            backgroundColor: ev.isEmphasized
+                              ? 'rgba(156, 113, 86, 0.16)'
+                              : isDark
+                                ? '#1E1E1E'
+                                : '#F6F4EC',
+                          },
+                        ]}
+                      >
+                        <Text style={styles.activityBadgeText} numberOfLines={1}>
+                          {ev.badgeText}
+                        </Text>
+                      </View>
+                      <Text style={[styles.activityTime, { color: Colors.textMuted }]}>
+                        {formatTimeAgo(ev.ts)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {ev.canQuickApprove && ev.approveOrderId ? (
+                    <ScalePressable
+                      style={styles.btnQuickConfirm}
+                      onPress={() => handleQuickConfirm(ev.approveOrderId!)}
+                    >
+                      <Text style={styles.btnQuickConfirmText}>{t('approveBtn')}</Text>
+                    </ScalePressable>
+                  ) : ev.onPress ? (
+                    <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+                  ) : null}
+                </TouchableOpacity>
+              ))}
+
+              {activityFeed.totalFiltered > activityLimit && (
+                <TouchableOpacity
+                  style={styles.expandToggleBtn}
+                  onPress={() => setActivityLimit((n) => Math.min(n + 15, 35))}
+                  activeOpacity={0.75}
+                >
+                  <Text style={styles.expandToggleText}>
+                    {t('showMore')} ({activityFeed.totalFiltered - activityLimit})
+                  </Text>
+                  <Ionicons name="chevron-down" size={15} color="#9C7156" />
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -1151,11 +2228,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 8,
+    paddingBottom: 10,
     zIndex: 10,
   },
   headerLeftGroup: {
     flex: 1,
+    marginRight: 10,
   },
   headerBrandBadge: {
     flexDirection: 'row',
@@ -1164,19 +2242,18 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   headerBrandText: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
     color: '#9C7156',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
+    letterSpacing: 0.6,
   },
   headerTitle: {
-    fontFamily: 'ElleGaborStd',
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 23,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   headerSub: {
-    fontSize: 12,
+    fontSize: 12.5,
     marginTop: 2,
   },
   headerActions: {
@@ -1184,173 +2261,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  headerIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 5,
+  },
   btnLockHeader: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#9C7156',
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 2,
     shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.14,
+    shadowRadius: 5,
+    elevation: 3,
   },
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 6,
   },
-  periodScrollWrapper: {
-    marginBottom: 14,
-  },
-  periodChipsContent: {
-    gap: 8,
-  },
-  periodChip: {
-    height: 36,
-    borderRadius: 18,
-    paddingHorizontal: 15,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-  },
-  periodChipActive: {},
-  periodChipText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  kpiGrid: {
-    gap: 12,
-    marginBottom: 16,
-  },
-  kpiCardHero: {
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 18,
-    overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-  },
-  kpiHeroHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-    gap: 8,
-  },
-  kpiHeroTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-    marginRight: 6,
-  },
-  kpiIconCirclePrimary: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(156, 113, 86, 0.12)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  kpiHeroLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  growthBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-    gap: 2,
-    flexShrink: 0,
-  },
-  growthBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  kpiHeroValue: {
-    fontSize: 26,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-    marginBottom: 8,
-  },
-  kpiHeroFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E8E1D8',
-    gap: 8,
-  },
-  kpiHeroSubtext: {
-    fontSize: 12,
-  },
-  kpiRowTwo: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  kpiCardHalf: {
-    flex: 1,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 14,
-    overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-  },
-  kpiIconCircleSmall: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(156, 113, 86, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  kpiCardHalfLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  kpiCardHalfValue: {
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  kpiCardHalfSub: {
-    fontSize: 11,
-  },
   card: {
     borderRadius: 20,
-    borderWidth: 1,
     padding: 16,
     marginBottom: 14,
-    overflow: 'hidden',
-    elevation: 2,
     shadowColor: '#000',
-    shadowOpacity: 0.04,
+    shadowOffset: { width: 0, height: 2 },
     shadowRadius: 6,
   },
   cardHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
     gap: 8,
   },
   cardTitle: {
-    fontFamily: 'ElleGaborStd',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -1358,103 +2311,287 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
-  chartTotalBadge: {
-    backgroundColor: 'rgba(156, 113, 86, 0.12)',
+  pillTag: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
-    flexShrink: 0,
   },
-  chartTotalBadgeText: {
-    fontSize: 12,
+  pillTagText: {
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#9C7156',
   },
-  chartContainer: {
-    height: 180,
-    paddingTop: 16,
-    justifyContent: 'flex-end',
-  },
-  chartBarsRow: {
+  todayMetricsGrid: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-around',
-    height: 140,
+    flexWrap: 'wrap',
+    gap: 10,
   },
-  chartBarCol: {
+  todayMetricBox: {
+    width: '48.3%',
+    borderRadius: 16,
+    padding: 12,
+  },
+  todayMetricTop: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  metricIconBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(156, 113, 86, 0.14)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  todayMetricLabel: {
+    fontSize: 12,
+    fontWeight: '600',
     flex: 1,
-    height: '100%',
-    justifyContent: 'flex-end',
-    position: 'relative',
   },
-  chartTooltip: {
-    position: 'absolute',
-    top: -24,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    zIndex: 10,
+  todayMetricValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 3,
   },
-  chartTooltipText: {
-    color: '#FFFFFF',
-    fontSize: 10,
+  todayMetricSub: {
+    fontSize: 11.5,
+  },
+  revenueReportBanner: {
+    borderRadius: 20,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    marginBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 6,
+  },
+  revenueReportBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  revenueReportBannerIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(156, 113, 86, 0.13)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  revenueReportBannerTextGroup: {
+    flex: 1,
+  },
+  revenueReportBannerTitle: {
+    fontSize: 14,
     fontWeight: '700',
   },
+  revenueReportBannerSub: {
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  revenueReportBannerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    flexShrink: 0,
+  },
+  revenueReportBannerAction: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#9C7156',
+  },
+  chartTotalBadge: {
+    backgroundColor: 'rgba(156, 113, 86, 0.13)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    flexShrink: 0,
+    maxWidth: 145,
+  },
+  chartTotalBadgeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#9C7156',
+  },
+  filterChipsRow: {
+    gap: 8,
+  },
+  smallChip: {
+    height: 32,
+    borderRadius: 16,
+    paddingHorizontal: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  smallChipText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  microHint: {
+    fontSize: 11,
+    marginBottom: 8,
+  },
+  channelCardsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  channelCard: {
+    flex: 1,
+    borderRadius: 14,
+    padding: 10,
+  },
+  channelCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 4,
+  },
+  channelCardLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    flex: 1,
+  },
+  channelCardRev: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  channelCardSub: {
+    fontSize: 10.5,
+  },
+  segmentedBar: {
+    flexDirection: 'row',
+    borderRadius: 14,
+    padding: 3,
+    marginBottom: 10,
+  },
+  segmentedTab: {
+    flex: 1,
+    height: 32,
+    borderRadius: 11,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+  },
+  segmentedTabText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  selectedBarStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginBottom: 8,
+  },
+  selectedBarLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  selectedBarValue: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  chartOuter: {
+    height: 152,
+    justifyContent: 'flex-end',
+    paddingTop: 6,
+  },
+  chartBarsFullRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    height: 140,
+  },
+  chartBarColFlex: {
+    flex: 1,
+    alignItems: 'center',
+    height: '100%',
+    justifyContent: 'flex-end',
+  },
+  chartBarsScrollRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    paddingRight: 8,
+    height: 140,
+  },
+  chartBarColFixed: {
+    width: 26,
+    alignItems: 'center',
+    height: '100%',
+    justifyContent: 'flex-end',
+  },
   barTrack: {
-    width: 22,
-    height: 110,
+    width: 24,
+    height: 112,
     justifyContent: 'flex-end',
     alignItems: 'center',
-    backgroundColor: 'transparent',
+  },
+  barTrackCompact: {
+    width: 18,
+    height: 112,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
   },
   barFill: {
     width: '100%',
     borderRadius: 6,
-    minHeight: 8,
+    minHeight: 5,
   },
   barLabel: {
     fontSize: 11,
-    marginTop: 8,
+    marginTop: 7,
   },
-  twoColumnGrid: {
-    gap: 12,
+  barLabelCompact: {
+    fontSize: 10.5,
+    marginTop: 7,
   },
-  distributionGroup: {
-    gap: 12,
-    marginTop: 6,
-  },
-  distribRow: {},
-  distribHeader: {
+  periodSubKpiRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 5,
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  distribName: {
-    fontSize: 13,
+  periodSubKpiCell: {
+    flex: 1,
+    paddingHorizontal: 4,
+  },
+  periodSubKpiDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 40,
+    marginHorizontal: 10,
+  },
+  periodSubKpiLabel: {
+    fontSize: 11.5,
     fontWeight: '600',
+    marginBottom: 3,
   },
-  distribValue: {
-    fontSize: 13,
+  periodSubKpiValue: {
+    fontSize: 15.5,
     fontWeight: '700',
+    marginBottom: 2,
   },
-  progressTrack: {
-    height: 7,
-    borderRadius: 3.5,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 3.5,
+  periodSubKpiMeta: {
+    fontSize: 11,
   },
   sectionHeading: {
-    fontFamily: 'ElleGaborStd',
     fontSize: 15.5,
     fontWeight: '700',
     marginBottom: 10,
     marginLeft: 4,
-    marginTop: 4,
+    marginTop: 2,
   },
   alertsContainer: {
     gap: 10,
@@ -1462,17 +2599,16 @@ const styles = StyleSheet.create({
   },
   alertCard: {
     borderRadius: 18,
-    borderWidth: 1,
-    padding: 14,
+    padding: 13,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
   alertIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(156, 113, 86, 0.12)',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(156, 113, 86, 0.13)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1480,7 +2616,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   alertTitle: {
-    fontFamily: 'ElleGaborStd',
     fontSize: 13.5,
     fontWeight: '700',
   },
@@ -1491,8 +2626,7 @@ const styles = StyleSheet.create({
   },
   allGoodCard: {
     borderRadius: 18,
-    borderWidth: 1,
-    padding: 16,
+    padding: 15,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -1509,43 +2643,37 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   quickActionBtn: {
-    flex: 1,
-    minWidth: '47%',
+    width: '48.4%',
     height: 48,
     borderRadius: 24,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    elevation: 3,
+    gap: 7,
+    paddingHorizontal: 12,
     shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    elevation: 3,
   },
   quickActionText: {
-    fontFamily: 'ElleGaborStd',
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   quickActionBtnSecondary: {
-    flex: 1,
-    minWidth: '47%',
+    width: '48.4%',
     height: 48,
     borderRadius: 24,
-    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
+    gap: 7,
+    paddingHorizontal: 12,
   },
   quickActionTextSecondary: {
-    fontFamily: 'ElleGaborStd',
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '700',
   },
   linkMoreText: {
@@ -1553,56 +2681,152 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#9C7156',
   },
-  topSellingList: {
+  inlineFilterRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  miniChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+  },
+  miniChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  emptyInlineText: {
+    fontSize: 13,
+    textAlign: 'center',
+    paddingVertical: 18,
+  },
+  rankingList: {
     gap: 12,
   },
-  topSellingRow: {
+  rankingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  topSellingRankBadge: {
+  rankBadge: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: 'rgba(156, 113, 86, 0.14)',
     justifyContent: 'center',
     alignItems: 'center',
+    flexShrink: 0,
   },
-  topSellingRankText: {
+  rankBadgeText: {
     fontSize: 11,
+    fontWeight: '700',
+  },
+  rankingThumb: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#E8E1D8',
+    flexShrink: 0,
+  },
+  rankingThumbPlaceholder: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  customerInitialAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  customerInitialText: {
+    fontSize: 15,
     fontWeight: '700',
     color: '#9C7156',
   },
-  topSellingThumb: {
-    width: 46,
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: '#E8E1D8',
-  },
-  topSellingInfo: {
+  rankingBody: {
     flex: 1,
   },
-  topSellingName: {
-    fontFamily: 'ElleGaborStd',
+  rankingTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 5,
+  },
+  rankingName: {
     fontSize: 13.5,
     fontWeight: '600',
+    flex: 1,
   },
-  topSellingPrice: {
-    fontSize: 12,
+  rankingAmount: {
+    fontSize: 13,
     fontWeight: '700',
-    marginTop: 2,
+    flexShrink: 0,
   },
-  topSellingStats: {
-    alignItems: 'flex-end',
+  rankingBarLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  topSellingSoldCount: {
+  rankingBarTrack: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  rankingBarFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  rankingQty: {
+    fontSize: 11,
+    flexShrink: 0,
+  },
+  expandToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingTop: 8,
+  },
+  expandToggleText: {
     fontSize: 12.5,
     fontWeight: '700',
+    color: '#9C7156',
   },
-  topSellingStockText: {
-    fontSize: 11,
-    marginTop: 2,
+  distributionGroup: {
+    gap: 12,
+  },
+  distribHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 5,
+    gap: 8,
+  },
+  distribName: {
+    fontSize: 13,
+    fontWeight: '600',
+    flex: 1,
+  },
+  distribValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    flexShrink: 0,
+  },
+  progressTrack: {
+    height: 7,
+    borderRadius: 3.5,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3.5,
   },
   funnelGrid: {
     flexDirection: 'row',
@@ -1611,125 +2835,97 @@ const styles = StyleSheet.create({
   funnelPill: {
     flex: 1,
     borderRadius: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 6,
     alignItems: 'center',
-    gap: 2,
   },
   funnelNumber: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '700',
+    marginBottom: 2,
   },
   funnelLabel: {
     fontSize: 11,
     fontWeight: '600',
+    textAlign: 'center',
   },
-  recentOrdersList: {
-    gap: 12,
-  },
-  recentOrderRow: {
+  activityTabPill: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 4,
+    gap: 6,
+    height: 32,
+    paddingHorizontal: 12,
+    borderRadius: 16,
   },
-  recentOrderLeft: {
+  activityTabText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  activityTabCount: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 9,
+  },
+  activityTabCountText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  activityList: {},
+  activityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+    gap: 10,
+  },
+  activityIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  activityContent: {
     flex: 1,
-    marginRight: 10,
   },
-  recentOrderCodeRow: {
+  activityTitle: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  activitySnippet: {
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  activityMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 4,
+    marginTop: 5,
   },
-  recentOrderCode: {
-    fontFamily: 'ElleGaborStd',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  statusTag: {
+  activityBadge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,
   },
-  statusTagText: {
+  activityBadgeText: {
     fontSize: 10.5,
     fontWeight: '700',
     color: '#9C7156',
   },
-  recentOrderCustomer: {
-    fontSize: 12,
-  },
-  recentOrderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  recentOrderTotal: {
-    fontSize: 13.5,
-    fontWeight: '700',
+  activityTime: {
+    fontSize: 11,
   },
   btnQuickConfirm: {
     backgroundColor: '#9C7156',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    flexShrink: 0,
   },
   btnQuickConfirmText: {
-    fontSize: 11,
-    fontWeight: '700',
     color: '#FFFFFF',
-  },
-  revenueReportBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 14,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginBottom: 14,
-    overflow: 'hidden',
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-  },
-  revenueReportBannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-    marginRight: 8,
-  },
-  revenueReportBannerIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(156, 113, 86, 0.12)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  revenueReportBannerTextGroup: {
-    flex: 1,
-  },
-  revenueReportBannerTitle: {
-    fontFamily: 'ElleGaborStd',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  revenueReportBannerSub: {
-    fontSize: 11.5,
-    marginTop: 2,
-  },
-  revenueReportBannerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  revenueReportBannerAction: {
-    fontFamily: 'ElleGaborStd',
     fontSize: 12,
     fontWeight: '700',
-    color: '#9C7156',
   },
 });

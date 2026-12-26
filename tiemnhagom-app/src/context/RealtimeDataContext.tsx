@@ -1,6 +1,10 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, ReactNode } from 'react';
-import { collection, onSnapshot, query, orderBy, where } from 'firebase/firestore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { collection, onSnapshot, query, orderBy, where, limit } from 'firebase/firestore';
 import { db } from '../config/firebase';
+
+const CACHE_KEY_PRODUCTS = '@tiemnhagom_cache_products_v1';
+const CACHE_KEY_NEWS = '@tiemnhagom_cache_news_v1';
 import { Product } from '../types';
 import { useAuth } from './AuthContext';
 import { syncOrderNotificationsForUser } from '../services/orderNotificationService';
@@ -31,10 +35,25 @@ export const RealtimeDataProvider = ({ children }: { children: ReactNode }) => {
   const [loadingProducts, setLoadingProducts] = useState(true);
   const { user, userProfile } = useAuth();
 
-  // Listen to Products
+  // Listen to Products (hiển thị ngay từ cache AsyncStorage <100ms, đồng thời cập nhật realtime từ Firestore)
   useEffect(() => {
+    let hydratedFromLive = false;
+
+    AsyncStorage.getItem(CACHE_KEY_PRODUCTS)
+      .then((raw) => {
+        if (hydratedFromLive || !raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setProducts(parsed);
+          seedProductCache(parsed);
+          setLoadingProducts(false);
+        }
+      })
+      .catch(() => {});
+
     const q = query(collection(db, 'products'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
+      hydratedFromLive = true;
       let items: Product[] = [];
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
@@ -169,6 +188,18 @@ export const RealtimeDataProvider = ({ children }: { children: ReactNode }) => {
       setProducts(items);
       seedProductCache(items);
       setLoadingProducts(false);
+
+      // Lưu cache nền (tối ưu kích thước, bỏ description/details dài để đọc lại siêu nhanh)
+      try {
+        const slim = items.map((p) => ({
+          ...p,
+          description: '',
+          details: undefined,
+          specs: undefined,
+          usage: undefined,
+        }));
+        AsyncStorage.setItem(CACHE_KEY_PRODUCTS, JSON.stringify(slim)).catch(() => {});
+      } catch {}
     }, (error) => {
       console.warn('Realtime Products Error:', error);
       setLoadingProducts(false);
@@ -177,10 +208,23 @@ export const RealtimeDataProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
-  // Listen to News
+  // Listen to News (giới hạn 20 bài mới nhất + đọc cache ngay lập tức)
   useEffect(() => {
-    const q = query(collection(db, 'news'), orderBy('createdAt', 'desc'));
+    let hydratedNews = false;
+
+    AsyncStorage.getItem(CACHE_KEY_NEWS)
+      .then((raw) => {
+        if (hydratedNews || !raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setNews(parsed);
+        }
+      })
+      .catch(() => {});
+
+    const q = query(collection(db, 'news'), orderBy('createdAt', 'desc'), limit(20));
     const unsubscribe = onSnapshot(q, (snapshot) => {
+      hydratedNews = true;
       let items: any[] = [];
       snapshot.forEach((d) => {
         const data = d.data();
@@ -188,6 +232,7 @@ export const RealtimeDataProvider = ({ children }: { children: ReactNode }) => {
         items.push(mapNewsArticle(d.id, data));
       });
       setNews(items);
+      AsyncStorage.setItem(CACHE_KEY_NEWS, JSON.stringify(items.slice(0, 10))).catch(() => {});
     });
     return () => unsubscribe();
   }, []);

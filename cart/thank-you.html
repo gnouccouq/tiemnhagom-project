@@ -4,13 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cảm ơn bạn - Tiệm Nhà Gốm</title>
-    <link rel="stylesheet" href="../css/style.css?v=16">
-    <link rel="icon" type="image/png" href="../Asset/icons/favicon.png">
-    <link rel="canonical" href="https://tiemnhagom.vn/thank-you.html">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css?v=58">
+    <link rel="stylesheet" href="../css/account-editorial.css?v=1">
+    <link rel="icon" type="image/png" href="../Asset/icons/favicon.png">
+    <link rel="canonical" href="https://tiemnhagom.vn/thank-you.html">
     <style>
+        body.thankyou-page-mg {
+            background-color: #FAF4EB;
+            color: #633F28;
+        }
         main.cart-container {
             max-width: 1360px !important;
             width: 94% !important;
@@ -20,12 +25,39 @@
             padding-right: 0 !important;
         }
         .thankyou-section {
-            max-width: 1320px !important;
+            max-width: 1200px !important;
             width: 100% !important;
-            margin: 0 auto;
-            padding: 3rem 2.5rem 4.5rem !important;
+            margin: 2rem auto 4rem;
+            padding: 3.2rem 2.5rem 4rem !important;
             text-align: center;
             box-sizing: border-box;
+            background: #FFFDF9;
+            border: 1.5px solid rgba(99, 63, 40, 0.16);
+            border-radius: 26px;
+            box-shadow: 0 18px 44px rgba(99, 63, 40, 0.06);
+        }
+        .thankyou-check-badge {
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            background: #633F28;
+            color: #FAF4EB;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            margin-bottom: 1.4rem;
+        }
+        .thankyou-title {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            font-weight: 900 !important;
+            font-size: clamp(1.7rem, 3.2vw, 2.5rem) !important;
+            text-transform: uppercase !important;
+            line-height: 1.18 !important;
+            letter-spacing: -0.02em !important;
+            color: #633F28 !important;
+            margin: 0 0 0.8rem 0 !important;
+            border: none !important;
         }
         .thankyou-grid {
             display: grid;
@@ -37,16 +69,16 @@
             text-align: left;
         }
         .thankyou-grid.has-qr {
-            max-width: 1240px;
+            max-width: 1120px;
             grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
         }
         .thankyou-copy-btn {
-            border: 1px solid #DECBB9;
-            background: #FFF9F3;
-            color: #8A6147;
+            border: 1.5px solid rgba(99, 63, 40, 0.28);
+            background: #FAF4EB;
+            color: #633F28;
             font-size: 0.74rem;
-            font-weight: 600;
-            padding: 3px 11px;
+            font-weight: 700;
+            padding: 3px 12px;
             border-radius: 999px;
             cursor: pointer;
             margin-left: 8px;
@@ -55,24 +87,24 @@
             transition: all 0.18s ease;
         }
         .thankyou-copy-btn:hover {
-            background: #9C7156;
-            color: #fff;
-            border-color: #9C7156;
+            background: #633F28;
+            color: #FAF4EB;
+            border-color: #633F28;
         }
         .thankyou-bank-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding: 9px 0;
-            border-bottom: 1px solid rgba(156, 113, 86, 0.14);
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(99, 63, 40, 0.14);
             font-size: 0.88rem;
         }
         .thankyou-bank-row:last-child {
             border-bottom: none;
         }
         .thankyou-bank-label {
-            color: #7A6759;
+            color: rgba(99, 63, 40, 0.7);
             flex-shrink: 0;
         }
         .thankyou-bank-val {
@@ -80,13 +112,13 @@
             align-items: center;
             justify-content: flex-end;
             text-align: right;
-            font-weight: 600;
-            color: #231B15;
+            font-weight: 700;
+            color: #633F28;
             word-break: break-word;
         }
         @media (max-width: 880px) {
             .thankyou-section {
-                padding: 2.25rem 1rem 4rem;
+                padding: 2.25rem 1.25rem 3.25rem !important;
             }
             .thankyou-grid.has-qr {
                 grid-template-columns: 1fr;
@@ -95,25 +127,25 @@
         }
     </style>
 </head>
-<body>
+<body class="thankyou-page-mg">
     <div id="header-placeholder"></div>
     <div id="toast-container" class="toast-container"></div>
 
     <main class="cart-container reveal-on-scroll is-visible">
         <div class="checkout-section thankyou-section">
-            <div style="font-size: 4.2rem; color: #9C7156; margin-bottom: 1rem; line-height: 1;"><i class="ti ti-check"></i></div>
-            <h1 class="page-title" style="margin-bottom: 0.75rem; border: none;">Cảm ơn bạn đã đặt hàng!</h1>
-            <p style="color: #666; margin-bottom: 1rem; font-size: 1.05rem;">
-                Mã đơn hàng của bạn là: <strong id="order-id-display" style="color: var(--text-black);">...</strong>
+            <div class="thankyou-check-badge"><i class="ti ti-check"></i></div>
+            <h1 class="page-title thankyou-title">CẢM ƠN BẠN ĐÃ ĐẶT HÀNG!</h1>
+            <p style="color: rgba(99, 63, 40, 0.78); margin-bottom: 0.9rem; font-size: 1rem;">
+                Mã đơn hàng của bạn là: <strong id="order-id-display" style="color: #633F28;">...</strong>
             </p>
-            <p style="max-width: 680px; margin: 0 auto 1.5rem; line-height: 1.75; color: #555;">
+            <p style="max-width: 660px; margin: 0 auto 1.5rem; line-height: 1.75; color: rgba(99, 63, 40, 0.8);">
                 Chúng tôi đã nhận được đơn hàng của bạn và đang tiến hành xử lý. 
                 Đội ngũ Tiệm Nhà Gốm sẽ sớm liên hệ với bạn qua số điện thoại đã cung cấp để xác nhận.
             </p>
             <div id="thankyou-grid" class="thankyou-grid"></div>
             <div class="cart-actions" style="display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 1rem; margin-top: 2.25rem;">
-                <a href="../" class="btn-dark" style="margin: 0; height: 50px; min-width: 210px; padding: 0 2rem; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border: 1px solid #000; border-radius: 999px; line-height: 1; font-size: 0.95rem; font-weight: 600;">Tiếp tục mua sắm</a>
-                <a href="../profile/#orders" id="view-orders-btn" class="btn-outline" style="margin: 0; height: 50px; min-width: 210px; padding: 0 2rem; display: none; align-items: center; justify-content: center; box-sizing: border-box; border: 1px solid #222; border-radius: 999px; line-height: 1; font-size: 0.95rem; font-weight: 600;">Xem đơn hàng</a>
+                <a href="../" class="btn-dark" style="margin: 0; height: 50px; min-width: 210px; padding: 0 2rem; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 999px; line-height: 1; font-size: 0.95rem; font-weight: 700;">Tiếp tục mua sắm</a>
+                <a href="../profile/#orders" id="view-orders-btn" class="btn-outline" style="margin: 0; height: 50px; min-width: 210px; padding: 0 2rem; display: none; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 999px; line-height: 1; font-size: 0.95rem; font-weight: 700;">Xem đơn hàng</a>
             </div>
         </div>
     </main>

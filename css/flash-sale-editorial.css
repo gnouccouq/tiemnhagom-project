@@ -1,0 +1,236 @@
+/* ==========================================================================
+   TIỆM NHÀ GỐM — EDITORIAL FLASH SALE (SCALEUP + CERAMIC GLAZE)
+   Canvas: Pure White (#FFFFFF) + Deep Fired Glaze (#1C120C) + Sand (#E8CCB2)
+   Typography: Anton + Inter Tight + Inter + JetBrains Mono
+   ========================================================================== */
+
+:root {
+    --fs-white: #FFFFFF;
+    --fs-cream: #FAF4EB;
+    --fs-sand: #E8CCB2;
+    --fs-terracotta: #9C7156;
+    --fs-clay: #4A2D1B;
+    --fs-ink: #2B1A10;
+    --fs-glaze: #1C120C;
+    --fs-line: rgba(43, 26, 16, 0.11);
+    --fs-display: 'Anton', sans-serif;
+    --fs-tight: 'Inter Tight', 'Inter', sans-serif;
+    --fs-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --fs-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+body.flash-sale-page {
+    background-color: var(--fs-white) !important;
+    color: var(--fs-ink) !important;
+    font-family: var(--fs-sans) !important;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+}
+
+/* ---------- Fullscreen Hero (Deep Fired Glaze #1C120C) ---------- */
+body.flash-sale-page #col-hero.fs-fullscreen-hero {
+    background-color: var(--fs-glaze) !important;
+}
+
+body.flash-sale-page .fs-hero-vignette {
+    background:
+        radial-gradient(circle at 50% 28%, rgba(232, 204, 178, 0.14) 0%, transparent 55%),
+        linear-gradient(180deg, rgba(28, 18, 12, 0.62) 0%, rgba(28, 18, 12, 0.92) 100%) !important;
+}
+
+body.flash-sale-page .fs-live-pill {
+    background: rgba(250, 244, 235, 0.08) !important;
+    border: 1px solid rgba(232, 204, 178, 0.34) !important;
+    color: var(--fs-sand) !important;
+    font-family: var(--fs-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.16em !important;
+    border-radius: 999px !important;
+}
+
+body.flash-sale-page .fs-live-dot {
+    background: var(--fs-sand) !important;
+    box-shadow: 0 0 0 4px rgba(232, 204, 178, 0.28) !important;
+}
+
+body.flash-sale-page .fs-date-emblem {
+    font-family: var(--fs-mono) !important;
+    font-size: 12px !important;
+    letter-spacing: 0.24em !important;
+    color: var(--fs-sand) !important;
+    background: rgba(232, 204, 178, 0.12) !important;
+    border: 1px solid rgba(232, 204, 178, 0.28) !important;
+    border-radius: 999px !important;
+}
+
+body.flash-sale-page .fs-hero-title {
+    font-family: var(--fs-display) !important;
+    font-weight: 400 !important;
+    font-size: clamp(38px, 5.2vw, 76px) !important;
+    line-height: 1.1 !important;
+    letter-spacing: 0.012em !important;
+    text-transform: uppercase !important;
+    color: var(--fs-cream) !important;
+    padding: 2px 0 4px !important;
+}
+
+body.flash-sale-page .fs-hero-subtitle {
+    font-family: var(--fs-tight) !important;
+    color: rgba(250, 244, 235, 0.8) !important;
+}
+
+/* Countdown Stage */
+body.flash-sale-page .fs-countdown-caption {
+    font-family: var(--fs-mono) !important;
+    font-size: 11px !important;
+    letter-spacing: 0.2em !important;
+    color: var(--fs-sand) !important;
+}
+
+body.flash-sale-page .fs-cd-tile {
+    background: rgba(250, 244, 235, 0.08) !important;
+    border: 1px solid rgba(232, 204, 178, 0.26) !important;
+    border-radius: 18px !important;
+    backdrop-filter: blur(10px) !important;
+}
+
+body.flash-sale-page .fs-cd-num {
+    font-family: var(--fs-display) !important;
+    font-weight: 400 !important;
+    color: var(--fs-sand) !important;
+}
+
+body.flash-sale-page .fs-cd-label {
+    font-family: var(--fs-mono) !important;
+    font-size: 10px !important;
+    letter-spacing: 0.14em !important;
+    text-transform: uppercase !important;
+    color: rgba(250, 244, 235, 0.72) !important;
+}
+
+body.flash-sale-page .fs-perk-chip {
+    background: rgba(250, 244, 235, 0.06) !important;
+    border: 1px solid rgba(232, 204, 178, 0.24) !important;
+    color: var(--fs-cream) !important;
+    font-family: var(--fs-sans) !important;
+    border-radius: 999px !important;
+}
+
+body.flash-sale-page .fs-hero-btn--primary {
+    background: var(--fs-sand) !important;
+    border: 1px solid var(--fs-sand) !important;
+    color: var(--fs-glaze) !important;
+    border-radius: 999px !important;
+    font-family: var(--fs-sans) !important;
+    font-weight: 600 !important;
+}
+
+body.flash-sale-page .fs-hero-btn--primary:hover {
+    background: var(--fs-cream) !important;
+    border-color: var(--fs-cream) !important;
+    color: var(--fs-glaze) !important;
+}
+
+body.flash-sale-page .fs-hero-btn--ghost {
+    background: rgba(250, 244, 235, 0.08) !important;
+    border: 1px solid rgba(232, 204, 178, 0.34) !important;
+    color: var(--fs-cream) !important;
+    border-radius: 999px !important;
+    font-family: var(--fs-sans) !important;
+    font-weight: 600 !important;
+}
+
+body.flash-sale-page .fs-hero-btn--ghost:hover {
+    background: rgba(232, 204, 178, 0.18) !important;
+    border-color: var(--fs-sand) !important;
+    color: var(--fs-cream) !important;
+}
+
+/* ---------- Sticky Bar & Quick Jump Pills ---------- */
+body.flash-sale-page .fs-sticky-bar {
+    background: rgba(255, 255, 255, 0.92) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    border-bottom: 1px solid var(--fs-line) !important;
+    box-shadow: 0 10px 28px -18px rgba(28, 18, 12, 0.14) !important;
+}
+
+body.flash-sale-page .fs-quick-jump-list button,
+body.flash-sale-page .fs-quick-jump-list a {
+    border-radius: 999px !important;
+    background: var(--fs-white) !important;
+    border: 1px solid rgba(43, 26, 16, 0.16) !important;
+    color: var(--fs-ink) !important;
+    font-family: var(--fs-sans) !important;
+    font-weight: 600 !important;
+}
+
+body.flash-sale-page .fs-quick-jump-list button.active,
+body.flash-sale-page .fs-quick-jump-list a.active,
+body.flash-sale-page .fs-quick-jump-list button:hover,
+body.flash-sale-page .fs-quick-jump-list a:hover {
+    background: var(--fs-glaze) !important;
+    border-color: var(--fs-glaze) !important;
+    color: var(--fs-cream) !important;
+}
+
+body.flash-sale-page .fs-mini-countdown {
+    background: var(--fs-glaze) !important;
+    color: var(--fs-cream) !important;
+    border-radius: 999px !important;
+    font-family: var(--fs-mono) !important;
+}
+
+body.flash-sale-page .fs-mini-countdown strong {
+    color: var(--fs-sand) !important;
+}
+
+body.flash-sale-page .fs-sort-pill {
+    background: var(--fs-cream) !important;
+    border: 1px solid rgba(43, 26, 16, 0.14) !important;
+    border-radius: 999px !important;
+    color: var(--fs-ink) !important;
+}
+
+/* ---------- Flash Sale Shelves on Pure White ---------- */
+body.flash-sale-page .fs-container {
+    background: var(--fs-white) !important;
+}
+
+body.flash-sale-page .fs-stage-card,
+body.flash-sale-page .fs-stage-block {
+    background: var(--fs-white) !important;
+    border: 1px solid var(--fs-line) !important;
+    border-radius: 28px !important;
+    box-shadow: none !important;
+}
+
+body.flash-sale-page .fs-stage-title,
+body.flash-sale-page .fs-stage-header h2,
+body.flash-sale-page .fs-stage-header h3 {
+    font-family: var(--fs-display) !important;
+    font-weight: 400 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.015em !important;
+    color: var(--fs-glaze) !important;
+}
+
+body.flash-sale-page .fs-empty-state {
+    background: var(--fs-cream) !important;
+    border: 1px solid var(--fs-line) !important;
+    border-radius: 28px !important;
+}
+
+body.flash-sale-page .fs-empty-state h3 {
+    font-family: var(--fs-display) !important;
+    font-weight: 400 !important;
+    text-transform: uppercase !important;
+    color: var(--fs-glaze) !important;
+}
+
+body.flash-sale-page .fs-empty-state .btn-dark {
+    border-radius: 999px !important;
+    background: var(--fs-glaze) !important;
+    border-color: var(--fs-glaze) !important;
+    color: var(--fs-cream) !important;
+}

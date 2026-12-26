@@ -354,6 +354,8 @@ export const vi = {
   linkGoogleUsePrimaryAccount: 'Vui lòng đăng nhập trực tiếp vào tài khoản chính để liên kết Google.',
   linkAppleTitle: 'Liên kết Apple',
   linkAppleIosOnly: 'Tính năng liên kết Apple khả dụng trên thiết bị iOS.',
+  linkAppleSuccess: 'Đã liên kết tài khoản Apple ID thành công!',
+  linkAppleErrorMsg: 'Không thể liên kết tài khoản Apple ID.',
 
   // Home Screen
   featuredThemes: 'CHỦ ĐỀ ĐẶC TRƯNG',

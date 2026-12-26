@@ -159,6 +159,10 @@ function renderOrderSummary(order) {
 }
 
 function renderBankQR(order, orderId, gatewayStatus = '') {
+    // Tuyệt đối không chạy đồng hồ đếm ngược 10 phút / tự hủy với đơn COD hoặc Tiền mặt
+    const pmLower = String(order?.paymentMethod || '').trim().toLowerCase();
+    if (pmLower !== 'bank_transfer' && pmLower !== 'banking') return;
+
     const grid = document.getElementById('thankyou-grid') || document.querySelector('.checkout-section');
     if (grid.id === 'thankyou-grid') {
         grid.classList.add('has-qr');

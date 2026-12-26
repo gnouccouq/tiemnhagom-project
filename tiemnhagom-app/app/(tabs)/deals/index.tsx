@@ -41,6 +41,7 @@ import {
 import { formatCurrency } from '../../../src/utils/format';
 import { useSettings } from '../../../src/context/SettingsContext';
 import { useThemeColor } from '../../../src/constants/theme';
+import { useLazyTabMount } from '../../../src/hooks/useLazyTabMount';
 
 // Cấu hình 4 hạng thành viên đồng bộ chuẩn xác với trang Profile & Trang Đặc quyền
 export const MEMBERSHIP_TIERS = [
@@ -95,6 +96,15 @@ export const MEMBERSHIP_TIERS = [
 ];
 
 export default function DealsScreen() {
+  const mounted = useLazyTabMount();
+  const Colors = useThemeColor();
+  if (!mounted) {
+    return <View style={{ flex: 1, backgroundColor: Colors.background }} />;
+  }
+  return <DealsScreenContent />;
+}
+
+function DealsScreenContent() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { t } = useSettings();

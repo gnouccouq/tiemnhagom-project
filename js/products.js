@@ -246,8 +246,11 @@ async function fetchProducts(navigation = 'init', categoryOverride = null) {
                 <div class="skeleton skeleton-text skeleton-price"></div>
             </div>
         `).join('');
-        // Cuộn mượt về khu vực danh sách sản phẩm để người dùng thấy rõ kết quả lọc
-        window.scrollTo({ top: productGrid.offsetTop - 150, behavior: 'smooth' });
+        // Cuộn mượt về ngay trên thanh lọc & danh sách sản phẩm (chừa đủ chiều cao sticky header)
+        const toolbarEl = document.querySelector('.app-listing-toolbar');
+        const targetEl = toolbarEl || productGrid;
+        const targetY = Math.max(0, targetEl.getBoundingClientRect().top + window.scrollY - 96);
+        window.scrollTo({ top: targetY, behavior: 'smooth' });
     }
     noProductsMsg.style.display = 'none';
 

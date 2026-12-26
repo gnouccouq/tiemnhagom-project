@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiệm Nhà Gốm — Demo Thiết Kế 2 Màu Tối Giản</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Mặc định: Cặp 2 màu Men Gốm Nguyên Bản */
+      --c-bg: #FAF4EB;
+      --c-ink: #633F28;
+      --font-display: 'Be Vietnam Pro', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: 'Be Vietnam Pro', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Palette 2: Đỏ Rượu Vang & Kem Ấm (từ video @hoanganh_thrive) */
+    body[data-palette="burgundy"] {
+      --c-bg: #790B13;
+      --c-ink: #FFF0DC;
+    }
+
+    /* Palette 3: Xanh Rêu & Kem Xanh (từ video @hoanganh_thrive) */
+    body[data-palette="sage"] {
+      --c-bg: #E5E8CE;
+      --c-ink: #4E6B4B;
+    }
+
+    /* Đảo màu (Invert) bất kỳ palette nào */
+    body[data-inverted="true"][data-palette="ceramic"] {
+      --c-bg: #633F28;
+      --c-ink: #FAF4EB;
+    }
+    body[data-inverted="true"][data-palette="burgundy"] {
+      --c-bg: #FFF0DC;
+      --c-ink: #790B13;
+    }
+    body[data-inverted="true"][data-palette="sage"] {
+      --c-bg: #4E6B4B;
+      --c-ink: #E5E8CE;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--c-bg);
+      color: var(--c-ink);
+      font-family: var(--font-body);
+      line-height: 1.5;
+      transition: background-color 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  color 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 0 40px;
+    }
+
+    /* ================= TOP NAVBAR (Tối giản tuyệt đối) ================= */
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 0;
+      border-bottom: 1px solid color-mix(in srgb, var(--c-ink) 16%, transparent);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid var(--c-ink);
+      display: grid;
+      place-items: center;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 36px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .nav-links a {
+      position: relative;
+      opacity: 0.86;
+      transition: opacity 0.2s ease;
+    }
+
+    .nav-links a:hover {
+      opacity: 1;
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 26px;
+      border-radius: 999px;
+      background-color: var(--c-ink);
+      color: var(--c-bg);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      border: 1.5px solid var(--c-ink);
+      cursor: pointer;
+      transition: transform 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .btn-pill:hover {
+      transform: translateY(-2px);
+      background-color: transparent;
+      color: var(--c-ink);
+    }
+
+    .btn-pill-outline {
+      background-color: transparent;
+      color: var(--c-ink);
+    }
+
+    .btn-pill-outline:hover {
+      background-color: var(--c-ink);
+      color: var(--c-bg);
+    }
+
+    /* ================= HERO SECTION (Chuẩn bố cục 2 màu trong video) ================= */
+    .hero {
+      padding: 28px 0 72px;
+      position: relative;
+    }
+
+    .hero-eyebrow-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      opacity: 0.72;
+      margin-bottom: 14px;
+    }
+
+    .hero-headline-wrap {
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(46px, 5.8vw, 88px);
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      color: var(--c-ink);
+    }
+
+    /* Lưới 3 cột Hero: Trái (Mô tả + CTA) — Giữa (Ảnh vòm gốm 2 màu) — Phải (3 Callouts) */
+    .hero-stage {
+      display: grid;
+      grid-template-columns: 1fr 400px 1fr;
+      align-items: center;
+      gap: 44px;
+      margin-top: 26px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .hero-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 22px;
+    }
+
+    .hero-lead-tag {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding-bottom: 8px;
+      border-bottom: 1.5px solid var(--c-ink);
+    }
+
+    .hero-desc {
+      font-size: 16px;
+      line-height: 1.68;
+      opacity: 0.88;
+      max-width: 340px;
+    }
+
+    /* Vòm ảnh trung tâm với hiệu ứng Duotone 2 màu (Hover hiện màu thật) */
+    .hero-arch-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      border-radius: 220px 220px 28px 28px;
+      overflow: hidden;
+      border: 2px solid var(--c-ink);
+      background-color: var(--c-ink);
+    }
+
+    .duotone-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--c-bg);
+    }
+
+    .duotone-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      filter: grayscale(100%) contrast(1.06) brightness(1.04);
+      transition: filter 0.5s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Lớp phủ duotone giữ đúng 2 màu chủ đạo */
+    .duotone-wrap::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-color: var(--c-ink);
+      mix-blend-mode: color;
+      opacity: 0.72;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+
+    .hero-arch-frame:hover .duotone-wrap img,
+    .space-card:hover .duotone-wrap img {
+      filter: grayscale(0%) contrast(1.02);
+      transform: scale(1.04);
+    }
+
+    .hero-arch-frame:hover .duotone-wrap::after,
+    .space-card:hover .duotone-wrap::after {
+      opacity: 0;
+    }
+
+    .hero-arch-badge {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 999px;
+      background-color: var(--c-bg);
+      color: var(--c-ink);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      border: 1.5px solid var(--c-ink);
+      z-index: 3;
+    }
+
+    /* Cột phải: 3 điểm nhấn kèm icon tối giản (giống video @hoanganh_thrive) */
+    .hero-right {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      padding-left: 12px;
+    }
+
+    .callout-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid color-mix(in srgb, var(--c-ink) 16%, transparent);
+    }
+
+    .callout-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .callout-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid var(--c-ink);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .callout-text h3 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .callout-text p {
+      font-size: 13.5px;
+      opacity: 0.78;
+      line-height: 1.5;
+    }
+
+    /* ================= INVERTED SECTION (Đảo đúng 2 màu, không thêm màu thứ 3) ================= */
+    .section-inverted {
+      background-color: var(--c-ink);
+      color: var(--c-bg);
+      transition: background-color 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  color 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .manifesto {
+      padding: 72px 0;
+    }
+
+    .manifesto-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 56px;
+      align-items: end;
+    }
+
+    .manifesto-quote {
+      font-family: var(--font-display);
+      font-size: clamp(46px, 5.4vw, 76px);
+      font-weight: 800;
+      line-height: 1.02;
+      text-transform: uppercase;
+      letter-spacing: 0.01em;
+    }
+
+    .manifesto-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      border-top: 1px solid color-mix(in srgb, var(--c-bg) 25%, transparent);
+      padding-top: 28px;
+    }
+
+    .stat-num {
+      font-family: var(--font-display);
+      font-size: 54px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .stat-label {
+      font-size: 13px;
+      opacity: 0.8;
+      line-height: 1.45;
+    }
+
+    /* ================= KHÔNG GIAN GỐM (Editorial 4-card Showcase) ================= */
+    .spaces-section {
+      padding: 96px 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 48px;
+    }
+
+    .section-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      opacity: 0.72;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(48px, 5.6vw, 82px);
+      font-weight: 900;
+      line-height: 0.96;
+      text-transform: uppercase;
+    }
+
+    .spaces-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 24px;
+    }
+
+    .space-card {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      cursor: pointer;
+    }
+
+    .space-img-box {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1.5px solid var(--c-ink);
+    }
+
+    .space-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid color-mix(in srgb, var(--c-ink) 18%, transparent);
+    }
+
+    .space-meta h3 {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .space-meta span {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      opacity: 0.7;
+    }
+
+    .space-card p {
+      font-size: 14px;
+      opacity: 0.8;
+      line-height: 1.55;
+    }
+
+    /* ================= MEMBERSHIP + FOOTER (Inverted 2-Color) ================= */
+    .membership-band {
+      padding: 88px 0;
+    }
+
+    .membership-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 48px;
+      padding: 52px 56px;
+      border-radius: 32px;
+      border: 1.5px solid color-mix(in srgb, var(--c-bg) 32%, transparent);
+    }
+
+    .membership-copy h2 {
+      font-family: var(--font-display);
+      font-size: clamp(44px, 4.6vw, 68px);
+      font-weight: 900;
+      line-height: 0.98;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .membership-copy p {
+      font-size: 16px;
+      opacity: 0.85;
+      max-width: 540px;
+    }
+
+    .btn-pill-inv {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 32px;
+      border-radius: 999px;
+      background-color: var(--c-bg);
+      color: var(--c-ink);
+      font-size: 15px;
+      font-weight: 700;
+      border: 1.5px solid var(--c-bg);
+      white-space: nowrap;
+      transition: transform 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .btn-pill-inv:hover {
+      transform: translateY(-2px);
+      background-color: transparent;
+      color: var(--c-bg);
+    }
+
+    .footer-bar {
+      padding: 28px 0 110px;
+      border-top: 1px solid color-mix(in srgb, var(--c-bg) 18%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      opacity: 0.78;
+    }
+
+    /* ================= FLOATING 2-COLOR PALETTE SWITCHER ================= */
+    .palette-dock {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(20, 16, 14, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+      color: #FFFFFF;
+    }
+
+    .dock-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.65);
+      padding: 0 8px 0 10px;
+    }
+
+    .palette-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.08);
+      color: #FFFFFF;
+      font-family: var(--font-body);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .palette-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .palette-btn.active {
+      background: #FFFFFF;
+      color: #181411;
+    }
+
+    .swatch-pair {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .swatch-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.2);
+    }
+
+    .swatch-dot + .swatch-dot {
+      margin-left: -4px;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 22px;
+      background: rgba(255, 255, 255, 0.2);
+      margin: 0 4px;
+    }
+
+    @media (max-width: 1100px) {
+      .hero-stage {
+        grid-template-columns: 1fr;
+        margin-top: 28px;
+        gap: 36px;
+      }
+      .hero-left, .hero-right {
+        padding: 0;
+        align-items: center;
+        text-align: center;
+      }
+      .hero-arch-frame {
+        max-width: 420px;
+        margin: 0 auto;
+      }
+      .callout-item {
+        text-align: left;
+        width: 100%;
+        max-width: 420px;
+      }
+      .manifesto-grid {
+        grid-template-columns: 1fr;
+      }
+      .spaces-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .membership-inner {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 36px 28px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .container {
+        padding: 0 20px;
+      }
+      .nav-links {
+        display: none;
+      }
+      .spaces-grid {
+        grid-template-columns: 1fr;
+      }
+      .manifesto-stats {
+        grid-template-columns: 1fr;
+      }
+      .palette-dock {
+        width: calc(100% - 24px);
+        overflow-x: auto;
+        justify-content: flex-start;
+      }
+      .dock-label {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body data-palette="ceramic" data-inverted="false">
+
+  <!-- TOP NAVIGATION -->
+  <header class="container">
+    <nav class="navbar">
+      <a href="#" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3h8l-1 4c3 2 5 5 5 9a8 8 0 0 1-16 0c0-4 2-7 5-9L8 3z"/>
+          </svg>
+        </span>
+        Tiệm Nhà Gốm
+      </a>
+
+      <div class="nav-links">
+        <a href="#khong-gian">Không gian</a>
+        <a href="#triet-ly">Triết lý men</a>
+        <a href="#hoi-vien">Hội viên</a>
+        <a href="../download.html">Ứng dụng</a>
+      </div>
+
+      <a href="../products/" class="btn-pill">
+        Ghé Tiệm
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M5 12h14M13 5l7 7-7 7"/>
+        </svg>
+      </a>
+    </nav>
+  </header>
+
+  <!-- HERO SECTION: 2-COLOR EDITORIAL -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-eyebrow-row">
+        <span>CERAMICS &amp; LIVING SPACE · SAIGON</span>
+        <span id="hexReadout">#FAF4EB · #633F28</span>
+      </div>
+
+      <div class="hero-headline-wrap">
+        <h1 class="hero-title">GỐM THỦ CÔNG<br />CHO TỔ ẤM TINH TẾ</h1>
+      </div>
+
+      <div class="hero-stage">
+        <!-- CỘT TRÁI -->
+        <div class="hero-left">
+          <span class="hero-lead-tag">Bộ sưu tập 2026</span>
+          <p class="hero-desc">
+            Mỗi chiếc chén, bình hoa hay ấm trà đều mang một lớp men tự nhiên duy nhất — giữ trọn nét mộc mạc cho bàn ăn và góc nhỏ bình yên của riêng bạn.
+          </p>
+          <a href="#khong-gian" class="btn-pill">
+            Khám phá bộ sưu tập
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M5 12h14M13 5l7 7-7 7"/>
+            </svg>
+          </a>
+        </div>
+
+        <!-- GIỮA: ẢNH VÒM GỐM DUOTONE 2 MÀU -->
+        <div class="hero-arch-frame">
+          <div class="duotone-wrap">
+            <img src="../Asset/images/teatime.jpg" alt="Bộ ấm trà gốm thủ công Tiệm Nhà Gốm" />
+          </div>
+          <div class="hero-arch-badge">Di chuột để xem màu men thật</div>
+        </div>
+
+        <!-- CỘT PHẢI: 3 CALLOUTS TỐI GIẢN -->
+        <div class="hero-right">
+          <div class="callout-item">
+            <div class="callout-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 3l2.4 5.2L20 9l-4.2 3.8L17 18.5 12 15.6 7 18.5l1.2-5.7L4 9l5.6-.8L12 3z"/>
+              </svg>
+            </div>
+            <div class="callout-text">
+              <h3>Tuyển chọn thủ công</h3>
+              <p>Hơn 400 mẫu gốm sứ chọn lọc kỹ lưỡng từ đường nét đến sắc men.</p>
+            </div>
+          </div>
+
+          <div class="callout-item">
+            <div class="callout-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="M9 12l2 2 4-4"/>
+              </svg>
+            </div>
+            <div class="callout-text">
+              <h3>An toàn cho sức khỏe</h3>
+              <p>Nung nhiệt cao không chì, dùng tốt cho lò vi sóng &amp; máy rửa chén.</p>
+            </div>
+          </div>
+
+          <div class="callout-item">
+            <div class="callout-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3 2"/>
+              </svg>
+            </div>
+            <div class="callout-text">
+              <h3>Giao nhanh 4 giờ TP.HCM</h3>
+              <p>Đóng gói chống sốc chuẩn xưởng, bảo hành bể vỡ 1 đổi 1.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: MANIFESTO ĐẢO NGƯỢC 2 MÀU -->
+  <section id="triet-ly" class="section-inverted manifesto">
+    <div class="container">
+      <div class="manifesto-grid">
+        <div class="manifesto-quote">
+          “Chỉ cần 2 sắc độ mộc mạc — đủ để không gian sống trở nên thanh lịch.”
+        </div>
+        <div class="manifesto-stats">
+          <div>
+            <div class="stat-num">430+</div>
+            <div class="stat-label">Mẫu gốm sứ &amp; vật phẩm decor tuyển chọn</div>
+          </div>
+          <div>
+            <div class="stat-num">06</div>
+            <div class="stat-label">Không gian bài trí từ bàn ăn đến góc trà</div>
+          </div>
+          <div>
+            <div class="stat-num">4H</div>
+            <div class="stat-label">Giao hàng hỏa tốc nội thành TP.HCM</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: KHÔNG GIAN GỐM -->
+  <section id="khong-gian" class="spaces-section">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">01 · Không gian tuyển chọn</div>
+          <h2 class="section-title">SÁU KHÔNG GIAN<br />MỘT CHẠM SỞ HỮU</h2>
+        </div>
+        <a href="../products/" class="btn-pill btn-pill-outline">
+          Xem tất cả sản phẩm
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M5 12h14M13 5l7 7-7 7"/>
+          </svg>
+        </a>
+      </div>
+
+      <div class="spaces-grid">
+        <article class="space-card">
+          <div class="space-img-box">
+            <div class="duotone-wrap">
+              <img src="../Asset/images/dining.jpg" alt="Dining Decor - Bàn ăn" />
+            </div>
+          </div>
+          <div class="space-meta">
+            <h3>Dining Decor</h3>
+            <span>01</span>
+          </div>
+          <p>Chén đĩa, bát súp &amp; khay bày món nâng tầm từng bữa cơm gia đình.</p>
+        </article>
+
+        <article class="space-card">
+          <div class="space-img-box">
+            <div class="duotone-wrap">
+              <img src="../Asset/images/teatime.jpg" alt="Teatime & Drinks" />
+            </div>
+          </div>
+          <div class="space-meta">
+            <h3>Teatime &amp; Drinks</h3>
+            <span>02</span>
+          </div>
+          <p>Ấm trà, ly cốc thủ công cho những buổi sáng cà phê và trà chiều an yên.</p>
+        </article>
+
+        <article class="space-card">
+          <div class="space-img-box">
+            <div class="duotone-wrap">
+              <img src="../Asset/images/homedecor.jpg" alt="Home Decor" />
+            </div>
+          </div>
+          <div class="space-meta">
+            <h3>Home Decor</h3>
+            <span>03</span>
+          </div>
+          <p>Bình hoa nghệ thuật, tượng trang trí tạo điểm nhấn tinh tế cho phòng khách.</p>
+        </article>
+
+        <article class="space-card">
+          <div class="space-img-box">
+            <div class="duotone-wrap">
+              <img src="../Asset/images/TNGHANDMADE.jpg" alt="Quà tặng & Combo" />
+            </div>
+          </div>
+          <div class="space-meta">
+            <h3>Value Packs</h3>
+            <span>04</span>
+          </div>
+          <p>Hộp quà tặng tân gia, lễ hội phối sẵn chuẩn thẩm mỹ Tiệm Nhà Gốm.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: GỐM-MEMBERSHIP + FOOTER (ĐẢO 2 MÀU) -->
+  <section id="hoi-vien" class="section-inverted membership-band">
+    <div class="container">
+      <div class="membership-inner">
+        <div class="membership-copy">
+          <div class="section-kicker" style="opacity: 0.78;">02 · Gốm-Membership</div>
+          <h2>ƯU ĐÃI RIÊNG HỘI VIÊN<br />TỪ 0.5% ĐẾN 5% MỌI ĐƠN</h2>
+          <p>
+            Tích Điểm Gốm mỗi lần mua sắm, điểm danh nhận quà mỗi ngày và quét thẻ QR tiện lợi trực tiếp trên ứng dụng Tiệm Nhà Gốm.
+          </p>
+        </div>
+        <a href="../download.html" class="btn-pill-inv">
+          Tải ứng dụng ngay
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M5 12h14M13 5l7 7-7 7"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="section-inverted">
+    <div class="container">
+      <div class="footer-bar">
+        <span>© 2026 TIỆM NHÀ GỐM — DEMO 2-COLOR EDITORIAL</span>
+        <span>tiemnhagom.vn · Hotline 0777 709 662</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- THANH CHUYỂN NHANH 3 CẶP 2 MÀU + ĐẢO MÀU -->
+  <div class="palette-dock" role="toolbar" aria-label="Chọn cặp 2 màu">
+    <span class="dock-label">2 Màu</span>
+
+    <button class="palette-btn active" data-set-palette="ceramic" data-hex="#FAF4EB · #633F28">
+      <span class="swatch-pair">
+        <span class="swatch-dot" style="background:#FAF4EB"></span>
+        <span class="swatch-dot" style="background:#633F28"></span>
+      </span>
+      Men Gốm
+    </button>
+
+    <button class="palette-btn" data-set-palette="burgundy" data-hex="#790B13 · #FFF0DC">
+      <span class="swatch-pair">
+        <span class="swatch-dot" style="background:#790B13"></span>
+        <span class="swatch-dot" style="background:#FFF0DC"></span>
+      </span>
+      Rượu Vang
+    </button>
+
+    <button class="palette-btn" data-set-palette="sage" data-hex="#E5E8CE · #4E6B4B">
+      <span class="swatch-pair">
+        <span class="swatch-dot" style="background:#E5E8CE"></span>
+        <span class="swatch-dot" style="background:#4E6B4B"></span>
+      </span>
+      Xanh Rêu
+    </button>
+
+    <div class="dock-divider"></div>
+
+    <button class="palette-btn" id="invertBtn" title="Đảo màu nền và chữ">
+      ⇄ Đảo màu
+    </button>
+  </div>
+
+  <script>
+    const body = document.body;
+    const readout = document.getElementById('hexReadout');
+    const buttons = document.querySelectorAll('[data-set-palette]');
+    const invertBtn = document.getElementById('invertBtn');
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        buttons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        body.setAttribute('data-palette', btn.dataset.setPalette);
+        body.setAttribute('data-inverted', 'false');
+        invertBtn.classList.remove('active');
+        readout.textContent = btn.dataset.hex;
+      });
+    });
+
+    invertBtn.addEventListener('click', () => {
+      const next = body.getAttribute('data-inverted') !== 'true';
+      body.setAttribute('data-inverted', String(next));
+      invertBtn.classList.toggle('active', next);
+    });
+  </script>
+</body>
+</html>

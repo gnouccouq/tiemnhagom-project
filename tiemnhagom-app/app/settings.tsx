@@ -25,6 +25,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
 import { Header } from '../src/components/Header';
 import { AnimatedBottomSheetModal } from '../src/components/AnimatedBottomSheetModal';
 import { auth } from '../src/config/firebase';
@@ -70,10 +72,12 @@ export default function SettingsScreen() {
     userProfile,
     signOut,
     linkGoogleAccount,
+    linkAppleAccount,
     saveCurrentToBiometrics,
     removeAccountFromBiometrics,
   } = useAuth();
   const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const [linkingApple, setLinkingApple] = useState(false);
 
   const {
     themeMode,
@@ -778,11 +782,56 @@ export default function SettingsScreen() {
                         </View>
                       ) : (
                         <TouchableOpacity
-                          style={styles.btnLinkAction}
+                          style={[styles.btnLinkAction, linkingApple && { opacity: 0.6 }]}
                           activeOpacity={0.8}
-                          onPress={() => dialog.alert(t('linkAppleTitle'), t('linkAppleIosOnly'))}
+                          disabled={linkingApple}
+                          onPress={async () => {
+                            if (Platform.OS !== 'ios') {
+                              dialog.alert(t('linkAppleTitle'), t('linkAppleIosOnly'));
+                              return;
+                            }
+                            setLinkingApple(true);
+                            try {
+                              const csrf = Math.random().toString(36).substring(2, 15);
+                              const nonce = Math.random().toString(36).substring(2, 10);
+                              const hashedNonce = await Crypto.digestStringAsync(
+                                Crypto.CryptoDigestAlgorithm.SHA256,
+                                nonce
+                              );
+
+                              const credential = await AppleAuthentication.signInAsync({
+                                requestedScopes: [
+                                  AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+                                  AppleAuthentication.AppleAuthenticationScope.EMAIL,
+                                ],
+                                state: csrf,
+                                nonce: hashedNonce,
+                              });
+
+                              if (credential.identityToken) {
+                                await linkAppleAccount(credential.identityToken, nonce);
+                                dialog.alert(t('success'), t('linkAppleSuccess'));
+                              } else {
+                                throw new Error(t('linkAppleErrorMsg'));
+                              }
+                            } catch (err: any) {
+                              if (err?.code === 'ERR_REQUEST_CANCELED') {
+                                return;
+                              }
+                              dialog.alert(
+                                t('linkGoogleErrorTitle'),
+                                err?.message || t('linkAppleErrorMsg')
+                              );
+                            } finally {
+                              setLinkingApple(false);
+                            }
+                          }}
                         >
-                          <Text style={styles.btnLinkActionText}>{t('linkActionBtn')}</Text>
+                          {linkingApple ? (
+                            <ActivityIndicator size="small" color="#9C7156" />
+                          ) : (
+                            <Text style={styles.btnLinkActionText}>{t('linkActionBtn')}</Text>
+                          )}
                         </TouchableOpacity>
                       )}
                     </View>

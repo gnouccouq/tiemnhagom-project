@@ -148,9 +148,9 @@
 }
 
 .tng-search-close-btn:hover {
-    background: #000000;
-    border-color: #000000;
-    color: #ffffff;
+    background: #633F28;
+    border-color: #633F28;
+    color: #FAF4EB;
 }
 
 .tng-search-close-btn kbd {
@@ -234,11 +234,11 @@
 }
 
 .tng-search-chip:hover {
-    background: #000000;
-    border-color: #000000;
-    color: #ffffff;
+    background: #633F28;
+    border-color: #633F28;
+    color: #FAF4EB;
     transform: translateY(-1px);
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 4px 10px rgba(99, 63, 40, 0.14);
 }
 
 .tng-search-chip svg {

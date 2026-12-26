@@ -152,6 +152,50 @@ const MEMBERSHIP_TIERS = [
   { id: 'vip', name: 'Gốm Độc Bản', badge: '👑', min: 25000000, color: '#EF4444' },
 ];
 
+// Đồng hồ đếm ngược Flash Sale tách riêng để không re-render toàn bộ HomeScreen mỗi giây
+const HomeFlashSaleCountdown = React.memo(function HomeFlashSaleCountdown({
+  targetTimeMs,
+  styles,
+}: {
+  targetTimeMs: number | null;
+  styles: any;
+}) {
+  const [time, setTime] = useState({ d: '00', h: '00', m: '00', s: '00' });
+
+  useEffect(() => {
+    if (!targetTimeMs) return;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const tick = () => {
+      const diff = Math.max(0, targetTimeMs - Date.now());
+      setTime({
+        d: pad(Math.floor(diff / (1000 * 60 * 60 * 24))),
+        h: pad(Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))),
+        m: pad(Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))),
+        s: pad(Math.floor((diff % (1000 * 60)) / 1000)),
+      });
+    };
+    tick();
+    const iv = setInterval(tick, 1000);
+    return () => clearInterval(iv);
+  }, [targetTimeMs]);
+
+  return (
+    <View style={styles.homeFsDarkTimerRow}>
+      {[
+        { v: time.d, u: 'NGÀY' },
+        { v: time.h, u: 'GIỜ' },
+        { v: time.m, u: 'PHÚT' },
+        { v: time.s, u: 'GIÂY' },
+      ].map((tile) => (
+        <View key={tile.u} style={styles.homeFsDarkTile}>
+          <Text style={styles.homeFsDarkNum}>{tile.v}</Text>
+          <Text style={styles.homeFsDarkUnit}>{tile.u}</Text>
+        </View>
+      ))}
+    </View>
+  );
+});
+
 export default function HomeScreen() {
   const Colors = useThemeColor();
   const isDark = Colors.cardBackground !== '#FFFFFF';
@@ -205,10 +249,9 @@ export default function HomeScreen() {
     };
   }, [effectiveUid, userProfile]);
 
-  // Nạp dữ liệu Flash Sale 12.12 & Đồng hồ đếm ngược trực tiếp cho khối Trang chủ
+  // Nạp dữ liệu Flash Sale 12.12 cho khối Trang chủ
   const [homeFlashSale, setHomeFlashSale] = useState<FlashSaleData | null>(null);
   const [homeFsSubCat, setHomeFsSubCat] = useState<string>('all');
-  const [homeFsTime, setHomeFsTime] = useState({ d: '00', h: '00', m: '00', s: '00' });
 
   useEffect(() => {
     let mounted = true;
@@ -222,23 +265,10 @@ export default function HomeScreen() {
     };
   }, []);
 
-  useEffect(() => {
+  const homeFsTargetMs = useMemo(() => {
     const st = homeFlashSale?.status;
     const target = st ? (st.isUpcoming ? st.startTime : st.endTime) : null;
-    if (!target) return;
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const tick = () => {
-      const diff = Math.max(0, target.getTime() - Date.now());
-      setHomeFsTime({
-        d: pad(Math.floor(diff / (1000 * 60 * 60 * 24))),
-        h: pad(Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))),
-        m: pad(Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))),
-        s: pad(Math.floor((diff % (1000 * 60)) / 1000)),
-      });
-    };
-    tick();
-    const iv = setInterval(tick, 1000);
-    return () => clearInterval(iv);
+    return target ? target.getTime() : null;
   }, [homeFlashSale]);
 
   // Xác định hạng hội viên theo chi tiêu tích lũy thực tế
@@ -660,19 +690,7 @@ export default function HomeScreen() {
 
                 {/* Hàng 4 ô đồng hồ đen than chì + Nút Xem tất cả ↗ */}
                 <View style={styles.homeFsMetaRow}>
-                  <View style={styles.homeFsDarkTimerRow}>
-                    {[
-                      { v: homeFsTime.d, u: 'NGÀY' },
-                      { v: homeFsTime.h, u: 'GIỜ' },
-                      { v: homeFsTime.m, u: 'PHÚT' },
-                      { v: homeFsTime.s, u: 'GIÂY' },
-                    ].map((tile) => (
-                      <View key={tile.u} style={styles.homeFsDarkTile}>
-                        <Text style={styles.homeFsDarkNum}>{tile.v}</Text>
-                        <Text style={styles.homeFsDarkUnit}>{tile.u}</Text>
-                      </View>
-                    ))}
-                  </View>
+                  <HomeFlashSaleCountdown targetTimeMs={homeFsTargetMs} styles={styles} />
 
                   <ScalePressable
                     style={styles.homeFsOutlineAllBtn}

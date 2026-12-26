@@ -42,6 +42,7 @@ import { useSettings } from '../../../src/context/SettingsContext';
 import { useDialog } from '../../../src/context/DialogContext';
 import { useRealtimeData } from '../../../src/context/RealtimeDataContext';
 import { usePageAnimation } from '../../../src/hooks/usePageAnimation';
+import { useLazyTabMount } from '../../../src/hooks/useLazyTabMount';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const CARD_WIDTH = (SCREEN_WIDTH - 32 - 12) / 2;
@@ -285,6 +286,15 @@ const bubbleStyles = StyleSheet.create({
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function ProductsScreen() {
+  const mounted = useLazyTabMount();
+  const Colors = useThemeColor();
+  if (!mounted) {
+    return <View style={{ flex: 1, backgroundColor: Colors.background }} />;
+  }
+  return <ProductsScreenContent />;
+}
+
+function ProductsScreenContent() {
   const insets = useSafeAreaInsets();
   const Colors = useThemeColor();
   const isDark = Colors.cardBackground !== '#FFFFFF';

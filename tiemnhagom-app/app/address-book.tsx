@@ -122,14 +122,35 @@ export default function AddressBookScreen() {
     }
   };
 
+  const modalSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (modalSwitchTimerRef.current) {
+        clearTimeout(modalSwitchTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleModalSwitch = (cb: () => void) => {
+    if (modalSwitchTimerRef.current) {
+      clearTimeout(modalSwitchTimerRef.current);
+    }
+    const delay = Platform.OS === 'ios' ? 520 : 260;
+    modalSwitchTimerRef.current = setTimeout(() => {
+      modalSwitchTimerRef.current = null;
+      cb();
+    }, delay);
+  };
+
   const openAreaPicker = () => {
-    // Trên iOS, không thể mở 2 Modal xếp chồng lên nhau. 
-    // Chúng ta dismiss bàn phím, tạm ẩn modal form và mở AddressPicker.
+    // Trên iOS, không thể mở 2 Modal xếp chồng lên nhau.
+    // Đóng bàn phím, đợi modal form đóng hẳn (animation + UIKit teardown) rồi mới mở AddressPicker.
     Keyboard.dismiss();
     setModalVisible(false);
-    setTimeout(() => {
+    scheduleModalSwitch(() => {
       setPickerVisible(true);
-    }, 250);
+    });
   };
 
   const handleSelectArea = (prov: any, ward: any) => {
@@ -139,17 +160,17 @@ export default function AddressBookScreen() {
     setFormWardName(ward?.name || '');
     setFormWardCode(ward?.ward_code);
     setPickerVisible(false);
-    setTimeout(() => {
+    scheduleModalSwitch(() => {
       setModalVisible(true);
-    }, 250);
+    });
   };
 
   const handleCloseAreaPicker = () => {
     Keyboard.dismiss();
     setPickerVisible(false);
-    setTimeout(() => {
+    scheduleModalSwitch(() => {
       setModalVisible(true);
-    }, 250);
+    });
   };
 
   const handleSaveAddress = async () => {

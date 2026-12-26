@@ -1,5 +1,5 @@
 import { 
-    auth, initHeader, loginWithGoogle, loginEmail, registerEmail, resetPassword, showToast, formatPhoneNumber, getOtpCooldown, saveOtpTimestamp, startOtpCountdown, setupOtpInputs, getOtpValue, sendEmailNotification
+    auth, initHeader, loginWithGoogle, loginWithApple, loginEmail, registerEmail, resetPassword, showToast, formatPhoneNumber, getOtpCooldown, saveOtpTimestamp, startOtpCountdown, setupOtpInputs, getOtpValue, sendEmailNotification
 } from "./utils.js";
 import { 
     RecaptchaVerifier, signInWithPhoneNumber 
@@ -179,10 +179,22 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // Xử lý Đăng nhập Google
-    document.getElementById('btn-google-login').onclick = async () => {
-        const success = await loginWithGoogle();
-        if (success) window.location.href = "../";
-    };
+    const btnGoogleLogin = document.getElementById('btn-google-login');
+    if (btnGoogleLogin) {
+        btnGoogleLogin.onclick = async () => {
+            const success = await loginWithGoogle();
+            if (success) window.location.href = "../";
+        };
+    }
+
+    // Xử lý Đăng nhập Apple
+    const btnAppleLogin = document.getElementById('btn-apple-login');
+    if (btnAppleLogin) {
+        btnAppleLogin.onclick = async () => {
+            const success = await loginWithApple();
+            if (success) window.location.href = "../";
+        };
+    }
 
     // Xử lý Đăng nhập Email
     loginForm.onsubmit = async (e) => {

@@ -30,13 +30,13 @@ const TRENDING_SEARCHES = [
     'Nến thơm & Tinh dầu'
 ];
 
-// Danh mục nhanh
+// Danh mục nhanh (Icon SVG nét mảnh chuẩn Editorial Ceramic)
 const QUICK_CATEGORIES = [
-    { name: 'Bàn ăn', icon: '🍜', filter: 'Bàn ăn' },
-    { name: 'Trà & Cà phê', icon: '🍵', filter: 'Trà & Cà phê' },
-    { name: 'Trang trí', icon: '🌸', filter: 'Trang trí' },
-    { name: 'Gốm Giáng sinh', icon: '🎄', link: 'noel/' },
-    { name: 'Flash Sale', icon: '⚡', link: 'flash-sale/' }
+    { name: 'Bàn ăn', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>', filter: 'Dining Decor' },
+    { name: 'Trà & Cà phê', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>', filter: 'Teatime & Drinks' },
+    { name: 'Trang trí', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M9 15H6.5a3.5 3.5 0 0 1 0-7H9"/><path d="M15 15h2.5a3.5 3.5 0 0 0 0-7H15"/><path d="M12 15a5 5 0 0 0 5-5c0-3-2.5-6-5-8-2.5 2-5 5-5 8a5 5 0 0 0 5 5Z"/></svg>', filter: 'Home Decor' },
+    { name: 'Gốm Giáng sinh', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-5 7h3l-4 6h4l-3 5h10l-3-5h4l-4-6h3Z"/></svg>', link: 'noel/' },
+    { name: 'Flash Sale', icon: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>', link: 'flash-sale/' }
 ];
 
 let cachedProducts = null;

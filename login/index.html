@@ -4,148 +4,992 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đăng nhập - Tiệm Nhà Gốm</title>
-    <meta name="description" content="Đăng nhập vào tài khoản của bạn tại Tiệm Nhà Gốm để quản lý đơn hàng, sản phẩm yêu thích và trải nghiệm mua sắm cá nhân hóa. Hãy đăng nhập ngay để khám phá những ưu đãi hấp dẫn và dịch vụ chăm sóc khách hàng tận tâm của chúng tôi.">
+    <meta name="description" content="Đăng nhập vào tài khoản của bạn tại Tiệm Nhà Gốm để quản lý đơn hàng, sản phẩm yêu thích và trải nghiệm mua sắm cá nhân hóa.">
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
     <link rel="canonical" href="https://tiemnhagom.vn/login/">
-    <link rel="stylesheet" href="../css/style.css?v=57">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css?v=58">
     <link rel="icon" type="image/png" href="../Asset/icons/favicon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <style>
+        /* ==========================================================================
+           TIỆM NHÀ GỐM — EDITORIAL LOGIN (SCALEUP ARCHITECTURE + CERAMIC GLAZE)
+           Canvas: Pure White (#FFFFFF) + Deep Fired Glaze (#1C120C) + Sand (#E8CCB2)
+           Typography: Anton + Inter Tight + Inter + JetBrains Mono
+           ========================================================================== */
+        :root {
+            --ed-white: #FFFFFF;
+            --ed-cream: #FAF4EB;
+            --ed-sand: #E8CCB2;
+            --ed-terracotta: #9C7156;
+            --ed-clay: #4A2D1B;
+            --ed-ink: #2B1A10;
+            --ed-glaze: #1C120C;
+            --ed-line: rgba(43, 26, 16, 0.11);
+            --ed-display: 'Anton', sans-serif;
+            --ed-tight: 'Inter Tight', 'Inter', sans-serif;
+            --ed-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --ed-mono: 'JetBrains Mono', ui-monospace, monospace;
+        }
+
+        body.login-editorial-page {
+            background-color: var(--ed-white) !important;
+            color: var(--ed-ink) !important;
+            font-family: var(--ed-sans) !important;
+            margin: 0;
+            overflow-x: clip;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ---------- Full-Bleed Editorial Grid ---------- */
+        .tng-login-wrap {
+            width: 100%;
+            max-width: 1480px;
+            margin: 0 auto;
+            padding: 12px clamp(18px, 3vw, 44px) 0;
+            box-sizing: border-box;
+        }
+
+        .tng-login-grid {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            border-top: 1px solid var(--ed-line);
+            border-bottom: 1px solid var(--ed-line);
+            align-items: stretch;
+        }
+
+        /* ---------- LEFT COLUMN: EDITORIAL STORY + VISUAL ---------- */
+        .tng-login-story {
+            padding: clamp(32px, 4vw, 56px) clamp(24px, 4vw, 64px) clamp(36px, 4vw, 56px) 0;
+            border-right: 1px solid var(--ed-line);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: clamp(28px, 3.2vw, 42px);
+            min-width: 0;
+        }
+
+        .tng-ed-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .tng-ed-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--ed-mono);
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--ed-terracotta);
+        }
+
+        .tng-ed-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--ed-clay);
+            box-shadow: 0 0 0 4px rgba(156, 113, 86, 0.18);
+        }
+
+        .tng-ed-loc {
+            font-family: var(--ed-mono);
+            font-size: 11px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: rgba(43, 26, 16, 0.48);
+        }
+
+        .tng-ed-headline-wrap {
+            position: relative;
+        }
+
+        .tng-ed-title {
+            font-family: var(--ed-display);
+            font-weight: 400;
+            font-size: clamp(46px, 5.8vw, 88px);
+            line-height: 1.08;
+            letter-spacing: 0.005em;
+            text-transform: uppercase;
+            color: var(--ed-ink);
+            margin: 0 0 20px;
+            padding: 2px 0 8px;
+        }
+
+        .tng-ed-title .accent {
+            color: var(--ed-terracotta);
+        }
+
+        .tng-ed-stickers {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .tng-ed-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 13px;
+            border-radius: 999px;
+            font-family: var(--ed-mono);
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            border: 1px solid rgba(43, 26, 16, 0.14);
+            background: var(--ed-cream);
+            color: var(--ed-ink);
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease;
+        }
+
+        .tng-ed-chip--dark {
+            background: var(--ed-glaze);
+            border-color: var(--ed-glaze);
+            color: var(--ed-sand);
+        }
+
+        .tng-ed-chip:hover {
+            transform: translateY(-2px) rotate(-1deg);
+        }
+
+        .tng-ed-lead {
+            font-family: var(--ed-tight);
+            font-size: clamp(15.5px, 1.25vw, 18.5px);
+            font-weight: 400;
+            line-height: 1.65;
+            color: rgba(43, 26, 16, 0.72);
+            max-width: 52ch;
+            margin: 0;
+        }
+
+        /* Editorial Visual Frame (Scaleup #projects Card Style) */
+        .tng-ed-visual {
+            position: relative;
+            border-radius: 26px;
+            overflow: hidden;
+            aspect-ratio: 16 / 9;
+            background: var(--ed-glaze);
+            border: 1px solid var(--ed-line);
+        }
+
+        .tng-ed-visual img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .tng-ed-visual:hover img {
+            transform: scale(1.04);
+        }
+
+        .tng-ed-visual::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(28, 18, 12, 0.04) 40%, rgba(28, 18, 12, 0.68) 100%);
+            pointer-events: none;
+        }
+
+        .tng-ed-visual-cap {
+            position: absolute;
+            left: 20px;
+            right: 20px;
+            bottom: 18px;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            color: var(--ed-cream);
+        }
+
+        .tng-ed-visual-cap span {
+            font-family: var(--ed-mono);
+            font-size: 11px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--ed-sand);
+        }
+
+        .tng-ed-visual-cap strong {
+            font-family: var(--ed-tight);
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--ed-cream);
+        }
+
+        /* Hairline Stat Strip */
+        .tng-ed-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            border-top: 1px solid var(--ed-line);
+            padding-top: 22px;
+            gap: 18px;
+        }
+
+        .tng-ed-stat-num {
+            font-family: var(--ed-display);
+            font-size: clamp(28px, 2.6vw, 40px);
+            font-weight: 400;
+            line-height: 1.05;
+            color: var(--ed-ink);
+            margin-bottom: 4px;
+        }
+
+        .tng-ed-stat-lbl {
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: rgba(43, 26, 16, 0.62);
+        }
+
+        /* ---------- RIGHT COLUMN: OPEN EDITORIAL AUTH FORM ---------- */
+        .tng-login-form-col {
+            padding: clamp(32px, 4vw, 56px) 0 clamp(36px, 4vw, 56px) clamp(24px, 4vw, 60px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+        }
+
+        body.login-editorial-page .login-form-box {
+            width: 100%;
+            max-width: 440px;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        body.login-editorial-page .login-form-box .auth-header {
+            text-align: left !important;
+            margin-bottom: 26px;
+        }
+
+        .login-form-eyebrow {
+            display: inline-block;
+            font-family: var(--ed-mono);
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--ed-terracotta);
+            margin-bottom: 10px;
+        }
+
+        body.login-editorial-page .login-form-title {
+            font-family: var(--ed-display) !important;
+            font-size: clamp(34px, 3.2vw, 46px) !important;
+            font-weight: 400 !important;
+            text-transform: uppercase !important;
+            line-height: 1.12 !important;
+            letter-spacing: 0.01em !important;
+            color: var(--ed-ink) !important;
+            margin: 0 0 10px !important;
+            padding: 2px 0 4px !important;
+            text-align: left !important;
+        }
+
+        body.login-editorial-page .login-form-title::after {
+            display: none !important;
+        }
+
+        .login-form-sub {
+            font-size: 14.5px;
+            line-height: 1.6;
+            color: rgba(43, 26, 16, 0.65);
+            margin: 0;
+        }
+
+        /* Segmented Pill Tabs */
+        body.login-editorial-page .login-form-box .auth-tabs {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 5px !important;
+            padding: 5px !important;
+            border-radius: 999px !important;
+            background: var(--ed-cream) !important;
+            border: 1px solid rgba(43, 26, 16, 0.12) !important;
+            margin-bottom: 24px !important;
+        }
+
+        body.login-editorial-page .login-form-box .auth-tab {
+            border: none !important;
+            border-radius: 999px !important;
+            padding: 11px 16px !important;
+            background: transparent !important;
+            color: rgba(43, 26, 16, 0.72) !important;
+            font-family: var(--ed-sans) !important;
+            font-size: 13.5px !important;
+            font-weight: 600 !important;
+            cursor: pointer !important;
+            transition: background-color 0.22s ease, color 0.22s ease, box-shadow 0.22s ease !important;
+        }
+
+        body.login-editorial-page .login-form-box .auth-tab.active {
+            background: var(--ed-glaze) !important;
+            color: var(--ed-cream) !important;
+            box-shadow: 0 8px 18px -8px rgba(28, 18, 12, 0.42) !important;
+        }
+
+        /* Form Fields */
+        body.login-editorial-page .login-form-box .form-group {
+            margin-bottom: 18px;
+        }
+
+        body.login-editorial-page .login-form-box .form-group label {
+            display: block;
+            font-family: var(--ed-mono);
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: rgba(43, 26, 16, 0.72);
+            margin-bottom: 8px;
+        }
+
+        body.login-editorial-page .login-form-box input[type="email"],
+        body.login-editorial-page .login-form-box input[type="password"],
+        body.login-editorial-page .login-form-box input[type="tel"],
+        body.login-editorial-page .login-form-box input[type="text"]:not(.otp-digit) {
+            width: 100%;
+            height: 52px;
+            border-radius: 999px !important;
+            background: var(--ed-white) !important;
+            border: 1px solid rgba(43, 26, 16, 0.2) !important;
+            color: var(--ed-ink) !important;
+            font-family: var(--ed-sans) !important;
+            font-size: 14.5px !important;
+            padding: 0 22px;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+        }
+
+        body.login-editorial-page .login-form-box input::placeholder {
+            color: rgba(43, 26, 16, 0.38);
+        }
+
+        body.login-editorial-page .login-form-box .auth-input-wrap input {
+            padding-left: 46px !important;
+        }
+
+        body.login-editorial-page .login-form-box .auth-input-wrap.has-pw-toggle input {
+            padding-right: 48px !important;
+        }
+
+        body.login-editorial-page .login-form-box .auth-input-icon,
+        body.login-editorial-page .login-form-box .auth-pw-toggle-btn {
+            color: rgba(43, 26, 16, 0.52) !important;
+        }
+
+        body.login-editorial-page .login-form-box input:focus {
+            border-color: var(--ed-clay) !important;
+            box-shadow: 0 0 0 4px rgba(74, 45, 27, 0.08) !important;
+        }
+
+        /* OTP 6-digit boxes */
+        body.login-editorial-page .login-form-box .otp-input-container {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 8px;
+        }
+
+        body.login-editorial-page .login-form-box .otp-digit {
+            width: 100% !important;
+            height: 54px !important;
+            border-radius: 14px !important;
+            border: 1px solid rgba(43, 26, 16, 0.22) !important;
+            background: var(--ed-white) !important;
+            color: var(--ed-ink) !important;
+            font-family: var(--ed-mono) !important;
+            font-size: 20px !important;
+            font-weight: 600 !important;
+            text-align: center;
+        }
+
+        /* Primary Submit Button (Scaleup Magnetic Spring) */
+        body.login-editorial-page .login-form-box .btn-dark {
+            height: 52px !important;
+            border-radius: 999px !important;
+            background: var(--ed-glaze) !important;
+            color: var(--ed-cream) !important;
+            border: 1px solid var(--ed-glaze) !important;
+            font-family: var(--ed-sans) !important;
+            font-size: 14.5px !important;
+            font-weight: 600 !important;
+            letter-spacing: 0.01em;
+            cursor: pointer;
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.22s ease, box-shadow 0.22s ease !important;
+        }
+
+        body.login-editorial-page .login-form-box .btn-dark:hover:not(:disabled),
+        body.login-editorial-page .login-form-box .btn-dark:focus:not(:disabled),
+        body.login-editorial-page .login-form-box .btn-dark:active:not(:disabled) {
+            background: var(--ed-clay) !important;
+            border-color: var(--ed-clay) !important;
+            color: var(--ed-cream) !important;
+            transform: translateY(-2px);
+            box-shadow: 0 16px 32px -12px rgba(28, 18, 12, 0.45) !important;
+        }
+
+        body.login-editorial-page .login-form-box .btn-dark:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        body.login-editorial-page .login-form-box .btn-dark:disabled {
+            opacity: 0.42 !important;
+            cursor: not-allowed !important;
+            transform: none !important;
+        }
+
+        body.login-editorial-page #btn-forgot-pw {
+            color: rgba(43, 26, 16, 0.72) !important;
+            font-weight: 500;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            transition: color 0.2s ease;
+        }
+
+        body.login-editorial-page #btn-forgot-pw:hover {
+            color: var(--ed-ink) !important;
+        }
+
+        body.login-editorial-page #toggle-register,
+        body.login-editorial-page #toggle-login {
+            border: none !important;
+            background: transparent !important;
+            color: var(--ed-clay) !important;
+            font-size: 13.5px !important;
+            font-weight: 600 !important;
+            padding: 8px 0 !important;
+        }
+
+        body.login-editorial-page #toggle-register:hover,
+        body.login-editorial-page #toggle-login:hover {
+            background: transparent !important;
+            color: var(--ed-ink) !important;
+            text-decoration: underline;
+            transform: none !important;
+        }
+
+        /* Mono Divider */
+        body.login-editorial-page .login-form-box .auth-divider {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 14px !important;
+            margin: 24px 0 20px !important;
+            color: rgba(43, 26, 16, 0.45) !important;
+            font-family: var(--ed-mono) !important;
+            font-size: 11px !important;
+            font-weight: 500 !important;
+            letter-spacing: 0.2em !important;
+            position: relative !important;
+        }
+
+        body.login-editorial-page .login-form-box .auth-divider span {
+            background: transparent !important;
+            padding: 0 4px !important;
+            position: static !important;
+        }
+
+        body.login-editorial-page .login-form-box .auth-divider::before,
+        body.login-editorial-page .login-form-box .auth-divider::after {
+            content: '' !important;
+            position: static !important;
+            flex: 1 !important;
+            height: 1px !important;
+            background: var(--ed-line) !important;
+        }
+
+        /* Social OAuth Circular Icon Row (Google + Apple — giống App) */
+        .auth-social-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+        }
+
+        body.login-editorial-page .login-form-box .auth-social-circle {
+            width: 56px !important;
+            height: 56px !important;
+            padding: 0 !important;
+            border-radius: 50% !important;
+            background: var(--ed-white) !important;
+            border: 1px solid rgba(43, 26, 16, 0.18) !important;
+            color: var(--ed-glaze) !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            cursor: pointer;
+            box-shadow: 0 8px 20px -12px rgba(28, 18, 12, 0.2);
+            transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease !important;
+        }
+
+        body.login-editorial-page .login-form-box .auth-social-circle:hover {
+            background: var(--ed-cream) !important;
+            border-color: var(--ed-clay) !important;
+            box-shadow: 0 14px 28px -12px rgba(28, 18, 12, 0.32);
+        }
+
+        body.login-editorial-page .login-form-box .auth-social-circle img {
+            width: 22px;
+            height: 22px;
+            object-fit: contain;
+            display: block;
+        }
+
+        body.login-editorial-page .login-form-box .auth-social-circle svg {
+            width: 22px;
+            height: 22px;
+            display: block;
+        }
+
+        .auth-legal-note {
+            margin: 20px 0 0;
+            font-size: 12.5px;
+            line-height: 1.6;
+            color: rgba(43, 26, 16, 0.58);
+            text-align: center;
+        }
+
+        .auth-legal-note a {
+            color: var(--ed-ink);
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
+        .auth-rules-list {
+            margin: 10px 0 0 !important;
+            padding: 12px 14px !important;
+            list-style: none !important;
+            font-size: 12.5px !important;
+            color: rgba(43, 26, 16, 0.76) !important;
+            background: var(--ed-cream) !important;
+            border: 1px solid var(--ed-line) !important;
+            border-radius: 16px !important;
+        }
+
+        /* Khóa kích thước checkbox đồng ý điều khoản */
+        body.login-editorial-page label[for="reg-agree-terms"] {
+            display: flex !important;
+            align-items: flex-start !important;
+            gap: 10px !important;
+            width: 100% !important;
+            cursor: pointer !important;
+            font-family: var(--ed-sans) !important;
+            font-size: 12.5px !important;
+            letter-spacing: 0 !important;
+            text-transform: none !important;
+            line-height: 1.55 !important;
+            font-weight: 400 !important;
+            color: rgba(43, 26, 16, 0.78) !important;
+            margin: 0 !important;
+        }
+
+        body.login-editorial-page label[for="reg-agree-terms"] > span {
+            flex: 1 !important;
+            min-width: 0 !important;
+        }
+
+        body.login-editorial-page #reg-agree-terms {
+            width: 18px !important;
+            height: 18px !important;
+            min-width: 18px !important;
+            max-width: 18px !important;
+            flex: 0 0 18px !important;
+            padding: 0 !important;
+            margin: 2px 0 0 0 !important;
+            border-radius: 5px !important;
+            accent-color: var(--ed-clay) !important;
+            cursor: pointer !important;
+        }
+
+        /* ---------- EDITORIAL MARQUEE STRIP (SCALEUP STYLE) ---------- */
+        .tng-login-marquee {
+            width: 100%;
+            overflow: hidden;
+            border-bottom: 1px solid var(--ed-line);
+            padding: 18px 0;
+            background: var(--ed-white);
+            user-select: none;
+        }
+
+        .tng-login-marquee__track {
+            display: flex;
+            width: max-content;
+            gap: 36px;
+            animation: tngLoginMarquee 28s linear infinite;
+        }
+
+        .tng-login-marquee:hover .tng-login-marquee__track {
+            animation-play-state: paused;
+        }
+
+        .tng-login-marquee__item {
+            display: inline-flex;
+            align-items: center;
+            gap: 36px;
+            font-family: var(--ed-mono);
+            font-size: 11.5px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: rgba(43, 26, 16, 0.62);
+            white-space: nowrap;
+        }
+
+        .tng-login-marquee__item::after {
+            content: "◆";
+            font-size: 8px;
+            color: var(--ed-terracotta);
+        }
+
+        @keyframes tngLoginMarquee {
+            from { transform: translateX(0); }
+            to { transform: translateX(-50%); }
+        }
+
+        /* ---------- 3-COLUMN EDITORIAL PERKS (SCALEUP CAPABILITIES STYLE) ---------- */
+        .tng-login-perks {
+            width: 100%;
+            max-width: 1480px;
+            margin: 0 auto;
+            padding: 0 clamp(18px, 3vw, 44px) clamp(20px, 3vw, 40px);
+            box-sizing: border-box;
+        }
+
+        .tng-login-perks__grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .tng-login-perk {
+            padding: clamp(28px, 3.2vw, 44px) clamp(20px, 2.6vw, 36px);
+            border-right: 1px solid var(--ed-line);
+            transition: background-color 0.25s ease;
+        }
+
+        .tng-login-perk:first-child {
+            padding-left: 0;
+        }
+
+        .tng-login-perk:last-child {
+            border-right: none;
+            padding-right: 0;
+        }
+
+        .tng-login-perk__num {
+            font-family: var(--ed-mono);
+            font-size: 11px;
+            letter-spacing: 0.2em;
+            color: var(--ed-terracotta);
+            margin-bottom: 14px;
+            display: block;
+        }
+
+        .tng-login-perk__title {
+            font-family: var(--ed-display);
+            font-weight: 400;
+            font-size: clamp(22px, 2vw, 28px);
+            line-height: 1.15;
+            text-transform: uppercase;
+            color: var(--ed-ink);
+            margin: 0 0 10px;
+            padding-bottom: 2px;
+        }
+
+        .tng-login-perk__desc {
+            font-size: 14px;
+            line-height: 1.65;
+            color: rgba(43, 26, 16, 0.66);
+            margin: 0;
+        }
+
+        /* ---------- RESPONSIVE ---------- */
+        @media (max-width: 1024px) {
+            .tng-login-grid {
+                grid-template-columns: 1fr;
+            }
+            .tng-login-story {
+                order: 2;
+                border-right: none;
+                border-top: 1px solid var(--ed-line);
+                padding: 36px 0 40px;
+            }
+            .tng-login-form-col {
+                order: 1;
+                padding: 32px 0 40px;
+            }
+            body.login-editorial-page .login-form-box {
+                max-width: 480px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .tng-login-perks__grid {
+                grid-template-columns: 1fr;
+            }
+            .tng-login-perk {
+                border-right: none;
+                border-bottom: 1px solid var(--ed-line);
+                padding: 26px 0;
+            }
+            .tng-login-perk:last-child {
+                border-bottom: none;
+            }
+            .tng-ed-stats {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 12px;
+            }
+        }
+    </style>
 </head>
-<body>
+<body class="login-editorial-page">
     <div id="header-placeholder"></div>
     <div id="toast-container" class="toast-container"></div>
 
-    <main class="auth-container">
-        <div class="auth-card">
-            <div class="auth-header">
-                <h2 style="margin-bottom: 0.5rem;">Chào mừng bạn</h2>
-                <p style="color: #666; font-size: 0.9rem; margin-bottom: 2rem;">Đăng nhập để quản lý đơn hàng và yêu thích</p>
-            </div>
-
-            <div class="auth-tabs">
-                <button class="auth-tab active" data-target="phone-section">Số điện thoại</button>
-                <button class="auth-tab" data-target="email-section">Email</button>
-            </div>
-
-            <!-- Email Login & Register -->
-            <div id="email-section" class="auth-form">
-                <form id="login-form" novalidate>
-                    <div class="form-group">
-                        <label for="login-email">Email</label>
-                        <div class="auth-input-wrap">
-                            <i class="ti ti-mail auth-input-icon"></i>
-                            <input type="email" id="login-email" required placeholder="example@gmail.com" autocomplete="email">
-                        </div>
-                        <p id="login-email-hint" class="auth-field-hint" style="display: none;"></p>
+    <main>
+        <section class="tng-login-wrap" aria-label="Đăng nhập Tiệm Nhà Gốm">
+            <div class="tng-login-grid">
+                <!-- CỘT TRÁI: EDITORIAL STORY & SHOWCASE -->
+                <div class="tng-login-story">
+                    <div class="tng-ed-meta">
+                        <span class="tng-ed-tag">
+                            <span class="tng-ed-dot" aria-hidden="true"></span>
+                            01 · Gốm-Membership
+                        </span>
                     </div>
-                    <div class="form-group">
-                        <label for="login-password">Mật khẩu</label>
-                        <div class="auth-input-wrap has-pw-toggle">
-                            <i class="ti ti-lock auth-input-icon"></i>
-                            <input type="password" id="login-password" required placeholder="Nhập mật khẩu của bạn" autocomplete="current-password">
-                            <button type="button" class="auth-pw-toggle-btn" data-target="login-password" aria-label="Hiện/ẩn mật khẩu">
-                                <i class="ti ti-eye"></i>
+
+                    <div class="tng-ed-headline-wrap">
+                        <div class="tng-ed-stickers">
+                            <span class="tng-ed-chip tng-ed-chip--dark">Ưu đãi hội viên 5%</span>
+                            <span class="tng-ed-chip">Tích Điểm Gốm</span>
+                            <span class="tng-ed-chip">Đồng bộ Web &amp; App</span>
+                        </div>
+                        <h1 class="tng-ed-title">Chạm nét mộc<br><span class="accent">giữ hồn đất Việt</span></h1>
+                        <p class="tng-ed-lead">
+                            Đăng nhập để theo dõi hành trình đơn hàng, tích Điểm Gốm đổi quà và tận hưởng đặc quyền hội viên lên đến 5% trên cả Website &amp; Ứng dụng.
+                        </p>
+                    </div>
+
+                    <div class="tng-ed-visual">
+                        <img src="../Asset/images/TNGHANDMADE.jpg" alt="Không gian gốm thủ công Tiệm Nhà Gốm">
+                        <div class="tng-ed-visual-cap">
+                            <strong>Tiệm Nhà Gốm Studio</strong>
+                            <span>430+ Tác phẩm tuyển chọn</span>
+                        </div>
+                    </div>
+
+                    <div class="tng-ed-stats">
+                        <div>
+                            <div class="tng-ed-stat-num">430+</div>
+                            <div class="tng-ed-stat-lbl">Tác phẩm gốm thủ công tuyển chọn</div>
+                        </div>
+                        <div>
+                            <div class="tng-ed-stat-num">5%</div>
+                            <div class="tng-ed-stat-lbl">Chiết khấu riêng hạng Gốm Độc Bản</div>
+                        </div>
+                        <div>
+                            <div class="tng-ed-stat-num">4H</div>
+                            <div class="tng-ed-stat-lbl">Giao nhanh chống sốc tại TP.HCM</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CỘT PHẢI: KHUNG ĐĂNG NHẬP EDITORIAL -->
+                <div class="tng-login-form-col">
+                    <div class="login-form-box auth-card">
+                        <div class="auth-header">
+                            <span class="login-form-eyebrow">02 · Tài khoản thành viên</span>
+                            <h2 class="login-form-title">Đăng nhập</h2>
+                            <p class="login-form-sub">Chọn đăng nhập nhanh bằng Số điện thoại hoặc Email của bạn.</p>
+                        </div>
+
+                        <div class="auth-tabs">
+                            <button class="auth-tab active" data-target="phone-section">Số điện thoại</button>
+                            <button class="auth-tab" data-target="email-section">Email</button>
+                        </div>
+
+                        <!-- Email Login & Register -->
+                        <div id="email-section" class="auth-form">
+                            <form id="login-form" novalidate>
+                                <div class="form-group">
+                                    <label for="login-email">Email</label>
+                                    <div class="auth-input-wrap">
+                                        <i class="ti ti-mail auth-input-icon"></i>
+                                        <input type="email" id="login-email" required placeholder="example@gmail.com" autocomplete="email">
+                                    </div>
+                                    <p id="login-email-hint" class="auth-field-hint" style="display: none;"></p>
+                                </div>
+                                <div class="form-group">
+                                    <label for="login-password">Mật khẩu</label>
+                                    <div class="auth-input-wrap has-pw-toggle">
+                                        <i class="ti ti-lock auth-input-icon"></i>
+                                        <input type="password" id="login-password" required placeholder="Nhập mật khẩu của bạn" autocomplete="current-password">
+                                        <button type="button" class="auth-pw-toggle-btn" data-target="login-password" aria-label="Hiện/ẩn mật khẩu">
+                                            <i class="ti ti-eye"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <button type="submit" id="btn-submit-login" class="btn-dark" style="width: 100%;">Đăng nhập</button>
+                                <div style="margin-top: 1rem; text-align: center; font-size: 0.85rem;">
+                                    <a href="javascript:void(0)" id="btn-forgot-pw">Quên mật khẩu?</a>
+                                </div>
+                                <button type="button" id="toggle-register" class="btn-minimal" style="width: 100%; margin-top: 0.65rem;">Chưa có tài khoản? Đăng ký ngay</button>
+                            </form>
+
+                            <form id="register-form" style="display: none;" novalidate>
+                                <div class="form-group">
+                                    <label for="reg-email">Email đăng ký <span style="font-weight: 400; opacity: 0.7; text-transform: none; letter-spacing: 0;">(bắt buộc có @)</span></label>
+                                    <div class="auth-input-wrap">
+                                        <i class="ti ti-mail auth-input-icon"></i>
+                                        <input type="email" id="reg-email" required placeholder="example@gmail.com" autocomplete="email">
+                                    </div>
+                                    <p id="reg-email-hint" class="auth-field-hint" style="display: none;"></p>
+                                </div>
+                                <div class="form-group">
+                                    <label for="reg-password">Mật khẩu</label>
+                                    <div class="auth-input-wrap has-pw-toggle">
+                                        <i class="ti ti-key auth-input-icon"></i>
+                                        <input type="password" id="reg-password" required minlength="6" placeholder="Nhập mật khẩu mới" autocomplete="new-password">
+                                        <button type="button" class="auth-pw-toggle-btn" data-target="reg-password" aria-label="Hiện/ẩn mật khẩu">
+                                            <i class="ti ti-eye"></i>
+                                        </button>
+                                    </div>
+                                    <ul class="auth-rules-list" id="reg-password-rules-list">
+                                        <li id="reg-rule-email"><i class="ti ti-circle"></i> Email hợp lệ (bắt buộc có ký tự @)</li>
+                                        <li id="reg-rule-length"><i class="ti ti-circle"></i> Tối thiểu 6 ký tự</li>
+                                        <li id="reg-rule-upper"><i class="ti ti-circle"></i> Có ít nhất 1 chữ cái in hoa (A-Z)</li>
+                                        <li id="reg-rule-number"><i class="ti ti-circle"></i> Có ít nhất 1 chữ số (0-9)</li>
+                                        <li id="reg-rule-special"><i class="ti ti-circle"></i> Có ít nhất 1 ký tự đặc biệt (!@#$%^&amp;*...)</li>
+                                    </ul>
+                                </div>
+                                <div class="form-group">
+                                    <label for="reg-confirm-password">Xác nhận mật khẩu</label>
+                                    <div class="auth-input-wrap has-pw-toggle">
+                                        <i class="ti ti-shield-check auth-input-icon"></i>
+                                        <input type="password" id="reg-confirm-password" required minlength="6" placeholder="Nhập lại mật khẩu" autocomplete="new-password">
+                                        <button type="button" class="auth-pw-toggle-btn" data-target="reg-confirm-password" aria-label="Hiện/ẩn mật khẩu">
+                                            <i class="ti ti-eye"></i>
+                                        </button>
+                                    </div>
+                                    <p id="reg-pw-match-hint" class="auth-field-hint" style="display: none;"></p>
+                                </div>
+                                <div class="form-group" style="margin-top: 0.75rem; margin-bottom: 1rem;">
+                                    <label for="reg-agree-terms">
+                                        <input type="checkbox" id="reg-agree-terms">
+                                        <span>Tôi đã đọc và đồng ý với <a href="/chinh-sach/terms-of-service.html" target="_blank" rel="noopener" style="color: #2B1A10; font-weight: 600; text-decoration: underline;">Điều khoản sử dụng</a> và <a href="/chinh-sach/privacy-policy.html" target="_blank" rel="noopener" style="color: #2B1A10; font-weight: 600; text-decoration: underline;">Chính sách bảo mật</a> của Tiệm Nhà Gốm.</span>
+                                    </label>
+                                </div>
+                                <button type="submit" id="btn-submit-register" class="btn-dark" style="width: 100%;" disabled>Tạo tài khoản</button>
+                                <button type="button" id="toggle-login" class="btn-minimal" style="width: 100%; margin-top: 0.65rem;">Đã có tài khoản? Đăng nhập</button>
+                            </form>
+                        </div>
+
+                        <!-- Phone Login -->
+                        <div id="phone-section" class="auth-form active">
+                            <div id="recaptcha-container"></div>
+                            <form id="phone-login-form">
+                                <div class="form-group">
+                                    <label for="phone-number">Số điện thoại</label>
+                                    <input type="tel" id="phone-number" placeholder="Nhập số điện thoại của bạn">
+                                </div>
+                                <button type="button" id="btn-send-otp" class="btn-dark" style="width: 100%;">Gửi mã xác thực</button>
+
+                                <div id="otp-group" style="display: none; margin-top: 1.5rem;">
+                                    <div class="form-group">
+                                        <label>Nhập mã OTP</label>
+                                        <div class="otp-input-container" id="otp-inputs-login">
+                                            <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
+                                            <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
+                                            <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
+                                            <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
+                                            <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
+                                            <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
+                                        </div>
+                                    </div>
+                                    <button type="button" id="btn-verify-otp" class="btn-dark" style="width: 100%;">Xác nhận đăng nhập</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="auth-divider"><span>HOẶC TIẾP TỤC VỚI</span></div>
+                        <div class="auth-social-row">
+                            <button type="button" id="btn-google-login" class="auth-social-circle"
+                                title="Tiếp tục với Google" aria-label="Tiếp tục với Google">
+                                <img src="../Asset/icons/logo-google.png" alt="Google">
+                            </button>
+                            <button type="button" id="btn-apple-login" class="auth-social-circle"
+                                title="Tiếp tục với Apple" aria-label="Tiếp tục với Apple">
+                                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+                                </svg>
                             </button>
                         </div>
+                        <p class="auth-legal-note">
+                            Bằng việc tiếp tục, bạn đồng ý với
+                            <a href="/chinh-sach/terms-of-service.html" target="_blank" rel="noopener">Điều khoản sử dụng</a>
+                            và
+                            <a href="/chinh-sach/privacy-policy.html" target="_blank" rel="noopener">Chính sách bảo mật</a>
+                            của Tiệm Nhà Gốm.
+                        </p>
                     </div>
-                    <button type="submit" id="btn-submit-login" class="btn-dark" style="width: 100%;">Đăng nhập</button>
-                    <div style="margin-top: 1rem; text-align: center; font-size: 0.85rem;">
-                        <a href="javascript:void(0)" id="btn-forgot-pw" style="color: #666;">Quên mật khẩu?</a>
-                    </div>
-                    <button type="button" id="toggle-register" class="btn-minimal" style="width: 100%; margin-top: 1rem; border: none;">Chưa có tài khoản? Đăng ký ngay</button>
-                </form>
-
-                <form id="register-form" style="display: none;" novalidate>
-                    <div class="form-group">
-                        <label for="reg-email">Email đăng ký <span style="font-weight: 400; color: #71717a; font-size: 0.82rem;">(bắt buộc có @)</span></label>
-                        <div class="auth-input-wrap">
-                            <i class="ti ti-mail auth-input-icon"></i>
-                            <input type="email" id="reg-email" required placeholder="example@gmail.com" autocomplete="email">
-                        </div>
-                        <p id="reg-email-hint" class="auth-field-hint" style="display: none;"></p>
-                    </div>
-                    <div class="form-group">
-                        <label for="reg-password">Mật khẩu</label>
-                        <div class="auth-input-wrap has-pw-toggle">
-                            <i class="ti ti-key auth-input-icon"></i>
-                            <input type="password" id="reg-password" required minlength="6" placeholder="Nhập mật khẩu mới" autocomplete="new-password">
-                            <button type="button" class="auth-pw-toggle-btn" data-target="reg-password" aria-label="Hiện/ẩn mật khẩu">
-                                <i class="ti ti-eye"></i>
-                            </button>
-                        </div>
-                        <ul class="auth-rules-list" id="reg-password-rules-list">
-                            <li id="reg-rule-email"><i class="ti ti-circle"></i> Email hợp lệ (bắt buộc có ký tự @)</li>
-                            <li id="reg-rule-length"><i class="ti ti-circle"></i> Tối thiểu 6 ký tự</li>
-                            <li id="reg-rule-upper"><i class="ti ti-circle"></i> Có ít nhất 1 chữ cái in hoa (A-Z)</li>
-                            <li id="reg-rule-number"><i class="ti ti-circle"></i> Có ít nhất 1 chữ số (0-9)</li>
-                            <li id="reg-rule-special"><i class="ti ti-circle"></i> Có ít nhất 1 ký tự đặc biệt (!@#$%^&*...)</li>
-                        </ul>
-                    </div>
-                    <div class="form-group">
-                        <label for="reg-confirm-password">Xác nhận mật khẩu</label>
-                        <div class="auth-input-wrap has-pw-toggle">
-                            <i class="ti ti-shield-check auth-input-icon"></i>
-                            <input type="password" id="reg-confirm-password" required minlength="6" placeholder="Nhập lại mật khẩu" autocomplete="new-password">
-                            <button type="button" class="auth-pw-toggle-btn" data-target="reg-confirm-password" aria-label="Hiện/ẩn mật khẩu">
-                                <i class="ti ti-eye"></i>
-                            </button>
-                        </div>
-                        <p id="reg-pw-match-hint" class="auth-field-hint" style="display: none;"></p>
-                    </div>
-                    <div class="form-group" style="margin-top: 0.75rem; margin-bottom: 1rem;">
-                        <label for="reg-agree-terms" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 0.84rem; line-height: 1.5; color: #52525b; font-weight: 400; margin: 0;">
-                            <input type="checkbox" id="reg-agree-terms" style="width: 17px; height: 17px; margin-top: 2px; flex-shrink: 0; accent-color: #9C7156; cursor: pointer;">
-                            <span>Tôi đã đọc và đồng ý với <a href="/chinh-sach/terms-of-service.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Điều khoản sử dụng</a> và <a href="/chinh-sach/privacy-policy.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Chính sách bảo mật</a> của Tiệm Nhà Gốm.</span>
-                        </label>
-                    </div>
-                    <button type="submit" id="btn-submit-register" class="btn-dark" style="width: 100%;" disabled>Tạo tài khoản</button>
-                    <button type="button" id="toggle-login" class="btn-minimal" style="width: 100%; margin-top: 1rem; border: none;">Đã có tài khoản? Đăng nhập</button>
-                </form>
+                </div>
             </div>
+        </section>
 
-            <!-- Phone Login -->
-            <div id="phone-section" class="auth-form active">
-                <div id="recaptcha-container"></div>
-                <form id="phone-login-form">
-                    <div class="form-group">
-                        <label>Số điện thoại</label>
-                        <input type="tel" id="phone-number" placeholder="+84 123 456 789">
-                    </div>
-                    <button type="button" id="btn-send-otp" class="btn-dark" style="width: 100%;">Gửi mã xác thực</button>
-                    
-                    <div id="otp-group" style="display: none; margin-top: 1.5rem;">
-                        <div class="form-group">
-                            <label>Nhập mã OTP</label>
-                            <div class="otp-input-container" id="otp-inputs-login">
-                                <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
-                                <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
-                                <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
-                                <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
-                                <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
-                                <input type="text" class="otp-digit" maxlength="1" inputmode="numeric">
-                            </div>
-                        </div>
-                        <button type="button" id="btn-verify-otp" class="btn-dark" style="width: 100%;">Xác nhận đăng nhập</button>
-                    </div>
-                </form>
+        <!-- MARQUEE STRIP -->
+        <div class="tng-login-marquee" aria-hidden="true">
+            <div class="tng-login-marquee__track">
+                <span class="tng-login-marquee__item">Gốm-Membership</span>
+                <span class="tng-login-marquee__item">Tích Điểm Gốm Đổi Quà</span>
+                <span class="tng-login-marquee__item">Chiết Khấu Hội Viên Đến 5%</span>
+                <span class="tng-login-marquee__item">Giao Nhanh 4H Chống Sốc TP.HCM</span>
+                <span class="tng-login-marquee__item">Đồng Bộ Website &amp; Ứng Dụng</span>
+                <span class="tng-login-marquee__item">Gốm-Membership</span>
+                <span class="tng-login-marquee__item">Tích Điểm Gốm Đổi Quà</span>
+                <span class="tng-login-marquee__item">Chiết Khấu Hội Viên Đến 5%</span>
+                <span class="tng-login-marquee__item">Giao Nhanh 4H Chống Sốc TP.HCM</span>
+                <span class="tng-login-marquee__item">Đồng Bộ Website &amp; Ứng Dụng</span>
             </div>
-
-            <div class="auth-divider"><span>HOẶC</span></div>
-            <button id="btn-google-login" class="btn-google">
-                <img src="../Asset/icons/logo-google.png" alt="Google Logo" width="18">
-                Tiếp tục với Google
-            </button>
-            <p style="margin-top: 1.15rem; font-size: 0.78rem; line-height: 1.55; color: #71717a; text-align: center;">
-                Bằng việc tiếp tục, bạn đồng ý với
-                <a href="/chinh-sach/terms-of-service.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Điều khoản sử dụng</a>
-                và
-                <a href="/chinh-sach/privacy-policy.html" target="_blank" rel="noopener" style="color: #9C7156; font-weight: 600; text-decoration: underline;">Chính sách bảo mật</a>
-                của Tiệm Nhà Gốm.
-            </p>
         </div>
+
+        <!-- 3-COLUMN EDITORIAL PERKS -->
+        <section class="tng-login-perks" aria-label="Đặc quyền thành viên">
+            <div class="tng-login-perks__grid">
+                <div class="tng-login-perk">
+                    <span class="tng-login-perk__num">01 · ĐƠN HÀNG</span>
+                    <h3 class="tng-login-perk__title">Theo dõi hành trình</h3>
+                    <p class="tng-login-perk__desc">Cập nhật trạng thái đóng gói chống sốc, mã vận đơn và lịch sử mua sắm trực quan mọi lúc.</p>
+                </div>
+                <div class="tng-login-perk">
+                    <span class="tng-login-perk__num">02 · ĐIỂM GỐM</span>
+                    <h3 class="tng-login-perk__title">Nâng hạng hội viên</h3>
+                    <p class="tng-login-perk__desc">Tích điểm tự động trên cả Cửa hàng, Website &amp; App để mở khóa chiết khấu riêng đến 5%.</p>
+                </div>
+                <div class="tng-login-perk">
+                    <span class="tng-login-perk__num">03 · CÁ NHÂN HÓA</span>
+                    <h3 class="tng-login-perk__title">Lưu góc gốm yêu thích</h3>
+                    <p class="tng-login-perk__desc">Đồng bộ danh sách sản phẩm yêu thích, sổ địa chỉ giao hàng và kho voucher dành riêng cho bạn.</p>
+                </div>
+            </div>
+        </section>
     </main>
 
     <div id="footer-placeholder"></div>
-    <script type="module" src="../js/login.js?v=4"></script>
+    <script type="module" src="../js/login.js?v=5"></script>
 </body>
 </html>

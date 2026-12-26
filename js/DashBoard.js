@@ -2967,7 +2967,7 @@ function renderImagePreviews() {
         return;
     }
 
-    let draggedGalleryIdx = null;
+    window.__tngDraggedGalleryIdx = null;
 
     window.productGalleryImages.forEach((item, idx) => {
         const isMain = (idx === 0);
@@ -2980,7 +2980,7 @@ function renderImagePreviews() {
         card.title = isMain ? 'Ảnh chính (Ảnh đại diện sản phẩm) - Kéo để đổi thứ tự' : `Ảnh phụ #${idx} - Kéo để đổi thứ tự hoặc kéo vào ô ảnh biến thể`;
 
         card.innerHTML = `
-            <img src="${imgSrc}" alt="Ảnh ${idx + 1}" loading="lazy">
+            <img src="${imgSrc}" alt="Ảnh ${idx + 1}" loading="lazy" draggable="false">
             ${isMain ? `<span class="gallery-badge-cover"><i class="ti ti-star-filled"></i> Đại diện</span>` : `<span class="gallery-badge-index">#${idx + 1}</span>`}
             
             <div class="gallery-card-actions">
@@ -3001,7 +3001,7 @@ function renderImagePreviews() {
 
         // Sự kiện kéo thả trong gallery & kéo thả ra ngoài biến thể
         card.addEventListener('dragstart', (e) => {
-            draggedGalleryIdx = idx;
+            window.__tngDraggedGalleryIdx = idx;
             window.draggedProductMedia = item;
             card.classList.add('is-dragging-gallery');
             e.dataTransfer.effectAllowed = 'copyMove';
@@ -3010,6 +3010,7 @@ function renderImagePreviews() {
 
         card.addEventListener('dragend', () => {
             card.classList.remove('is-dragging-gallery');
+            window.__tngDraggedGalleryIdx = null;
             setTimeout(() => { window.draggedProductMedia = null; }, 200);
         });
 
@@ -3026,8 +3027,10 @@ function renderImagePreviews() {
         card.addEventListener('drop', (e) => {
             e.preventDefault();
             card.style.borderColor = isMain ? '#16a34a' : '#cbd5e1';
-            if (draggedGalleryIdx !== null && draggedGalleryIdx !== idx) {
-                window.reorderProductGalleryImages(draggedGalleryIdx, idx);
+            if (window.__tngDraggedGalleryIdx !== null && window.__tngDraggedGalleryIdx !== idx) {
+                const from = window.__tngDraggedGalleryIdx;
+                window.__tngDraggedGalleryIdx = null;
+                window.reorderProductGalleryImages(from, idx);
             }
         });
 
@@ -3292,6 +3295,7 @@ function setupVariantImageInteraction(previewEl, row, fileInput, dataUrlKey = 'c
         const img = previewEl.querySelector('img');
         if (img && img.src) {
             window.draggedVariantMedia = {
+                sourceEl: previewEl,
                 url: row.dataset[dataUrlKey] || '',
                 src: img.src,
                 file: fileInput && fileInput.files ? fileInput.files[0] : null
@@ -3319,6 +3323,9 @@ function setupVariantImageInteraction(previewEl, row, fileInput, dataUrlKey = 'c
     });
 
     // 3. Thả ảnh vào ô biến thể
+    const isSafeRemoteUrl = (u) => typeof u === 'string' && /^https?:\/\//i.test(u);
+    const removedKey = isHover ? 'hoverImgRemoved' : 'imgRemoved';
+
     previewEl.addEventListener('drop', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -3332,29 +3339,35 @@ function setupVariantImageInteraction(previewEl, row, fileInput, dataUrlKey = 'c
                 dt.items.add(media.file);
                 fileInput.files = dt.files;
                 row.dataset[dataUrlKey] = '';
-                previewEl.innerHTML = `<img src="${media.previewUrl}" style="width: 100%; height: 100%; object-fit: cover;">`;
-            } else if (media.url) {
+                row.dataset[removedKey] = '';
+                previewEl.innerHTML = `<img src="${media.previewUrl}" draggable="false" style="width: 100%; height: 100%; object-fit: cover;">`;
+            } else if (isSafeRemoteUrl(media.url)) {
                 row.dataset[dataUrlKey] = media.url;
+                row.dataset[removedKey] = '';
                 fileInput.value = '';
-                previewEl.innerHTML = `<img src="${media.url}" style="width: 100%; height: 100%; object-fit: cover;">`;
+                previewEl.innerHTML = `<img src="${media.url}" draggable="false" style="width: 100%; height: 100%; object-fit: cover;">`;
             }
             if (typeof showToast === 'function') showToast(`Đã gán ${isHover ? 'Ảnh 2' : 'Ảnh 1'} từ thư viện cho biến thể!`, "success");
             return;
         }
 
-        // TH2: Kéo từ biến thể khác
+        // TH2: Kéo từ biến thể khác (bỏ qua nếu lỡ thả lại vào chính ô của nó)
         if (window.draggedVariantMedia) {
             const vm = window.draggedVariantMedia;
+            if (vm.sourceEl === previewEl) return;
             if (vm.file) {
                 const dt = new DataTransfer();
                 dt.items.add(vm.file);
                 fileInput.files = dt.files;
                 row.dataset[dataUrlKey] = '';
-                previewEl.innerHTML = `<img src="${vm.src}" style="width: 100%; height: 100%; object-fit: cover;">`;
-            } else if (vm.url || vm.src) {
-                row.dataset[dataUrlKey] = vm.url || vm.src;
+                row.dataset[removedKey] = '';
+                previewEl.innerHTML = `<img src="${vm.src}" draggable="false" style="width: 100%; height: 100%; object-fit: cover;">`;
+            } else if (isSafeRemoteUrl(vm.url) || isSafeRemoteUrl(vm.src)) {
+                const validUrl = isSafeRemoteUrl(vm.url) ? vm.url : vm.src;
+                row.dataset[dataUrlKey] = validUrl;
+                row.dataset[removedKey] = '';
                 fileInput.value = '';
-                previewEl.innerHTML = `<img src="${vm.src || vm.url}" style="width: 100%; height: 100%; object-fit: cover;">`;
+                previewEl.innerHTML = `<img src="${validUrl}" draggable="false" style="width: 100%; height: 100%; object-fit: cover;">`;
             }
             if (typeof showToast === 'function') showToast(`Đã sao chép sang ${isHover ? 'Ảnh 2' : 'Ảnh 1'}!`, "success");
             return;
@@ -3368,9 +3381,10 @@ function setupVariantImageInteraction(previewEl, row, fileInput, dataUrlKey = 'c
                 dt.items.add(file);
                 fileInput.files = dt.files;
                 row.dataset[dataUrlKey] = '';
+                row.dataset[removedKey] = '';
                 const reader = new FileReader();
                 reader.onload = (re) => {
-                    previewEl.innerHTML = `<img src="${re.target.result}" style="width: 100%; height: 100%; object-fit: cover;">`;
+                    previewEl.innerHTML = `<img src="${re.target.result}" draggable="false" style="width: 100%; height: 100%; object-fit: cover;">`;
                 };
                 reader.readAsDataURL(file);
                 if (typeof showToast === 'function') showToast(`Đã tải ${isHover ? 'Ảnh 2' : 'Ảnh 1'} cho biến thể!`, "success");
@@ -3460,6 +3474,7 @@ function setupVariantImageInteraction(previewEl, row, fileInput, dataUrlKey = 'c
         if (btnRem) {
             btnRem.onclick = () => {
                 row.dataset[dataUrlKey] = '';
+                row.dataset[removedKey] = '1';
                 fileInput.value = '';
                 const emptyColor = isHover ? '#b45309' : '#64748b';
                 previewEl.innerHTML = `<div style="display:flex; align-items:center; justify-content:center; height:100%; font-size:12px; color:${emptyColor}; font-weight:600;">${emptyBadgeText}</div>`;
@@ -7238,6 +7253,13 @@ if (productForm) {
                     (origName && c.name && c.name.trim().toLowerCase() === origName) ||
                     (c.name && c.name.trim().toLowerCase() === name.toLowerCase())
                 );
+                // Bảo vệ chống mất ảnh hoặc lưu nhầm link blob: khi kéo thả
+                if (!variantUrl || String(variantUrl).startsWith('blob:')) {
+                    variantUrl = (row.dataset.imgRemoved === '1') ? null : (existingCV?.imageUrl || null);
+                }
+                if (!variantHoverUrl || String(variantHoverUrl).startsWith('blob:')) {
+                    variantHoverUrl = (row.dataset.hoverImgRemoved === '1') ? null : (existingCV?.hoverImageUrl || null);
+                }
                 const sold = (existingCV && existingCV.sold !== undefined) ? existingCV.sold : rowSold;
                 return { id: variantId, name, imageUrl: variantUrl, hoverImageUrl: variantHoverUrl, stock, showOnProductPage, price, sale, salePrice, hex, sold };
             });
@@ -7292,6 +7314,13 @@ if (productForm) {
                     (origName && p.name && p.name.trim().toLowerCase() === origName) ||
                     (p.name && p.name.trim().toLowerCase() === name.toLowerCase())
                 );
+                // Bảo vệ chống mất ảnh hoặc lưu nhầm link blob: khi kéo thả
+                if (!variantUrl || String(variantUrl).startsWith('blob:')) {
+                    variantUrl = (row.dataset.imgRemoved === '1') ? null : (existingPV?.imageUrl || null);
+                }
+                if (!variantHoverUrl || String(variantHoverUrl).startsWith('blob:')) {
+                    variantHoverUrl = (row.dataset.hoverImgRemoved === '1') ? null : (existingPV?.hoverImageUrl || null);
+                }
                 const sold = (existingPV && existingPV.sold !== undefined) ? existingPV.sold : rowSold;
                 return { id: variantId, name, imageUrl: variantUrl, hoverImageUrl: variantHoverUrl, stock, showOnProductPage, price, sale, salePrice, sold };
             });
@@ -7395,12 +7424,15 @@ if (productForm) {
                 await Promise.all(uploadPromises);
             }
 
-            // Cập nhật currentMain và currentAdditionals TUÂN THỦ 100% THỨ TỰ TRONG GALLERY
+            // Cập nhật currentMain và currentAdditionals TUÂN THỦ 100% THỨ TỰ TRONG GALLERY (loại bỏ mọi link blob: hỏng)
             if (Array.isArray(window.productGalleryImages) && window.productGalleryImages.length > 0) {
-                const finalOrderUrls = window.productGalleryImages.map(x => x.url).filter(Boolean);
+                const finalOrderUrls = window.productGalleryImages
+                    .map(x => x.url)
+                    .filter(u => typeof u === 'string' && u.length > 0 && !u.startsWith('blob:'));
                 if (finalOrderUrls.length > 0) {
                     currentMain = finalOrderUrls[0];
-                    currentThumb = window.productGalleryImages[0]?.thumbUrl || currentMain;
+                    const firstThumb = window.productGalleryImages[0]?.thumbUrl;
+                    currentThumb = (typeof firstThumb === 'string' && !firstThumb.startsWith('blob:')) ? firstThumb : currentMain;
                     currentAdditionals = finalOrderUrls.slice(1);
                 }
             }
@@ -10465,8 +10497,8 @@ window.renderOrdersKanban = function (ordersList) {
             prodForm.appendChild(prodFooter);
         }
 
-        // Đồng bộ logo biểu tượng gốm tròn trên Sidebar (tránh bị cắt chữ khi thu nhỏ)
-        document.querySelectorAll('.pm-brand-logo').forEach(img => {
+        // Đồng bộ logo biểu tượng gốm tròn trên Sidebar & màn hình đăng nhập
+        document.querySelectorAll('.pm-brand-logo, .admin-login-logo').forEach(img => {
             if (!img.getAttribute('src')?.includes('favicon.png')) {
                 img.setAttribute('src', '../Asset/icons/favicon.png');
             }
@@ -21625,19 +21657,39 @@ async function initFlashSaleSettings() {
             const limitInput = row.querySelector('.fs-item-limit');
             const soldInput = row.querySelector('.fs-item-sold');
 
-            const dealType = dealTypeSelect?.value || 'sale'; // 'sale' | 'bogo_same' | 'bogo_custom'
-            const salePrice = parseInt(salePriceInput?.value.replace(/\D/g, '') || 0);
-            const giftProductId = giftProductSelect?.value || '';
-            const limit = parseInt(limitInput?.value || 10);
-            const sold = parseInt(soldInput?.value || 0);
+            const existingCfg = fsSelectedItemsMap[pid] || {};
+            const dealType = dealTypeSelect?.value || existingCfg.dealType || 'sale';
+            const isSameGift = dealType === 'bogo_same' || dealType === 'b2g1_same';
+            const isCustomGift = dealType === 'bogo_custom' || dealType === 'b2g1_custom';
+            const isGiftDeal = isSameGift || isCustomGift;
+
+            const rawSaleDigits = salePriceInput ? salePriceInput.value.replace(/\D/g, '') : '';
+            const salePrice = rawSaleDigits ? parseInt(rawSaleDigits, 10) : 0;
+            const giftProductId = isCustomGift
+                ? (giftProductSelect?.value ?? existingCfg.giftProductId ?? '')
+                : (isSameGift ? pid : '');
+            const limit = parseInt(limitInput?.value || 10, 10);
+            const sold = parseInt(soldInput?.value || 0, 10);
+
+            const appliedVariants = Array.isArray(existingCfg.appliedVariants)
+                ? existingCfg.appliedVariants.filter(Boolean)
+                : [];
+            const rawGiftVariants = Array.isArray(existingCfg.giftVariants)
+                ? existingCfg.giftVariants.filter(Boolean)
+                : (existingCfg.giftVariant ? [existingCfg.giftVariant] : []);
+            const giftVariants = isGiftDeal ? rawGiftVariants : [];
+            const giftVariant = isGiftDeal && giftVariants.length === 1 ? giftVariants[0] : '';
 
             if (pid) {
                 updatedItems[pid] = {
-                    dealType: dealType,
-                    salePrice: salePrice,
-                    giftProductId: dealType === 'bogo_custom' ? giftProductId : (dealType === 'bogo_same' ? pid : ''),
-                    limit: limit,
-                    sold: sold
+                    dealType,
+                    salePrice,
+                    giftProductId,
+                    appliedVariants,
+                    giftVariants,
+                    giftVariant,
+                    limit,
+                    sold
                 };
             }
         });
@@ -21660,7 +21712,7 @@ async function initFlashSaleSettings() {
             });
 
             fsSelectedItemsMap = updatedItems;
-            showToast("Đã lưu chiến dịch Flash Sale & Mua 1 Tặng 1 thành công!");
+            showToast("Đã lưu chiến dịch Flash Sale & Mua Tặng thành công!");
         } catch (err) {
             showToast("Lỗi lưu Flash Sale: " + err.message, "error");
         } finally {
@@ -21670,6 +21722,160 @@ async function initFlashSaleSettings() {
             }
         }
     };
+}
+
+// Helper lấy toàn bộ biến thể (màu / họa tiết / combo) của 1 sản phẩm theo chuẩn key `${type}:${name}`
+function getFsProductAllVariants(prod) {
+    if (!prod) return [];
+    const list = [];
+    const pushList = (arr, type, typeLabel) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach((v, idx) => {
+            if (!v) return;
+            const name = String(typeof v === 'string' ? v : (v.name || v.color || v.pattern || v.label || `Mẫu ${idx + 1}`)).trim();
+            if (!name) return;
+            const key = `${type}:${name}`;
+            if (!list.some(item => item.key === key)) {
+                list.push({
+                    key,
+                    type,
+                    typeLabel,
+                    name,
+                    price: typeof v === 'object' && v.price && Number(v.price) > 0 ? Number(v.price) : (Number(prod.price) || 0),
+                    stock: typeof v === 'object' && v.stock !== undefined && v.stock !== null && v.stock !== '' ? Number(v.stock) : (Number(prod.stock) || 0),
+                    imageUrl: (typeof v === 'object' && (v.imageUrl || v.thumbUrl)) ? (v.imageUrl || v.thumbUrl) : (prod.imageUrl || prod.thumbUrl || 'https://placehold.co/50x50')
+                });
+            }
+        });
+    };
+    pushList(prod.colorVariants, 'color', 'Màu');
+    pushList(prod.patternVariants || prod.patterns, 'pattern', 'Họa tiết');
+    pushList(prod.comboVariants, 'combo', 'Combo');
+    return list;
+}
+
+function getFsItemGiftVariantsList(itemConfig) {
+    if (!itemConfig) return [];
+    if (Array.isArray(itemConfig.giftVariants)) return itemConfig.giftVariants.filter(Boolean);
+    if (itemConfig.giftVariant) return [itemConfig.giftVariant];
+    return [];
+}
+
+function renderFsAppliedVariantChip(pid) {
+    const prod = posProductsLocal.find(p => p.id === pid);
+    const allVars = getFsProductAllVariants(prod);
+    if (allVars.length === 0) return '';
+    const cfg = fsSelectedItemsMap[pid] || {};
+    const applied = Array.isArray(cfg.appliedVariants) ? cfg.appliedVariants.filter(Boolean) : [];
+    const isFiltered = applied.length > 0;
+    const label = isFiltered
+        ? `Biến thể Sale: ${applied.length}/${allVars.length}`
+        : `Biến thể Sale: Tất cả (${allVars.length})`;
+    const escapedPid = String(pid).replace(/'/g, "\\'");
+    return `
+        <div>
+            <button type="button" class="fs-variant-chip-btn ${isFiltered ? 'is-filtered' : ''}"
+                onclick="window.openFsVariantPicker('${escapedPid}', 'applied')"
+                title="Chọn biến thể áp dụng khuyến mãi (để trống = áp dụng tất cả)">
+                <i class="ti ti-adjustments-horizontal" style="font-size:0.85rem;"></i>
+                <span>${label}</span>
+            </button>
+        </div>
+    `;
+}
+
+function renderFsGiftVariantChip(pid, dealType, giftProductId) {
+    const isSameGift = dealType === 'bogo_same' || dealType === 'b2g1_same';
+    const isCustomGift = dealType === 'bogo_custom' || dealType === 'b2g1_custom';
+    if (!isSameGift && !isCustomGift) return '';
+    const targetGiftPid = isSameGift ? pid : (giftProductId || '');
+    if (!targetGiftPid) return '';
+    const giftProd = posProductsLocal.find(p => p.id === targetGiftPid);
+    const giftVars = getFsProductAllVariants(giftProd);
+    if (giftVars.length === 0) return '';
+    const cfg = fsSelectedItemsMap[pid] || {};
+    const selectedGV = getFsItemGiftVariantsList(cfg);
+    const isFiltered = selectedGV.length > 0;
+    const label = isFiltered
+        ? `Biến thể tặng: ${selectedGV.length}/${giftVars.length}`
+        : `Biến thể tặng: Bất kỳ (${giftVars.length})`;
+    const escapedPid = String(pid).replace(/'/g, "\\'");
+    return `
+        <button type="button" class="fs-variant-chip-btn is-gift-chip ${isFiltered ? 'is-filtered' : ''}"
+            onclick="window.openFsVariantPicker('${escapedPid}', 'gift')"
+            title="Chọn biến thể được phép tặng (để trống = tặng bất kỳ biến thể nào)">
+            <i class="ti ti-gift" style="font-size:0.85rem;"></i>
+            <span>${label}</span>
+        </button>
+    `;
+}
+
+function renderFsDealActionHtml(pid, itemConfig) {
+    const p = posProductsLocal.find(prod => prod.id === pid);
+    const originalPrice = p ? (p.price || 0) : 0;
+    const dealType = itemConfig?.dealType || 'sale';
+    const isSameGift = dealType === 'bogo_same' || dealType === 'b2g1_same';
+    const isCustomGift = dealType === 'bogo_custom' || dealType === 'b2g1_custom';
+    const isB2G1 = dealType === 'b2g1_same' || dealType === 'b2g1_custom';
+    const salePrice = itemConfig?.salePrice !== undefined
+        ? Number(itemConfig.salePrice) || 0
+        : (dealType === 'sale' ? Math.round(originalPrice * 0.8) : 0);
+    const salePriceStr = salePrice > 0 ? new Intl.NumberFormat('vi-VN').format(salePrice) : '';
+    const giftProductId = itemConfig?.giftProductId || '';
+    const escapedPid = String(pid).replace(/'/g, "\\'");
+
+    if (dealType === 'sale') {
+        return `
+            <input type="text" class="kiot-filter-input fs-item-saleprice" value="${salePriceStr}"
+                placeholder="Nhập giá Sale..."
+                oninput="window.handleFsSalePriceInput('${escapedPid}', this)" style="font-weight: 700; color: #9C7156; max-width: 150px;">
+        `;
+    }
+
+    if (isSameGift) {
+        const badgeText = isB2G1
+            ? 'Mua 2 tặng 1 chính nó (0đ)'
+            : 'Tặng 1 sản phẩm chính nó (0đ)';
+        return `
+            <div class="fs-action-stack">
+                <div class="fs-gift-badge">
+                    <i class="ti ti-gift"></i> ${badgeText}
+                </div>
+                <div class="fs-extra-sale-row">
+                    <input type="text" class="kiot-filter-input fs-item-saleprice" value="${salePriceStr}"
+                        placeholder="Giá giảm thêm (tuỳ chọn)"
+                        oninput="window.handleFsSalePriceInput('${escapedPid}', this)">
+                </div>
+                <div id="fs-gift-variant-chip-wrap-${pid}">
+                    ${renderFsGiftVariantChip(pid, dealType, pid)}
+                </div>
+            </div>
+        `;
+    }
+
+    if (isCustomGift) {
+        const giftOptions = posProductsLocal.map(prod => `
+            <option value="${prod.id}" ${prod.id === giftProductId ? 'selected' : ''}>${prod.name} (${new Intl.NumberFormat('vi-VN').format(prod.price || 0)}đ)</option>
+        `).join('');
+        return `
+            <div class="fs-action-stack">
+                <select class="kiot-filter-input fs-item-gift" onchange="window.handleFsGiftProductChange('${escapedPid}', this.value)" style="font-size: 0.8rem;">
+                    <option value="">-- Chọn quà tặng --</option>
+                    ${giftOptions}
+                </select>
+                <div class="fs-extra-sale-row">
+                    <input type="text" class="kiot-filter-input fs-item-saleprice" value="${salePriceStr}"
+                        placeholder="Giá giảm thêm (tuỳ chọn)"
+                        oninput="window.handleFsSalePriceInput('${escapedPid}', this)">
+                </div>
+                <div id="fs-gift-variant-chip-wrap-${pid}">
+                    ${renderFsGiftVariantChip(pid, dealType, giftProductId)}
+                </div>
+            </div>
+        `;
+    }
+
+    return '';
 }
 
 // Render bảng các sản phẩm đang tham gia Flash Sale
@@ -21698,17 +21904,11 @@ function renderFsSelectedItemsTable() {
         };
 
         const originalPrice = p.price || 0;
-        const dealType = itemConfig.dealType || 'sale'; // 'sale' | 'bogo_same' | 'bogo_custom'
-        const salePrice = itemConfig.salePrice !== undefined ? itemConfig.salePrice : Math.round(originalPrice * 0.8);
-        const giftProductId = itemConfig.giftProductId || '';
+        const dealType = itemConfig.dealType || 'sale';
         const limit = itemConfig.limit !== undefined ? itemConfig.limit : 20;
         const sold = itemConfig.sold !== undefined ? itemConfig.sold : 0;
         const percentSold = limit > 0 ? Math.min(100, Math.round((sold / limit) * 100)) : 0;
-
-        // Tạo danh sách sản phẩm quà tặng cho dropdown
-        const giftOptions = posProductsLocal.map(prod => `
-            <option value="${prod.id}" ${prod.id === giftProductId ? 'selected' : ''}>${prod.name} (${new Intl.NumberFormat('vi-VN').format(prod.price || 0)}đ)</option>
-        `).join('');
+        const escapedPid = String(pid).replace(/'/g, "\\'");
 
         html += `
             <tr data-pid="${pid}">
@@ -21716,39 +21916,32 @@ function renderFsSelectedItemsTable() {
                 <td data-label="Sản phẩm">
                     <strong style="font-size: 0.9rem; color: #0f172a;">${p.name}</strong><br>
                     <small style="color: #64748b;">Mã: ${pid} | Kho: <strong>${p.stock || 0}</strong></small>
+                    <div id="fs-applied-variant-chip-wrap-${pid}">
+                        ${renderFsAppliedVariantChip(pid)}
+                    </div>
                 </td>
                 <td data-label="Giá gốc" style="color: #64748b; font-size: 0.9rem;">${new Intl.NumberFormat('vi-VN').format(originalPrice)}đ</td>
                 <td data-label="Hình thức khuyến mãi">
-                    <select class="kiot-filter-input fs-item-dealtype" onchange="window.handleFsDealTypeChange('${pid}', this.value)" style="font-weight: 600; padding: 4px 8px; border-radius: 6px;">
+                    <select class="kiot-filter-input fs-item-dealtype" onchange="window.handleFsDealTypeChange('${escapedPid}', this.value)" style="font-weight: 600; padding: 4px 8px; border-radius: 6px;">
+                        <option value="sale" ${dealType === 'sale' ? 'selected' : ''}>Giảm giá sốc (Giá Sale)</option>
                         <option value="bogo_same" ${dealType === 'bogo_same' ? 'selected' : ''}>Mua 1 Tặng 1 (Cùng loại)</option>
                         <option value="bogo_custom" ${dealType === 'bogo_custom' ? 'selected' : ''}>Mua 1 Tặng 1 (Chọn quà)</option>
-                        <option value="sale" ${dealType === 'sale' ? 'selected' : ''}>Giảm giá sốc (Giá Sale)</option>
+                        <option value="b2g1_same" ${dealType === 'b2g1_same' ? 'selected' : ''}>Mua 2 Tặng 1 (Cùng loại)</option>
+                        <option value="b2g1_custom" ${dealType === 'b2g1_custom' ? 'selected' : ''}>Mua 2 Tặng 1 (Chọn quà)</option>
                     </select>
                 </td>
                 <td data-label="Giá Sale / Quà tặng">
                     <div id="fs-item-action-wrap-${pid}">
-                        ${dealType === 'sale' ? `
-                            <input type="text" class="kiot-filter-input fs-item-saleprice" value="${new Intl.NumberFormat('vi-VN').format(salePrice)}" 
-                                oninput="window.formatCurrencyInput(this)" style="font-weight: 700; color: #9C7156; max-width: 140px;">
-                        ` : (dealType === 'bogo_same' ? `
-                            <div style="font-size: 0.82rem; color: #9C7156; font-weight: 700; background: #fffaf5; padding: 6px 10px; border-radius: 6px; border: 1px dashed #E8CCB2;">
-                                <i class="ti ti-gift"></i> Tặng 1 sản phẩm chính nó (0đ)
-                            </div>
-                        ` : `
-                            <select class="kiot-filter-input fs-item-gift" style="max-width: 160px; font-size: 0.8rem;">
-                                <option value="">-- Chọn quà tặng --</option>
-                                ${giftOptions}
-                            </select>
-                        `)}
+                        ${renderFsDealActionHtml(pid, itemConfig)}
                     </div>
                 </td>
                 <td data-label="Số suất">
                     <input type="number" min="1" class="kiot-filter-input fs-item-limit" value="${limit}" 
-                        oninput="window.updateFsRowProgress('${pid}')" style="width: 75px; text-align: center;">
+                        oninput="window.updateFsRowProgress('${escapedPid}')" style="width: 75px; text-align: center;">
                 </td>
                 <td data-label="Đã bán">
                     <input type="number" min="0" class="kiot-filter-input fs-item-sold" value="${sold}" 
-                        oninput="window.updateFsRowProgress('${pid}')" style="width: 65px; text-align: center;">
+                        oninput="window.updateFsRowProgress('${escapedPid}')" style="width: 65px; text-align: center;">
                 </td>
                 <td data-label="Tiến độ">
                     <div id="fs-progress-preview-${pid}" style="width: 100%; min-width: 120px;">
@@ -21759,7 +21952,7 @@ function renderFsSelectedItemsTable() {
                     </div>
                 </td>
                 <td data-label="Xóa" style="text-align: center;">
-                    <button type="button" class="kiot-t1-icon-btn" onclick="window.removeFsItem('${pid}')" title="Xóa khỏi đợt Sale" style="color: #ef4444; width: 32px; height: 32px;">
+                    <button type="button" class="kiot-t1-icon-btn" onclick="window.removeFsItem('${escapedPid}')" title="Xóa khỏi đợt Sale" style="color: #ef4444; width: 32px; height: 32px;">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                     </button>
                 </td>
@@ -21770,50 +21963,245 @@ function renderFsSelectedItemsTable() {
     tbody.innerHTML = html;
 }
 
+window.handleFsSalePriceInput = (pid, inputEl) => {
+    if (typeof window.formatCurrencyInput === 'function') {
+        window.formatCurrencyInput(inputEl);
+    }
+    const digits = String(inputEl?.value || '').replace(/\D/g, '');
+    if (!fsSelectedItemsMap[pid]) fsSelectedItemsMap[pid] = {};
+    fsSelectedItemsMap[pid].salePrice = digits ? parseInt(digits, 10) : 0;
+};
+
 window.handleFsDealTypeChange = (pid, dealType) => {
     const wrap = document.getElementById(`fs-item-action-wrap-${pid}`);
     if (!wrap) return;
 
     const p = posProductsLocal.find(prod => prod.id === pid);
     const originalPrice = p ? (p.price || 0) : 100000;
-    const salePrice = Math.round(originalPrice * 0.8);
+    const prev = fsSelectedItemsMap[pid] || {};
+    const prevDeal = prev.dealType || 'sale';
+    const isSameGift = dealType === 'bogo_same' || dealType === 'b2g1_same';
+    const isCustomGift = dealType === 'bogo_custom' || dealType === 'b2g1_custom';
 
-    if (dealType === 'sale') {
-        wrap.innerHTML = `
-            <input type="text" class="kiot-filter-input fs-item-saleprice" value="${new Intl.NumberFormat('vi-VN').format(salePrice)}" 
-                oninput="window.formatCurrencyInput(this)" style="font-weight: 700; color: #9C7156; max-width: 140px;">
-        `;
-    } else if (dealType === 'bogo_same') {
-        wrap.innerHTML = `
-            <div style="font-size: 0.82rem; color: #9C7156; font-weight: 700; background: #fffaf5; padding: 6px 10px; border-radius: 6px; border: 1px dashed #E8CCB2;">
-                <i class="ti ti-gift"></i> Tặng 1 sản phẩm chính nó (0đ)
-            </div>
-        `;
-    } else if (dealType === 'bogo_custom') {
-        const giftOptions = posProductsLocal.map(prod => `
-            <option value="${prod.id}">${prod.name} (${new Intl.NumberFormat('vi-VN').format(prod.price || 0)}đ)</option>
-        `).join('');
-        wrap.innerHTML = `
-            <select class="kiot-filter-input fs-item-gift" style="max-width: 160px; font-size: 0.8rem;">
-                <option value="">-- Chọn quà tặng --</option>
-                ${giftOptions}
-            </select>
-        `;
+    const nextCfg = {
+        ...prev,
+        dealType,
+        salePrice: dealType === 'sale'
+            ? (prev.salePrice > 0 ? prev.salePrice : Math.round(originalPrice * 0.8))
+            : (prevDeal === 'sale' ? 0 : (prev.salePrice || 0)),
+        giftProductId: isCustomGift
+            ? (prev.giftProductId && prev.giftProductId !== pid ? prev.giftProductId : (prevDeal.endsWith('_custom') ? (prev.giftProductId || '') : ''))
+            : (isSameGift ? pid : ''),
+    };
+
+    // Nếu đổi nguồn sản phẩm quà tặng (same <-> custom hoặc sang sale) thì reset giftVariants
+    const prevGiftTarget = (prevDeal === 'bogo_same' || prevDeal === 'b2g1_same') ? pid : (prev.giftProductId || '');
+    const nextGiftTarget = isSameGift ? pid : (isCustomGift ? nextCfg.giftProductId : '');
+    if (prevGiftTarget !== nextGiftTarget) {
+        nextCfg.giftVariants = [];
+        nextCfg.giftVariant = '';
     }
+
+    fsSelectedItemsMap[pid] = nextCfg;
+    wrap.innerHTML = renderFsDealActionHtml(pid, nextCfg);
+};
+
+window.handleFsGiftProductChange = (pid, giftPid) => {
+    if (!fsSelectedItemsMap[pid]) fsSelectedItemsMap[pid] = {};
+    const prevGift = fsSelectedItemsMap[pid].giftProductId || '';
+    fsSelectedItemsMap[pid].giftProductId = giftPid || '';
+    if (prevGift !== giftPid) {
+        fsSelectedItemsMap[pid].giftVariants = [];
+        fsSelectedItemsMap[pid].giftVariant = '';
+    }
+    const chipWrap = document.getElementById(`fs-gift-variant-chip-wrap-${pid}`);
+    if (chipWrap) {
+        chipWrap.innerHTML = renderFsGiftVariantChip(pid, fsSelectedItemsMap[pid].dealType || 'bogo_custom', giftPid);
+    }
+};
+
+// State & logic cho Modal Chọn Biến Thể (Sale / Quà tặng)
+let fsVariantPickerState = { pid: null, mode: 'applied', keyword: '' };
+
+function renderFsVariantPickerModalList() {
+    const listEl = document.getElementById('fs-variant-picker-list');
+    const summaryEl = document.getElementById('fs-variant-picker-summary');
+    const selectAllBtn = document.getElementById('fs-variant-select-all-btn');
+    if (!listEl || !fsVariantPickerState.pid) return;
+
+    const { pid, mode, keyword } = fsVariantPickerState;
+    const cfg = fsSelectedItemsMap[pid] || {};
+    const dealType = cfg.dealType || 'sale';
+    const isSameGift = dealType === 'bogo_same' || dealType === 'b2g1_same';
+    const targetPid = mode === 'gift' ? (isSameGift ? pid : (cfg.giftProductId || '')) : pid;
+    const targetProd = posProductsLocal.find(p => p.id === targetPid);
+    const allVars = getFsProductAllVariants(targetProd);
+
+    const selectedKeys = mode === 'gift'
+        ? getFsItemGiftVariantsList(cfg)
+        : (Array.isArray(cfg.appliedVariants) ? cfg.appliedVariants.filter(Boolean) : []);
+
+    const kw = (keyword || '').toLowerCase().trim();
+    const filtered = kw
+        ? allVars.filter(v => v.name.toLowerCase().includes(kw) || v.typeLabel.toLowerCase().includes(kw))
+        : allVars;
+
+    if (selectAllBtn) {
+        selectAllBtn.innerText = mode === 'gift' ? 'Tặng bất kỳ' : 'Áp dụng tất cả';
+    }
+
+    if (summaryEl) {
+        if (selectedKeys.length === 0) {
+            summaryEl.innerText = mode === 'gift'
+                ? `Đang cho phép tặng bất kỳ (${allVars.length} biến thể)`
+                : `Đang áp dụng cho tất cả (${allVars.length} biến thể)`;
+        } else {
+            summaryEl.innerText = mode === 'gift'
+                ? `Đã chọn ${selectedKeys.length}/${allVars.length} biến thể được tặng`
+                : `Đã chọn ${selectedKeys.length}/${allVars.length} biến thể áp dụng Sale`;
+        }
+    }
+
+    if (filtered.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center; padding: 2rem; color:#94a3b8;">Không tìm thấy biến thể phù hợp.</div>';
+        return;
+    }
+
+    listEl.innerHTML = filtered.map(v => {
+        const isChecked = selectedKeys.includes(v.key) || selectedKeys.includes(v.name);
+        const escapedKey = v.key.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `
+            <label style="display:flex; align-items:center; gap:12px; padding:9px 12px; border:1px solid ${isChecked ? '#5030E5' : '#e2e8f0'}; background:${isChecked ? '#f5f3ff' : '#fff'}; border-radius:10px; cursor:pointer; transition:all 0.15s;">
+                <input type="checkbox" ${isChecked ? 'checked' : ''}
+                    onchange="window.toggleFsVariantKey('${escapedKey}')"
+                    style="width:17px; height:17px; cursor:pointer; accent-color:#5030E5;">
+                <img src="${v.imageUrl}" style="width:40px; height:40px; object-fit:cover; border-radius:8px; border:1px solid #ececf2;">
+                <div style="flex:1; min-width:0;">
+                    <div style="font-weight:600; font-size:0.88rem; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        <span style="display:inline-block; font-size:0.7rem; font-weight:700; color:#5030E5; background:#ede9fe; padding:1px 7px; border-radius:999px; margin-right:5px;">${v.typeLabel}</span>${v.name}
+                    </div>
+                    <div style="font-size:0.76rem; color:#64748b; margin-top:2px;">
+                        Giá: <strong>${new Intl.NumberFormat('vi-VN').format(v.price || 0)}đ</strong> · Kho: ${v.stock || 0}
+                    </div>
+                </div>
+            </label>
+        `;
+    }).join('');
+}
+
+function refreshFsRowVariantChips(pid) {
+    const appliedWrap = document.getElementById(`fs-applied-variant-chip-wrap-${pid}`);
+    if (appliedWrap) {
+        appliedWrap.innerHTML = renderFsAppliedVariantChip(pid);
+    }
+    const giftWrap = document.getElementById(`fs-gift-variant-chip-wrap-${pid}`);
+    if (giftWrap) {
+        const cfg = fsSelectedItemsMap[pid] || {};
+        giftWrap.innerHTML = renderFsGiftVariantChip(pid, cfg.dealType || 'sale', cfg.giftProductId || '');
+    }
+}
+
+window.openFsVariantPicker = (pid, mode = 'applied') => {
+    const modal = document.getElementById('fs-variant-picker-modal');
+    const titleEl = document.getElementById('fs-variant-modal-title');
+    const subEl = document.getElementById('fs-variant-modal-subtitle');
+    const searchEl = document.getElementById('fs-variant-search-input');
+    if (!modal) return;
+
+    const cfg = fsSelectedItemsMap[pid] || {};
+    const dealType = cfg.dealType || 'sale';
+    const isSameGift = dealType === 'bogo_same' || dealType === 'b2g1_same';
+    const targetPid = mode === 'gift' ? (isSameGift ? pid : (cfg.giftProductId || '')) : pid;
+    const targetProd = posProductsLocal.find(p => p.id === targetPid);
+
+    fsVariantPickerState = { pid, mode, keyword: '' };
+    if (searchEl) searchEl.value = '';
+
+    if (titleEl) {
+        titleEl.innerText = mode === 'gift' ? 'Chọn biến thể được tặng' : 'Chọn biến thể áp dụng Sale';
+    }
+    if (subEl) {
+        subEl.innerText = mode === 'gift'
+            ? `Không chọn = tặng bất kỳ biến thể nào của "${targetProd?.name || 'sản phẩm quà'}"`
+            : `Không chọn = áp dụng toàn bộ biến thể của "${targetProd?.name || pid}"`;
+    }
+
+    renderFsVariantPickerModalList();
+    modal.style.display = 'flex';
+};
+
+window.filterFsVariantPicker = (keyword) => {
+    fsVariantPickerState.keyword = keyword || '';
+    renderFsVariantPickerModalList();
+};
+
+window.toggleFsVariantKey = (vKey) => {
+    const { pid, mode } = fsVariantPickerState;
+    if (!pid) return;
+    if (!fsSelectedItemsMap[pid]) fsSelectedItemsMap[pid] = {};
+    const cfg = fsSelectedItemsMap[pid];
+    const dealType = cfg.dealType || 'sale';
+    const isSameGift = dealType === 'bogo_same' || dealType === 'b2g1_same';
+    const targetPid = mode === 'gift' ? (isSameGift ? pid : (cfg.giftProductId || '')) : pid;
+    const targetProd = posProductsLocal.find(p => p.id === targetPid);
+    const allVars = getFsProductAllVariants(targetProd);
+
+    const current = mode === 'gift'
+        ? getFsItemGiftVariantsList(cfg)
+        : (Array.isArray(cfg.appliedVariants) ? cfg.appliedVariants.filter(Boolean) : []);
+
+    const varObj = allVars.find(v => v.key === vKey);
+    const exists = current.includes(vKey) || (varObj && current.includes(varObj.name));
+    const next = exists
+        ? current.filter(k => k !== vKey && (!varObj || k !== varObj.name))
+        : [...current, vKey];
+    const finalNext = next.length >= allVars.length ? [] : next;
+
+    if (mode === 'gift') {
+        cfg.giftVariants = finalNext;
+        cfg.giftVariant = finalNext.length === 1 ? finalNext[0] : '';
+    } else {
+        cfg.appliedVariants = finalNext;
+    }
+
+    renderFsVariantPickerModalList();
+    refreshFsRowVariantChips(pid);
+};
+
+window.clearFsVariantSelection = () => {
+    const { pid, mode } = fsVariantPickerState;
+    if (!pid) return;
+    if (!fsSelectedItemsMap[pid]) fsSelectedItemsMap[pid] = {};
+    if (mode === 'gift') {
+        fsSelectedItemsMap[pid].giftVariants = [];
+        fsSelectedItemsMap[pid].giftVariant = '';
+    } else {
+        fsSelectedItemsMap[pid].appliedVariants = [];
+    }
+    renderFsVariantPickerModalList();
+    refreshFsRowVariantChips(pid);
+};
+
+window.closeFsVariantPicker = () => {
+    const modal = document.getElementById('fs-variant-picker-modal');
+    if (modal) modal.style.display = 'none';
 };
 
 window.updateFsRowProgress = (pid) => {
     const row = document.querySelector(`#fs-items-table-body tr[data-pid="${pid}"]`);
     if (!row) return;
-    const limit = parseInt(row.querySelector('.fs-item-limit')?.value || 1);
-    const sold = parseInt(row.querySelector('.fs-item-sold')?.value || 0);
+    const limit = parseInt(row.querySelector('.fs-item-limit')?.value || 1, 10);
+    const sold = parseInt(row.querySelector('.fs-item-sold')?.value || 0, 10);
+    if (!fsSelectedItemsMap[pid]) fsSelectedItemsMap[pid] = {};
+    fsSelectedItemsMap[pid].limit = limit;
+    fsSelectedItemsMap[pid].sold = sold;
     const percent = limit > 0 ? Math.min(100, Math.round((sold / limit) * 100)) : 0;
 
     const preview = document.getElementById(`fs-progress-preview-${pid}`);
     if (preview) {
         preview.innerHTML = `
-            <div style="background: #fed7aa; height: 16px; border-radius: 8px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;">
-                <div style="position: absolute; left: 0; top: 0; bottom: 0; width: ${percent}%; background: linear-gradient(90deg, #f97316, #ef4444); transition: width 0.3s;"></div>
+            <div style="background: #E8CCB2; height: 16px; border-radius: 8px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                <div style="position: absolute; left: 0; top: 0; bottom: 0; width: ${percent}%; background: linear-gradient(90deg, #9C7156, #2B2928); transition: width 0.3s;"></div>
                 <span style="position: relative; z-index: 2; font-size: 0.68rem; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.4);">${sold}/${limit} (${percent}%)</span>
             </div>
         `;
@@ -21904,7 +22292,12 @@ function initFsProductPickerModal() {
                 const prod = posProductsLocal.find(p => p.id === pid);
                 const originalPrice = prod ? (prod.price || 0) : 100000;
                 newMap[pid] = {
+                    dealType: 'sale',
                     salePrice: Math.round(originalPrice * 0.7), // Gợi ý mặc định giảm 30%
+                    giftProductId: '',
+                    appliedVariants: [],
+                    giftVariants: [],
+                    giftVariant: '',
                     limit: 20,
                     sold: 0
                 };
@@ -24823,6 +25216,105 @@ window.downloadRentalBillPDF = async (orderId) => {
 };
 
 // --- Quản lý Yêu cầu báo có hàng (Restock Alerts) ---
+let allRestockAlertsAdmin = [];
+let restockStatusFilterVal = 'all';
+let restockSearchKeywordVal = '';
+
+window.filterRestockAlerts = (status) => {
+    restockStatusFilterVal = status || 'all';
+    const sel = document.getElementById('restock-status-filter');
+    if (sel && sel.value !== restockStatusFilterVal) sel.value = restockStatusFilterVal;
+    window.renderFilteredRestockAlerts();
+};
+
+window.searchRestockAlerts = (kw) => {
+    restockSearchKeywordVal = String(kw || '').trim().toLowerCase();
+    window.renderFilteredRestockAlerts();
+};
+
+window.renderFilteredRestockAlerts = () => {
+    const tbody = document.getElementById('restock-alerts-tbody');
+    if (!tbody) return;
+
+    const total = allRestockAlertsAdmin.length;
+    const pendingCount = allRestockAlertsAdmin.filter(a => a.status !== 'notified').length;
+    const notifiedCount = total - pendingCount;
+
+    // Cập nhật thanh lọc pill nhanh ngay trên bảng Báo có hàng
+    const sec = document.getElementById('restock-alerts-section');
+    const mainBox = sec?.querySelector('.kiot-product-main');
+    const tableScroll = mainBox?.querySelector('.kiot-table-scroll-container');
+    if (mainBox && tableScroll) {
+        let pillsBar = mainBox.querySelector('.pm-restock-pills');
+        if (!pillsBar) {
+            pillsBar = document.createElement('div');
+            pillsBar.className = 'pm-restock-pills';
+            mainBox.insertBefore(pillsBar, tableScroll);
+        }
+        pillsBar.innerHTML = [
+            { key: 'all', label: 'Tất cả yêu cầu', count: total },
+            { key: 'pending', label: 'Chờ báo hàng', count: pendingCount },
+            { key: 'notified', label: 'Đã liên hệ', count: notifiedCount }
+        ].map(p => `
+            <button type="button" class="pm-restock-pill ${restockStatusFilterVal === p.key ? 'active' : ''}" onclick="window.filterRestockAlerts('${p.key}')">
+                <span>${p.label}</span>
+                <span class="pill-num">${p.count}</span>
+            </button>
+        `).join('');
+    }
+
+    const filtered = allRestockAlertsAdmin.filter(a => {
+        const isNotified = a.status === 'notified';
+        if (restockStatusFilterVal === 'pending' && isNotified) return false;
+        if (restockStatusFilterVal === 'notified' && !isNotified) return false;
+        if (restockSearchKeywordVal) {
+            const hay = `${a.customerName || ''} ${a.phone || ''} ${a.email || ''} ${a.productName || ''} ${a.variant || ''}`.toLowerCase();
+            if (!hay.includes(restockSearchKeywordVal)) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 2rem; color: #787486;">Không có yêu cầu thông báo có hàng nào phù hợp.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(alert => {
+        const dateStr = alert.createdAt?.toDate ? alert.createdAt.toDate().toLocaleString('vi-VN') : 'Mới';
+        const isNotified = alert.status === 'notified';
+
+        return `
+            <tr>
+                <td style="font-size: 0.8rem; color: #787486;">${dateStr}</td>
+                <td><strong>${escapeHTML(alert.customerName || 'Khách')}</strong></td>
+                <td><a href="tel:${alert.phone}" style="color: #5030E5; font-weight: 600;">${escapeHTML(alert.phone || '')}</a></td>
+                <td>${alert.email ? `<a href="mailto:${alert.email}" style="color: #555;">${escapeHTML(alert.email)}</a>` : '<span style="color: #aaa;">-</span>'}</td>
+                <td>
+                    <a href="../product/?id=${alert.productId}" target="_blank" style="font-weight: 600; color: #0D062D; text-decoration: underline;">
+                        ${escapeHTML(alert.productName || alert.productId || 'Sản phẩm')}
+                    </a>
+                </td>
+                <td><span style="font-size: 0.82rem; color: #475569; background: #F5F5F7; padding: 3px 9px; border-radius: 999px;">${escapeHTML(alert.variant || 'Tiêu chuẩn')}</span></td>
+                <td style="text-align: center;">
+                    <span style="padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; ${isNotified ? 'background: #DCFCE7; color: #15803D;' : 'background: #FEF3C7; color: #B45309;'}">
+                        ${isNotified ? 'Đã liên hệ' : 'Chờ có hàng'}
+                    </span>
+                </td>
+                <td>
+                    <div style="display: flex; gap: 6px; justify-content: center;">
+                        <button type="button" class="btn-minimal" style="padding: 4px 10px; font-size: 0.75rem;" onclick="window.toggleRestockStatus('${alert.id}', '${alert.status || 'pending'}')">
+                            ${isNotified ? 'Đánh dấu Chưa' : 'Đã báo khách'}
+                        </button>
+                        <button type="button" class="btn-minimal text-danger" style="padding: 4px 8px; font-size: 0.75rem;" onclick="window.deleteRestockAlert('${alert.id}')" title="Xóa">
+                            <i class="ti ti-trash"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+};
+
 window.fetchRestockAlertsAdmin = async () => {
     const tbody = document.getElementById('restock-alerts-tbody');
     if (!tbody) return;
@@ -24832,47 +25324,8 @@ window.fetchRestockAlertsAdmin = async () => {
     try {
         const q = query(collection(db, "restock_alerts"), orderBy("createdAt", "desc"), limit(100));
         const querySnapshot = await getDocs(q);
-
-        if (querySnapshot.empty) {
-            tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 2rem; color: #64748b;">Chưa có yêu cầu thông báo có hàng nào.</td></tr>';
-            return;
-        }
-
-        tbody.innerHTML = querySnapshot.docs.map(docSnap => {
-            const alert = docSnap.data();
-            const dateStr = alert.createdAt?.toDate ? alert.createdAt.toDate().toLocaleString('vi-VN') : 'Mới';
-            const isNotified = alert.status === 'notified';
-
-            return `
-                <tr>
-                    <td style="font-size: 0.8rem; color: #64748b;">${dateStr}</td>
-                    <td><strong>${escapeHTML(alert.customerName || 'Khách')}</strong></td>
-                    <td><a href="tel:${alert.phone}" style="color: #0066cc; font-weight: 600;">${escapeHTML(alert.phone || '')}</a></td>
-                    <td>${alert.email ? `<a href="mailto:${alert.email}" style="color: #555;">${escapeHTML(alert.email)}</a>` : '<span style="color: #aaa;">-</span>'}</td>
-                    <td>
-                        <a href="../product/?id=${alert.productId}" target="_blank" style="font-weight: 600; color: #2c3e50; text-decoration: underline;">
-                            ${escapeHTML(alert.productName || alert.productId || 'Sản phẩm')}
-                        </a>
-                    </td>
-                    <td><span style="font-size: 0.85rem; color: #475569; background: #f1f5f9; padding: 2px 6px; border-radius: 4px;">${escapeHTML(alert.variant || 'Tiêu chuẩn')}</span></td>
-                    <td>
-                        <span style="padding: 4px 8px; border-radius: 4px; font-size: 0.78rem; font-weight: 600; ${isNotified ? 'background: #dcfce7; color: #15803d;' : 'background: #fef3c7; color: #b45309;'}">
-                            ${isNotified ? 'Đã liên hệ' : 'Chờ có hàng'}
-                        </span>
-                    </td>
-                    <td>
-                        <div style="display: flex; gap: 6px;">
-                            <button type="button" class="btn-minimal" style="padding: 3px 8px; font-size: 0.75rem;" onclick="window.toggleRestockStatus('${docSnap.id}', '${alert.status || 'pending'}')">
-                                ${isNotified ? 'Đánh dấu Chưa' : 'Đã báo khách'}
-                            </button>
-                            <button type="button" class="btn-minimal text-danger" style="padding: 3px 6px; font-size: 0.75rem;" onclick="window.deleteRestockAlert('${docSnap.id}')" title="Xóa">
-                                <i class="ti ti-trash"></i>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
+        allRestockAlertsAdmin = querySnapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
+        window.renderFilteredRestockAlerts();
     } catch (err) {
         console.error("Lỗi lấy danh sách restock alerts:", err);
         tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 2rem; color: #ef4444;">Lỗi khi tải dữ liệu. Vui lòng thử lại!</td></tr>';

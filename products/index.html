@@ -7,7 +7,11 @@
     <meta name="description" content="Khám phá bộ sưu tập gốm thủ công tinh xảo và hoa tươi nghệ thuật tại Tiệm Nhà Gốm. Tìm kiếm món đồ mang linh hồn cho không gian của bạn với đa dạng sản phẩm từ bình hoa, chậu cây đến đồ dùng trang trí.">
     <link rel="canonical" href="https://tiemnhagom.vn/products/">
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
-    <link rel="stylesheet" href="../css/style.css?v=57">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css?v=58">
+    <link rel="stylesheet" href="../css/products-editorial.css?v=1">
     <link rel="icon" type="image/png" href="../Asset/icons/favicon.png">
 
     <!-- Open Graph / Facebook -->
@@ -57,18 +61,37 @@
       }
     </script>
     <style>
+        body.products-page {
+            background-color: #FAF4EB;
+            color: #633F28;
+        }
+
         #col-hero {
             background-attachment: scroll;
             background-position: center;
             background-size: cover;
             width: 100%;
-            height: 30vh; /* Chiều cao vừa phải cho trang danh sách sản phẩm */
-            min-height: 300px;
+            height: 36vh;
+            min-height: 320px;
             margin-top: -80px;
-            margin-bottom: 2rem; /* Giảm khoảng trắng dưới banner */
+            margin-bottom: 2.5rem;
+            background-color: #633F28;
         }
 
-        /* Minimal category list styles (Upgraded to App Pill Chips) */
+        #hero-banner-title {
+            font-family: 'Be Vietnam Pro', sans-serif !important;
+            color: #FAF4EB !important;
+            font-size: clamp(2rem, 4.4vw, 3.3rem) !important;
+            font-weight: 900 !important;
+            letter-spacing: -0.02em !important;
+            line-height: 1.18 !important;
+            text-transform: uppercase !important;
+            text-shadow: 0 4px 20px rgba(45, 25, 14, 0.35) !important;
+            padding: 0 20px;
+            margin: 0;
+        }
+
+        /* Minimal category list styles (Men Gốm 2-Color Editorial Pill Chips) */
         .minimal-category-list {
             display: flex !important;
             flex-direction: row !important;
@@ -87,17 +110,17 @@
             box-sizing: border-box;
         }
         .minimal-cat-item {
-            color: #3f3f46;
+            color: #633F28;
             text-decoration: none;
-            font-size: 0.94rem;
+            font-size: 0.9rem;
             font-weight: 600;
             font-family: var(--font-serif);
-            letter-spacing: 0.2px;
+            letter-spacing: 0.1px;
             padding: 9px 18px;
             border-radius: 999px;
-            background: #ffffff;
-            border: 1.5px solid #e4e4e7;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+            background: #FFFDF9;
+            border: 1.5px solid rgba(99, 63, 40, 0.22);
+            box-shadow: 0 2px 6px rgba(99, 63, 40, 0.04);
             transition: all 0.2s ease;
             cursor: pointer;
             display: inline-flex !important;
@@ -106,25 +129,25 @@
             white-space: nowrap !important;
         }
         .minimal-cat-item .cat-count {
-            font-size: 0.8rem;
-            opacity: 0.7;
+            font-size: 0.78rem;
+            opacity: 0.72;
             font-weight: 500;
         }
         .minimal-cat-item.active {
-            background: #000000;
-            color: #ffffff !important;
-            border-color: #000000;
+            background: #633F28;
+            color: #FAF4EB !important;
+            border-color: #633F28;
             font-weight: 700;
-            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.14);
+            box-shadow: 0 6px 14px rgba(99, 63, 40, 0.18);
         }
         .minimal-cat-item.active .cat-count {
-            opacity: 0.85;
-            color: #e4e4e7;
+            opacity: 0.88;
+            color: #FAF4EB;
         }
         .minimal-cat-item:hover:not(.active) {
-            background: #f4f4f5;
-            border-color: #18181b;
-            color: #000000;
+            background: #F3E9DC;
+            border-color: #633F28;
+            color: #633F28;
         }
 
         .sub-category-list {
@@ -136,19 +159,19 @@
             flex-wrap: wrap !important;
             margin-top: 0.9rem;
             padding-top: 0.9rem;
-            border-top: 1px dashed #e4e4e7;
+            border-top: 1px dashed rgba(99, 63, 40, 0.2);
             width: 100% !important;
         }
         .minimal-subcat-item {
-            color: #52525b;
+            color: #633F28;
             text-decoration: none;
-            font-size: 0.86rem;
+            font-size: 0.84rem;
             font-weight: 600;
             font-family: var(--font-serif);
             padding: 6px 15px;
             border-radius: 999px;
-            background: #f4f4f5;
-            border: 1px solid #e4e4e7;
+            background: #F3E9DC;
+            border: 1px solid rgba(99, 63, 40, 0.18);
             transition: all 0.2s ease;
             cursor: pointer;
             display: inline-flex !important;
@@ -157,14 +180,14 @@
             white-space: nowrap !important;
         }
         .minimal-subcat-item.active {
-            background: #18181b;
-            border-color: #18181b;
-            color: #ffffff;
+            background: #633F28;
+            border-color: #633F28;
+            color: #FAF4EB;
             font-weight: 700;
         }
         .minimal-subcat-item:hover:not(.active) {
-            background: #e4e4e7;
-            color: #000000;
+            background: rgba(99, 63, 40, 0.12);
+            color: #633F28;
         }
         .minimal-subcat-item .subcat-count {
             font-size: 0.78rem;
@@ -198,7 +221,7 @@
             left: 16px;
             top: 50%;
             transform: translateY(-50%);
-            color: #71717a;
+            color: rgba(99, 63, 40, 0.65);
             font-size: 1.05rem;
             pointer-events: none;
             z-index: 2;
@@ -209,21 +232,21 @@
             height: 44px;
             padding: 0 38px 0 44px !important;
             border-radius: 999px !important;
-            background: #ffffff !important;
-            border: 1.5px solid #e4e4e7 !important;
+            background: #FFFDF9 !important;
+            border: 1.5px solid rgba(99, 63, 40, 0.22) !important;
             font-family: var(--font-serif) !important;
-            font-size: 0.94rem !important;
-            color: #18181b !important;
+            font-size: 0.92rem !important;
+            color: #633F28 !important;
             outline: none !important;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02) !important;
+            box-shadow: 0 2px 8px rgba(99, 63, 40, 0.04) !important;
             transition: all 0.2s ease !important;
             box-sizing: border-box !important;
             margin: 0 !important;
         }
 
         .app-search-pill-input:focus {
-            border-color: #000000 !important;
-            box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06) !important;
+            border-color: #633F28 !important;
+            box-shadow: 0 0 0 3px rgba(99, 63, 40, 0.1) !important;
         }
 
         .app-search-clear-btn {
@@ -235,8 +258,8 @@
             height: 24px;
             border-radius: 50%;
             border: none;
-            background: #e4e4e7;
-            color: #52525b;
+            background: #F3E9DC;
+            color: #633F28;
             font-size: 0.85rem;
             display: none;
             align-items: center;
@@ -248,8 +271,8 @@
         }
 
         .app-search-clear-btn:hover {
-            background: #000000;
-            color: #ffffff;
+            background: #633F28;
+            color: #FAF4EB;
         }
 
         .app-filter-chips-bar {
@@ -266,26 +289,26 @@
             height: 42px;
             padding: 0 18px;
             border-radius: 999px;
-            background: #ffffff;
-            border: 1.5px solid #d4d4d8;
-            color: #18181b;
+            background: #FFFDF9;
+            border: 1.5px solid rgba(99, 63, 40, 0.26);
+            color: #633F28;
             font-family: var(--font-serif);
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             font-weight: 700;
             cursor: pointer;
             transition: all 0.2s ease;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+            box-shadow: 0 2px 6px rgba(99, 63, 40, 0.04);
         }
 
         .app-filter-trigger-chip:hover {
-            border-color: #000000;
-            background: #f4f4f5;
+            border-color: #633F28;
+            background: #F3E9DC;
         }
 
         .app-filter-trigger-chip.has-active {
-            background: #000000;
-            border-color: #000000;
-            color: #ffffff;
+            background: #633F28;
+            border-color: #633F28;
+            color: #FAF4EB;
         }
 
         .app-filter-badge {
@@ -293,8 +316,8 @@
             height: 20px;
             padding: 0 6px;
             border-radius: 999px;
-            background: #ffffff;
-            color: #000000;
+            background: #FAF4EB;
+            color: #633F28;
             font-size: 0.74rem;
             font-weight: 800;
             display: none;
@@ -314,20 +337,20 @@
             height: 40px;
             padding: 0 14px;
             border-radius: 999px;
-            background: #fef2f2;
-            border: 1px solid #fecaca;
-            color: #dc2626;
+            background: #F3E9DC;
+            border: 1.5px solid rgba(99, 63, 40, 0.35);
+            color: #633F28;
             font-family: var(--font-serif);
-            font-size: 0.85rem;
+            font-size: 0.84rem;
             font-weight: 700;
             cursor: pointer;
             transition: all 0.18s ease;
         }
 
         .app-clear-filter-chip:hover {
-            background: #dc2626;
-            color: #ffffff;
-            border-color: #dc2626;
+            background: #633F28;
+            color: #FAF4EB;
+            border-color: #633F28;
         }
 
         .app-sort-pills-group {
@@ -344,11 +367,11 @@
             height: 40px;
             padding: 0 16px;
             border-radius: 999px;
-            background: #ffffff;
-            border: 1.5px solid #e4e4e7;
-            color: #52525b;
+            background: #FFFDF9;
+            border: 1.5px solid rgba(99, 63, 40, 0.22);
+            color: #633F28;
             font-family: var(--font-serif);
-            font-size: 0.88rem;
+            font-size: 0.86rem;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.18s ease;
@@ -356,24 +379,24 @@
         }
 
         .app-sort-chip:hover:not(.active) {
-            background: #f4f4f5;
-            border-color: #18181b;
-            color: #18181b;
+            background: #F3E9DC;
+            border-color: #633F28;
+            color: #633F28;
         }
 
         .app-sort-chip.active {
-            background: #000000;
-            border-color: #000000;
-            color: #ffffff;
+            background: #633F28;
+            border-color: #633F28;
+            color: #FAF4EB;
             font-weight: 700;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+            box-shadow: 0 4px 12px rgba(99, 63, 40, 0.16);
         }
 
         .app-sort-dot {
             width: 6px;
             height: 6px;
             border-radius: 50%;
-            background: #ffffff;
+            background: #FAF4EB;
             display: none;
         }
 
@@ -406,10 +429,10 @@
         .app-filter-modal-card {
             width: 100%;
             max-width: 520px;
-            background: #ffffff;
+            background: #FAF4EB;
             border-radius: 24px;
-            border: 1px solid #e4e4e7;
-            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.18);
+            border: 1.5px solid rgba(99, 63, 40, 0.22);
+            box-shadow: 0 24px 48px rgba(45, 25, 14, 0.25);
             overflow: hidden;
             transform: translate3d(0, 12px, 0) scale(0.97);
             transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
@@ -417,6 +440,7 @@
             display: flex;
             flex-direction: column;
             max-height: 90vh;
+            color: #633F28;
         }
 
         .app-filter-modal-overlay.active .app-filter-modal-card {
@@ -428,7 +452,7 @@
             align-items: center;
             justify-content: space-between;
             padding: 18px 22px;
-            border-bottom: 1px solid #f4f4f5;
+            border-bottom: 1px solid rgba(99, 63, 40, 0.14);
         }
 
         .app-filter-modal-title-group {
@@ -441,8 +465,8 @@
             width: 36px;
             height: 36px;
             border-radius: 50%;
-            background: #f4f4f5;
-            color: #18181b;
+            background: #F3E9DC;
+            color: #633F28;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -451,18 +475,20 @@
 
         .app-filter-modal-title-group h3 {
             margin: 0;
-            font-size: 1.18rem;
-            font-weight: 700;
-            color: #18181b;
+            font-size: 1.12rem;
+            font-weight: 800;
+            color: #633F28;
+            text-transform: uppercase;
+            letter-spacing: -0.01em;
         }
 
         .app-filter-modal-close {
             width: 34px;
             height: 34px;
             border-radius: 50%;
-            border: 1px solid #e4e4e7;
-            background: #f4f4f5;
-            color: #52525b;
+            border: 1px solid rgba(99, 63, 40, 0.2);
+            background: #FFFDF9;
+            color: #633F28;
             font-size: 1.2rem;
             display: flex;
             align-items: center;
@@ -472,9 +498,9 @@
         }
 
         .app-filter-modal-close:hover {
-            background: #000000;
-            color: #ffffff;
-            border-color: #000000;
+            background: #633F28;
+            color: #FAF4EB;
+            border-color: #633F28;
         }
 
         .app-filter-modal-body {
@@ -489,9 +515,9 @@
             display: flex;
             align-items: center;
             gap: 7px;
-            font-size: 0.92rem;
+            font-size: 0.9rem;
             font-weight: 700;
-            color: #18181b;
+            color: #633F28;
             margin: 0 0 12px 0;
         }
 
@@ -507,25 +533,26 @@
             gap: 6px;
             padding: 8px 16px;
             border-radius: 999px;
-            background: #f4f4f5;
-            border: 1.5px solid #e4e4e7;
-            color: #3f3f46;
+            background: #FFFDF9;
+            border: 1.5px solid rgba(99, 63, 40, 0.22);
+            color: #633F28;
             font-family: var(--font-serif);
-            font-size: 0.88rem;
+            font-size: 0.86rem;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.18s ease;
         }
 
         .app-modal-pill:hover:not(.active) {
-            border-color: #18181b;
-            color: #18181b;
+            border-color: #633F28;
+            background: #F3E9DC;
+            color: #633F28;
         }
 
         .app-modal-pill.active {
-            background: #000000;
-            border-color: #000000;
-            color: #ffffff;
+            background: #633F28;
+            border-color: #633F28;
+            color: #FAF4EB;
             font-weight: 700;
         }
 
@@ -542,19 +569,19 @@
             height: 42px;
             padding: 0 16px;
             border-radius: 999px;
-            background: #f4f4f5;
-            border: 1.5px solid #e4e4e7;
+            background: #FFFDF9;
+            border: 1.5px solid rgba(99, 63, 40, 0.22);
             font-family: var(--font-serif);
-            font-size: 0.9rem;
-            color: #18181b;
+            font-size: 0.88rem;
+            color: #633F28;
             outline: none;
             box-sizing: border-box;
             transition: all 0.18s ease;
         }
 
         .app-price-input:focus {
-            background: #ffffff;
-            border-color: #000000;
+            background: #FFFDF9;
+            border-color: #633F28;
         }
 
         .app-filter-modal-foot {
@@ -562,17 +589,35 @@
             align-items: center;
             gap: 12px;
             padding: 16px 22px;
-            border-top: 1px solid #f4f4f5;
-            background: #fafafa;
+            border-top: 1px solid rgba(99, 63, 40, 0.14);
+            background: #F3E9DC;
         }
 
         .app-filter-btn-reset {
             flex: 1;
             height: 46px;
             border-radius: 999px;
-            background: #ffffff;
-            border: 1.5px solid #d4d4d8;
-            color: #18181b;
+            background: #FFFDF9;
+            border: 1.5px solid #633F28;
+            color: #633F28;
+            font-family: var(--font-serif);
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .app-filter-btn-reset:hover {
+            background: #FAF4EB;
+        }
+
+        .app-filter-btn-apply {
+            flex: 1.6;
+            height: 46px;
+            border-radius: 999px;
+            background: #633F28;
+            border: 1.5px solid #633F28;
+            color: #FAF4EB;
             font-family: var(--font-serif);
             font-size: 0.92rem;
             font-weight: 700;
@@ -580,28 +625,9 @@
             transition: all 0.18s ease;
         }
 
-        .app-filter-btn-reset:hover {
-            background: #f4f4f5;
-            border-color: #18181b;
-        }
-
-        .app-filter-btn-apply {
-            flex: 1.6;
-            height: 46px;
-            border-radius: 999px;
-            background: #000000;
-            border: 1.5px solid #000000;
-            color: #ffffff;
-            font-family: var(--font-serif);
-            font-size: 0.94rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.18s ease;
-        }
-
         .app-filter-btn-apply:hover {
-            background: #27272a;
-            border-color: #27272a;
+            background: #4A2D1B;
+            border-color: #4A2D1B;
         }
 
         @media (max-width: 768px) {
@@ -629,9 +655,10 @@
     <div id="header-placeholder"></div>
 
     <main>
-        <!-- Banner đầu trang full chiều ngang, phong cách tối giản -->
-        <section id="col-hero" style="background-image: linear-gradient(rgba(0,0,0,0.42), rgba(0,0,0,0.38)), url('../Asset/images/photo-1578749556568-bc2c40e68b61.webp'); background-position: center 55%; display: flex; align-items: center; justify-content: center; position: relative;">
-            <h1 id="hero-banner-title" style="color: #fff; font-size: 1.55rem; font-weight: 600; letter-spacing: 1.5px; text-transform: lowercase; z-index: 10; text-shadow: 0 2px 12px rgba(0,0,0,0.35);">sản phẩm</h1>
+        <!-- Banner đầu trang Editorial Ceramic Glaze -->
+        <section id="col-hero" style="background-image: url('../Asset/images/photo-1578749556568-bc2c40e68b61.webp');">
+            <span class="tng-pr-kicker">Tiệm Nhà Gốm · Bộ sưu tập thủ công</span>
+            <h1 id="hero-banner-title">SẢN PHẨM</h1>
         </section>
 
         <div class="products-page-container" style="padding-top: 0;">
@@ -788,6 +815,6 @@
 
     <div id="footer-placeholder"></div>
 
-    <script type="module" src="../js/products.js?v=12"></script>
+    <script type="module" src="../js/products.js?v=13"></script>
 </body>
 </html>

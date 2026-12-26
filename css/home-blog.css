@@ -177,9 +177,9 @@
 }
 
 .home-blog-nav-btn:hover:not(:disabled) {
-    background: #18181b;
-    color: #ffffff;
-    border-color: #18181b;
+    background: #633F28;
+    color: #FAF4EB;
+    border-color: #633F28;
 }
 
 .home-blog-nav-btn:disabled {
@@ -242,7 +242,7 @@
 
 .home-blog-dot.active {
     width: 26px;
-    background: #18181b;
+    background: #633F28;
 }
 
 @media (max-width: 992px) {

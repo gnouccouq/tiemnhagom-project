@@ -43,7 +43,7 @@ export default function FloatingTabBar({ state, descriptors, navigation }: Props
   const translateX = useRef(new Animated.Value(0)).current;
   const pillScale = useRef(new Animated.Value(1)).current;
   const barScale = useRef(new Animated.Value(1)).current;
-  const barRef = useRef<View>(null);
+  const barRef = useRef<React.ComponentRef<typeof View>>(null);
   const barPageX = useRef(0);
   const isDragging = useRef(false);
 

@@ -4,8 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const STORAGE_KEY = 'tng_last_store_review_prompt_ms';
 const COOLDOWN_MS = 60 * 24 * 60 * 60 * 1000; // 60 ngày nhắc tối đa 1 lần
 
-// Cập nhật APPLE_APP_ID khi có link App Store chính thức
-const IOS_STORE_URL = 'https://apps.apple.com/vn/developer/tiem-nha-gom';
+const IOS_STORE_URL = 'https://apps.apple.com/vn/app/id6851798658';
 const ANDROID_STORE_URL = 'https://play.google.com/store/apps/details?id=vn.tiemnhagom.app';
 
 export async function promptStoreReviewIfEligible(): Promise<void> {

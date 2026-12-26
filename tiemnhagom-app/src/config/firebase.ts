@@ -35,11 +35,11 @@ try {
   auth = FirebaseAuth.getAuth(app);
 }
 
-// Khởi tạo Firestore với cấu hình long-polling tương thích môi trường React Native (khắc phục lỗi WebChannel stream Listen)
+// Khởi tạo Firestore với auto-detect long-polling để ưu tiên kết nối nhanh trên iOS/Android và chỉ fallback khi mạng chặn
 let db: Firestore;
 try {
   db = initializeFirestore(app, {
-    experimentalForceLongPolling: true,
+    experimentalAutoDetectLongPolling: true,
   });
 } catch {
   db = getFirestore(app);
